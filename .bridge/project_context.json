@@ -1,0 +1,11 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-05578ecb1c17",
+  "github_repository": "alexisshvili24-lgtm/Codex.Lesson08",
+  "paths": {
+    "chatgpt_rules": ".bridge/rules/chatgpt.md",
+    "codex_rules": ".bridge/rules/codex.md",
+    "tasks_root": ".bridge/tasks",
+    "project_plan": "docs/PLAN.md"
+  }
+}
