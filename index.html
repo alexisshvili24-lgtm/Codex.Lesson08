@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ресторан · Голосовой агент</title>
+<link rel="stylesheet" href="styles.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">К содержимому</a>
+<div class="shell">
+<aside class="sidebar" aria-label="Навигация">
+<div class="brand"><span class="mark" aria-hidden="true">R</span><div><strong>Ресторан AI</strong><small>Учебный агент · макет</small></div></div>
+<button type="button" class="primary" id="new-chat">＋ Новый диалог</button>
+<nav aria-label="История диалогов"><h2 class="overline">Диалоги</h2><div id="chat-list" class="chat-list"></div></nav>
+<nav class="pages" aria-label="Разделы"><button type="button" data-view="prompt">Промпт</button><button type="button" data-view="settings">Настройки</button></nav>
+</aside>
+<main id="main">
+<section id="chat" class="view chat" aria-labelledby="chat-title">
+<header class="header"><div><p class="overline">Диалог</p><h1 id="chat-title" tabindex="-1">Столик на среду</h1></div><span class="tag" id="connection">Нет подключения · макет</span></header>
+<div class="session"><span id="session-state" role="status">Голосовой сеанс не начат</span><div class="actions"><button type="button" id="start-session">Начать сеанс</button><button type="button" id="end-session" disabled>Завершить сеанс</button></div></div>
+<div class="messages" id="messages" aria-live="polite"></div>
+<div class="composer-area">
+<p id="notice" role="status" class="muted">Демонстрационные данные. Реальные запросы и запись звука отключены.</p>
+<form id="composer" class="composer">
+<label class="sr-only" for="message">Сообщение агенту</label>
+<textarea id="message" rows="2" placeholder="Напишите сообщение…"></textarea>
+<button type="button" id="mic" aria-label="Микрофон (макет)">🎙 Микрофон</button>
+<button type="submit" class="primary" id="send" disabled>Отправить</button>
+</form>
+</div>
+</section>
+<section id="prompt" class="view" aria-labelledby="prompt-title" hidden>
+<header class="header"><div><p class="overline">Настройки агента</p><h1 id="prompt-title" tabindex="-1">Системный промпт</h1></div><span class="tag">Макет</span></header>
+<div class="form-page"><p class="muted">Один глобальный промпт для всех диалогов. Сохранение пока не подключено.</p>
+<label for="prompt-text">Инструкция DeepSeek</label><textarea id="prompt-text" rows="15">Ты — администратор учебного ресторана. Уточняй параметры визита. Не подтверждай доступность и бронирование без результата MCP. Перед созданием брони получи явное подтверждение гостя.</textarea><button type="button" class="primary" disabled>Сохранить промпт</button></div>
+</section>
+<section id="settings" class="view" aria-labelledby="settings-title" hidden>
+<header class="header"><div><p class="overline">Провайдер и модели</p><h1 id="settings-title" tabindex="-1">Настройки</h1></div><span class="tag">Макет</span></header>
+<div class="form-page"><p class="muted">На публичном экземпляре данные и настройки общие. Не вводите личные данные или API-ключи в макет.</p>
+<section class="card"><h2>Подключение</h2>
+<label for="provider">Провайдер</label><select id="provider"><option>Polza.ai</option></select>
+<label for="api-key">API-ключ</label><input id="api-key" type="password" placeholder="Ключ отсутствует" disabled autocomplete="off">
+<p class="muted">Ключ не настроен. Защищённое хранение подключается позже.</p>
+<div class="actions"><button disabled type="button">Сохранить ключ</button><button disabled type="button">Удалить ключ</button><button disabled type="button">Проверить подключение</button></div></section>
+<section class="card"><h2>Назначения моделей</h2>
+<label for="mode">Режим</label><select id="mode" disabled><option>Каскад STT → LLM → TTS</option><option>Realtime — будет добавлено позже</option></select>
+<label for="stt">STT</label><select id="stt"><option>GigaAM-v3</option></select>
+<label for="llm">LLM</label><select id="llm"><option>DeepSeek Flash</option></select>
+<label for="tts">TTS</label><select id="tts"><option value="off">Отключить озвучивание агента</option><option value="flash">Gemini Flash TTS</option><option value="lite">Gemini Flash Lite TTS</option><option value="mai">Microsoft MAI-Voice-2-Flash</option></select>
+<label for="voice">Голос TTS</label><select id="voice" disabled><option>Озвучивание отключено</option></select>
+<p class="muted" id="model-note">Названия демонстрационные; точные ID и голоса проверяются при интеграции.</p></section>
+<section class="card"><h2>Расходы · пример</h2><dl class="facts"><div><dt>Всего по ключу</dt><dd>0,08 ₽</dd></div><div><dt>Выбранная STT</dt><dd>0,03 ₽</dd></div><div><dt>Выбранная LLM</dt><dd>0,05 ₽</dd></div><div><dt>Выбранная TTS</dt><dd>0,00 ₽</dd></div></dl></section>
+<details class="card"><summary>Журнал JSONL (демонстрация)</summary><pre>{"level":"INFO","component":"mockup","operation":"preview","cost_rub":null,"cost_status":"unknown"}</pre><p class="muted">Пример записи, не результат реального вызова.</p></details>
+</div></section>
+</main>
+<aside class="context" aria-label="Контекст бронирования">
+<section class="context-block"><p class="overline">Текущий диалог</p><h2>Бронирование</h2><p id="booking-status" class="tag">Ожидает подтверждения</p><dl id="booking" class="facts"></dl></section>
+<section class="context-block cost"><span>Стоимость диалога</span><strong id="cost">0,02 ₽</strong></section>
+<section class="context-block"><p class="overline" id="schedule-day">Среда</p><h2>Расписание</h2><p class="muted" id="schedule-caption"></p><div id="schedule"></div></section>
+<details class="context-block"><summary>Примеры состояний интерфейса</summary><label for="preview-state">Статус (только макет)</label><select id="preview-state">
+<option value="ready">Готов к вводу</option><option value="recording">Записываю…</option><option value="stt">Распознаю речь…</option><option value="llm">Обрабатываю запрос…</option><option value="mcp">Проверяю расписание…</option><option value="reply">Подготавливаю ответ…</option><option value="tts">Озвучиваю ответ…</option><option value="ended">Разговор завершён</option><option value="error">Ошибка LLM</option></select><p class="muted">Переключает только пример индикации, без вызова моделей.</p></details>
+</aside>
+</div>
+</body></html>
