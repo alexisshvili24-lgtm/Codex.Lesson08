@@ -1,0 +1,3 @@
+METHOD_NOT_ALLOWED 405 {"ok":false,"operation_id":"66805cec0f5c47049e4a3bd134f038cb","error":{"code":"METHOD_NOT_ALLOWED","message":"Этот HTTP-метод не поддерживается.","source":"http"}}
+BODY_TOO_LARGE 413 {"ok":false,"operation_id":"4bb49727bece425f964c46048363eae0","error":{"code":"BODY_TOO_LARGE","message":"Слишком большой JSON-запрос.","source":"request"}}
+UNSUPPORTED_MEDIA 415 {"ok":false,"operation_id":"b911fbc18c5e4912b8b13d7def2e2c42","error":{"code":"UNSUPPORTED_MEDIA","message":"Ожидается JSON-запрос.","source":"request"}}

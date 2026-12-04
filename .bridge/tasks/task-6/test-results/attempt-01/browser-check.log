@@ -1,0 +1,8 @@
+BROWSER_TAB=http://127.0.0.1:8768/
+1440x900: #app-shell/#history/#context-panel, SVG mic/send and #message present; three grid columns; no horizontal overflow.
+Same-origin assets: stylesheet /styles.css and script /app.js on 127.0.0.1:8768.
+Settings and Prompt views: context panel hidden; selecting the chat list restores visible context.
+New chat: title changed to Новый диалог; synthetic input enabled Send; click showed notice that no model call is made and text remains local.
+Preview state error: message recommends checking connection and API key in Settings.
+320x800: responsive block layout; chat and context present; no horizontal overflow.
+Separate browser tab /api/health showed ok=true, stage=1, ready, external_calls=false.

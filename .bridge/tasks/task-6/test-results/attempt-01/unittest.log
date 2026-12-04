@@ -1,0 +1,6 @@
+COMMAND=python -B -m unittest discover -s tests -p test_*.py -v
+EXPECTED=27
+COMPLETED_WITHIN_20S=False; own test PID stopped after 20 seconds.
+Last started case: test_backend.APITests.test_credentials_in_query_and_headers; it did not complete before timeout. A separate attempt at test_health_and_json_audit also remained active until interrupted. No assertion failure was observed.
+Completed targeted cases: 16 PASS (JournalTests 5, Task6Contract 1, task-2 2, task-4 4, static UI 4) and 4 PASS (preview-contract discovery). The separate preview direct-module invocation initially had an import-path selection error; discovery with -s tests passed all 4.
+API test module contains 7 cases; no completion evidence for them from unittest.

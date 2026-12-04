@@ -1,0 +1,6 @@
+=== isolated temporary venv ===
+python=Python 3.14.10
+{'fastapi': '0.165.1', 'uvicorn': '0.55.0', 'tzdata': '2026.6'}
+=== pip check ===
+No broken requirements found.
+exit=0
