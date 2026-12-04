@@ -1,0 +1,4 @@
+task7 UTF-8 strict decode: PASS
+duplicate JSON keys rejected by validator: PASS
+task/branch/worktree identifiers: PASS
+launch/stop unchanged from task-6: PASS

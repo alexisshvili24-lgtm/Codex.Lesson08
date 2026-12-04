@@ -1,0 +1,5 @@
+FastAPI=0.165.1
+Starlette=1.10.0
+Uvicorn=0.55.0
+
+Observed: FastAPI telemetry _asgi.py calls opentelemetry._logs.get_logger with three positional arguments. Runtime signature is (name, *, version=None, schema_url=None, attributes=None, logger_provider=None). This raises TypeError before routing/middleware. pip check reports no broken requirements; the incompatibility is not flagged by declared dependency metadata.

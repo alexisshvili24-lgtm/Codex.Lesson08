@@ -1,0 +1,10 @@
+health: HTTP 500; Internal Server Error
+valid synthetic JSON: HTTP 500; Internal Server Error
+invalid JSON: HTTP 500; Internal Server Error
+unknown API route: HTTP 500; Internal Server Error
+styles asset: HTTP 500; Internal Server Error
+app script: HTTP 500; Internal Server Error
+journal path: HTTP 500; Internal Server Error
+git path: HTTP 500; Internal Server Error
+project docs path: HTTP 500; Internal Server Error
+backend source path: HTTP 500; Internal Server Error

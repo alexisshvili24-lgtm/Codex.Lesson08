@@ -1,0 +1,464 @@
+test_credentials_in_query_and_headers (test_backend.APITests.test_credentials_in_query_and_headers) ... ERROR
+test_fail_closed_and_startup_failure (test_backend.APITests.test_fail_closed_and_startup_failure) ... ERROR
+test_health_and_json_audit (test_backend.APITests.test_health_and_json_audit) ... ERROR
+test_response_log_failure_is_not_success (test_backend.APITests.test_response_log_failure_is_not_success) ... ERROR
+test_static_exclusion_and_no_repository_exposure (test_backend.APITests.test_static_exclusion_and_no_repository_exposure) ... ERROR
+test_unexpected_error_is_safe (test_backend.APITests.test_unexpected_error_is_safe) ... ERROR
+test_validation_and_error_envelopes (test_backend.APITests.test_validation_and_error_envelopes) ... 
+  test_validation_and_error_envelopes (test_backend.APITests.test_validation_and_error_envelopes) (code='INVALID_JSON') ... ERROR
+  test_validation_and_error_envelopes (test_backend.APITests.test_validation_and_error_envelopes) (code='BODY_TOO_LARGE') ... ERROR
+  test_validation_and_error_envelopes (test_backend.APITests.test_validation_and_error_envelopes) (code='UNSUPPORTED_MEDIA') ... ERROR
+  test_validation_and_error_envelopes (test_backend.APITests.test_validation_and_error_envelopes) (code='INVALID_INPUT') ... ERROR
+  test_validation_and_error_envelopes (test_backend.APITests.test_validation_and_error_envelopes) (code='INVALID_INPUT') ... ERROR
+  test_validation_and_error_envelopes (test_backend.APITests.test_validation_and_error_envelopes) (code='METHOD_NOT_ALLOWED') ... ERROR
+  test_validation_and_error_envelopes (test_backend.APITests.test_validation_and_error_envelopes) (code='NOT_FOUND') ... ERROR
+test_validation_and_error_envelopes (test_backend.APITests.test_validation_and_error_envelopes) ... FAIL
+
+======================================================================
+ERROR: test_credentials_in_query_and_headers (test_backend.APITests.test_credentials_in_query_and_headers)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 26, in run
+    asyncio.run(execute(), debug=False)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\base_events.py", line 720, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 25, in execute
+    await asyncio.wait_for(test(self), timeout=30)
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 297, in test_credentials_in_query_and_headers
+    status, _, _ = await request(self.app, "/api/health",
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                  headers=[(b"authorization", b"Bearer header-secret")],
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                  query=b"api_key=query-secret&tag=demo")
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 56, in request
+    await asyncio.wait_for(app(scope, receive, send), timeout=timeout)
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\applications.py", line 1229, in __call__
+    await self._native_telemetry(
+    ...<5 lines>...
+    )
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\telemetry\_asgi.py", line 332, in __call__
+    logger=_logs.get_logger(
+        "fastapi",
+    ...<2 lines>...
+        schema_url=_SCHEMA_URL,
+    )
+TypeError: get_logger() takes 1 positional argument but 3 positional arguments (and 1 keyword-only argument) were given
+
+======================================================================
+ERROR: test_fail_closed_and_startup_failure (test_backend.APITests.test_fail_closed_and_startup_failure)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 26, in run
+    asyncio.run(execute(), debug=False)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\base_events.py", line 720, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 25, in execute
+    await asyncio.wait_for(test(self), timeout=30)
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 273, in test_fail_closed_and_startup_failure
+    status, _, raw = await request(app, "/api/test-guard")
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 56, in request
+    await asyncio.wait_for(app(scope, receive, send), timeout=timeout)
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\applications.py", line 1229, in __call__
+    await self._native_telemetry(
+    ...<5 lines>...
+    )
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\telemetry\_asgi.py", line 332, in __call__
+    logger=_logs.get_logger(
+        "fastapi",
+    ...<2 lines>...
+        schema_url=_SCHEMA_URL,
+    )
+TypeError: get_logger() takes 1 positional argument but 3 positional arguments (and 1 keyword-only argument) were given
+
+======================================================================
+ERROR: test_health_and_json_audit (test_backend.APITests.test_health_and_json_audit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 26, in run
+    asyncio.run(execute(), debug=False)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\base_events.py", line 720, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 25, in execute
+    await asyncio.wait_for(test(self), timeout=30)
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 192, in test_health_and_json_audit
+    status, hdr, raw = await request(self.app, "/api/health")
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 56, in request
+    await asyncio.wait_for(app(scope, receive, send), timeout=timeout)
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\applications.py", line 1229, in __call__
+    await self._native_telemetry(
+    ...<5 lines>...
+    )
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\telemetry\_asgi.py", line 332, in __call__
+    logger=_logs.get_logger(
+        "fastapi",
+    ...<2 lines>...
+        schema_url=_SCHEMA_URL,
+    )
+TypeError: get_logger() takes 1 positional argument but 3 positional arguments (and 1 keyword-only argument) were given
+
+======================================================================
+ERROR: test_response_log_failure_is_not_success (test_backend.APITests.test_response_log_failure_is_not_success)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 26, in run
+    asyncio.run(execute(), debug=False)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\base_events.py", line 720, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 25, in execute
+    await asyncio.wait_for(test(self), timeout=30)
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 290, in test_response_log_failure_is_not_success
+    status, _, raw = await request(self.app, "/api/test-result-failure")
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 56, in request
+    await asyncio.wait_for(app(scope, receive, send), timeout=timeout)
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\applications.py", line 1229, in __call__
+    await self._native_telemetry(
+    ...<5 lines>...
+    )
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\telemetry\_asgi.py", line 332, in __call__
+    logger=_logs.get_logger(
+        "fastapi",
+    ...<2 lines>...
+        schema_url=_SCHEMA_URL,
+    )
+TypeError: get_logger() takes 1 positional argument but 3 positional arguments (and 1 keyword-only argument) were given
+
+======================================================================
+ERROR: test_static_exclusion_and_no_repository_exposure (test_backend.APITests.test_static_exclusion_and_no_repository_exposure)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 26, in run
+    asyncio.run(execute(), debug=False)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\base_events.py", line 720, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 25, in execute
+    await asyncio.wait_for(test(self), timeout=30)
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 253, in test_static_exclusion_and_no_repository_exposure
+    status, headers, body = await request(self.app, path)
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 56, in request
+    await asyncio.wait_for(app(scope, receive, send), timeout=timeout)
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\applications.py", line 1229, in __call__
+    await self._native_telemetry(
+    ...<5 lines>...
+    )
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\telemetry\_asgi.py", line 332, in __call__
+    logger=_logs.get_logger(
+        "fastapi",
+    ...<2 lines>...
+        schema_url=_SCHEMA_URL,
+    )
+TypeError: get_logger() takes 1 positional argument but 3 positional arguments (and 1 keyword-only argument) were given
+
+======================================================================
+ERROR: test_unexpected_error_is_safe (test_backend.APITests.test_unexpected_error_is_safe)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 26, in run
+    asyncio.run(execute(), debug=False)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\base_events.py", line 720, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 25, in execute
+    await asyncio.wait_for(test(self), timeout=30)
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 241, in test_unexpected_error_is_safe
+    status, _, raw = await request(self.app, "/api/test-fault")
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 56, in request
+    await asyncio.wait_for(app(scope, receive, send), timeout=timeout)
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\applications.py", line 1229, in __call__
+    await self._native_telemetry(
+    ...<5 lines>...
+    )
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\telemetry\_asgi.py", line 332, in __call__
+    logger=_logs.get_logger(
+        "fastapi",
+    ...<2 lines>...
+        schema_url=_SCHEMA_URL,
+    )
+TypeError: get_logger() takes 1 positional argument but 3 positional arguments (and 1 keyword-only argument) were given
+
+======================================================================
+ERROR: test_validation_and_error_envelopes (test_backend.APITests.test_validation_and_error_envelopes) (code='INVALID_JSON')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 225, in test_validation_and_error_envelopes
+    status, hdr, raw = await request(self.app, path, method, body, headers)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 56, in request
+    await asyncio.wait_for(app(scope, receive, send), timeout=timeout)
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\applications.py", line 1229, in __call__
+    await self._native_telemetry(
+    ...<5 lines>...
+    )
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\telemetry\_asgi.py", line 332, in __call__
+    logger=_logs.get_logger(
+        "fastapi",
+    ...<2 lines>...
+        schema_url=_SCHEMA_URL,
+    )
+TypeError: get_logger() takes 1 positional argument but 3 positional arguments (and 1 keyword-only argument) were given
+
+======================================================================
+ERROR: test_validation_and_error_envelopes (test_backend.APITests.test_validation_and_error_envelopes) (code='BODY_TOO_LARGE')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 225, in test_validation_and_error_envelopes
+    status, hdr, raw = await request(self.app, path, method, body, headers)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 56, in request
+    await asyncio.wait_for(app(scope, receive, send), timeout=timeout)
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\applications.py", line 1229, in __call__
+    await self._native_telemetry(
+    ...<5 lines>...
+    )
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\telemetry\_asgi.py", line 332, in __call__
+    logger=_logs.get_logger(
+        "fastapi",
+    ...<2 lines>...
+        schema_url=_SCHEMA_URL,
+    )
+TypeError: get_logger() takes 1 positional argument but 3 positional arguments (and 1 keyword-only argument) were given
+
+======================================================================
+ERROR: test_validation_and_error_envelopes (test_backend.APITests.test_validation_and_error_envelopes) (code='UNSUPPORTED_MEDIA')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 225, in test_validation_and_error_envelopes
+    status, hdr, raw = await request(self.app, path, method, body, headers)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 56, in request
+    await asyncio.wait_for(app(scope, receive, send), timeout=timeout)
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\applications.py", line 1229, in __call__
+    await self._native_telemetry(
+    ...<5 lines>...
+    )
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\telemetry\_asgi.py", line 332, in __call__
+    logger=_logs.get_logger(
+        "fastapi",
+    ...<2 lines>...
+        schema_url=_SCHEMA_URL,
+    )
+TypeError: get_logger() takes 1 positional argument but 3 positional arguments (and 1 keyword-only argument) were given
+
+======================================================================
+ERROR: test_validation_and_error_envelopes (test_backend.APITests.test_validation_and_error_envelopes) (code='INVALID_INPUT')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 225, in test_validation_and_error_envelopes
+    status, hdr, raw = await request(self.app, path, method, body, headers)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 56, in request
+    await asyncio.wait_for(app(scope, receive, send), timeout=timeout)
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\applications.py", line 1229, in __call__
+    await self._native_telemetry(
+    ...<5 lines>...
+    )
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\telemetry\_asgi.py", line 332, in __call__
+    logger=_logs.get_logger(
+        "fastapi",
+    ...<2 lines>...
+        schema_url=_SCHEMA_URL,
+    )
+TypeError: get_logger() takes 1 positional argument but 3 positional arguments (and 1 keyword-only argument) were given
+
+======================================================================
+ERROR: test_validation_and_error_envelopes (test_backend.APITests.test_validation_and_error_envelopes) (code='INVALID_INPUT')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 225, in test_validation_and_error_envelopes
+    status, hdr, raw = await request(self.app, path, method, body, headers)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 56, in request
+    await asyncio.wait_for(app(scope, receive, send), timeout=timeout)
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\applications.py", line 1229, in __call__
+    await self._native_telemetry(
+    ...<5 lines>...
+    )
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\telemetry\_asgi.py", line 332, in __call__
+    logger=_logs.get_logger(
+        "fastapi",
+    ...<2 lines>...
+        schema_url=_SCHEMA_URL,
+    )
+TypeError: get_logger() takes 1 positional argument but 3 positional arguments (and 1 keyword-only argument) were given
+
+======================================================================
+ERROR: test_validation_and_error_envelopes (test_backend.APITests.test_validation_and_error_envelopes) (code='METHOD_NOT_ALLOWED')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 225, in test_validation_and_error_envelopes
+    status, hdr, raw = await request(self.app, path, method, body, headers)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 56, in request
+    await asyncio.wait_for(app(scope, receive, send), timeout=timeout)
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\applications.py", line 1229, in __call__
+    await self._native_telemetry(
+    ...<5 lines>...
+    )
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\telemetry\_asgi.py", line 332, in __call__
+    logger=_logs.get_logger(
+        "fastapi",
+    ...<2 lines>...
+        schema_url=_SCHEMA_URL,
+    )
+TypeError: get_logger() takes 1 positional argument but 3 positional arguments (and 1 keyword-only argument) were given
+
+======================================================================
+ERROR: test_validation_and_error_envelopes (test_backend.APITests.test_validation_and_error_envelopes) (code='NOT_FOUND')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 225, in test_validation_and_error_envelopes
+    status, hdr, raw = await request(self.app, path, method, body, headers)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 56, in request
+    await asyncio.wait_for(app(scope, receive, send), timeout=timeout)
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\applications.py", line 1229, in __call__
+    await self._native_telemetry(
+    ...<5 lines>...
+    )
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\telemetry\_asgi.py", line 332, in __call__
+    logger=_logs.get_logger(
+        "fastapi",
+    ...<2 lines>...
+        schema_url=_SCHEMA_URL,
+    )
+TypeError: get_logger() takes 1 positional argument but 3 positional arguments (and 1 keyword-only argument) were given
+
+======================================================================
+FAIL: test_validation_and_error_envelopes (test_backend.APITests.test_validation_and_error_envelopes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 26, in run
+    asyncio.run(execute(), debug=False)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\base_events.py", line 720, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 25, in execute
+    await asyncio.wait_for(test(self), timeout=30)
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 232, in test_validation_and_error_envelopes
+    self.assertEqual(len(rows), 14)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+AssertionError: 0 != 14
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.105s
+
+FAILED (failures=1, errors=13)

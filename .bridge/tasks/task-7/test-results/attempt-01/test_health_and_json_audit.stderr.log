@@ -1,0 +1,47 @@
+test_health_and_json_audit (test_backend.APITests.test_health_and_json_audit) ... ERROR
+
+======================================================================
+ERROR: test_health_and_json_audit (test_backend.APITests.test_health_and_json_audit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 26, in run
+    asyncio.run(execute(), debug=False)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\base_events.py", line 720, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 25, in execute
+    await asyncio.wait_for(test(self), timeout=30)
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 192, in test_health_and_json_audit
+    status, hdr, raw = await request(self.app, "/api/health")
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "[TASK7_WORKTREE]\tests\test_backend.py", line 56, in request
+    await asyncio.wait_for(app(scope, receive, send), timeout=timeout)
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\applications.py", line 1229, in __call__
+    await self._native_telemetry(
+    ...<5 lines>...
+    )
+  File "[TASK7_TEMP_VENV]\Lib\site-packages\fastapi\telemetry\_asgi.py", line 332, in __call__
+    logger=_logs.get_logger(
+        "fastapi",
+    ...<2 lines>...
+        schema_url=_SCHEMA_URL,
+    )
+TypeError: get_logger() takes 1 positional argument but 3 positional arguments (and 1 keyword-only argument) were given
+
+----------------------------------------------------------------------
+Ran 1 test in 0.050s
+
+FAILED (errors=1)
