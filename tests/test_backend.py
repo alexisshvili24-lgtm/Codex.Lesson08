@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from decimal import Decimal
 import io
+from functools import wraps
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -16,7 +17,17 @@ from backend.journal import Journal, JournalUnavailable
 from backend.main import create_app
 
 
-async def request(app, path, method="GET", body=b"", headers=(), query=b""):
+def bounded_async(test):
+    """Run each async case with a normal loop, not unittest's debug runner."""
+    @wraps(test)
+    def run(self):
+        async def execute():
+            await asyncio.wait_for(test(self), timeout=30)
+        asyncio.run(execute(), debug=False)
+    return run
+
+
+async def request(app, path, method="GET", body=b"", headers=(), query=b"", timeout=8):
     scope = {"type": "http", "asgi": {"version": "3.0", "spec_version": "2.4"},
              "http_version": "1.1", "method": method, "scheme": "http",
              "path": path, "raw_path": path.encode("ascii"), "query_string": query,
@@ -24,19 +35,71 @@ async def request(app, path, method="GET", body=b"", headers=(), query=b""):
              "server": ("127.0.0.1", 8768), "state": {}}
     seen = False
     messages = []
+    response_complete = asyncio.Event()
+
     async def receive():
         nonlocal seen
         if not seen:
             seen = True
             return {"type": "http.request", "body": body, "more_body": False}
+        # A connected client waits for the response. Returning disconnect
+        # immediately after the request is not a faithful HTTP transport.
+        await response_complete.wait()
         return {"type": "http.disconnect"}
+
     async def send(message):
         messages.append(message)
-    await app(scope, receive, send)
-    start = next(m for m in messages if m["type"] == "http.response.start")
-    return start["status"], dict(start["headers"]), b"".join(
+        if message["type"] == "http.response.body" and not message.get("more_body", False):
+            response_complete.set()
+
+    try:
+        await asyncio.wait_for(app(scope, receive, send), timeout=timeout)
+    except TimeoutError as exc:
+        phases = [message["type"] for message in messages]
+        raise AssertionError(
+            f"ASGI request timeout: {method} {path}; request_delivered={seen}; "
+            f"response_messages={phases}; response_complete={response_complete.is_set()}"
+        ) from exc
+    starts = [m for m in messages if m["type"] == "http.response.start"]
+    if len(starts) != 1 or not response_complete.is_set():
+        raise AssertionError(f"Incomplete ASGI response for {method} {path}")
+    return starts[0]["status"], dict(starts[0]["headers"]), b"".join(
         m.get("body", b"") for m in messages if m["type"] == "http.response.body")
 
+
+class TransportTests(unittest.TestCase):
+    @bounded_async
+    async def test_disconnect_only_after_complete_response(self):
+        async def fixture(scope, receive, send):
+            self.assertEqual(await receive(), {"type": "http.request", "body": b"demo",
+                                               "more_body": False})
+            pending = asyncio.create_task(receive())
+            try:
+                await asyncio.sleep(0)
+                self.assertFalse(pending.done())
+                await send({"type": "http.response.start", "status": 200, "headers": []})
+                await send({"type": "http.response.body", "body": b"part-", "more_body": True})
+                await asyncio.sleep(0)
+                self.assertFalse(pending.done())
+                await send({"type": "http.response.body", "body": b"end", "more_body": False})
+                self.assertEqual(await pending, {"type": "http.disconnect"})
+            finally:
+                if not pending.done():
+                    pending.cancel()
+                    await asyncio.gather(pending, return_exceptions=True)
+
+        status, _, body = await request(fixture, "/fixture", "POST", b"demo")
+        self.assertEqual((status, body), (200, b"part-end"))
+
+    @bounded_async
+    async def test_incomplete_response_times_out_with_context(self):
+        async def fixture(scope, receive, send):
+            await receive()
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+            await asyncio.Event().wait()
+
+        with self.assertRaisesRegex(AssertionError, r"ASGI request timeout: GET /fixture"):
+            await request(fixture, "/fixture", timeout=0.1)
 
 class JournalTests(unittest.TestCase):
     def setUp(self):
@@ -116,13 +179,14 @@ class JournalTests(unittest.TestCase):
                 Cost(status, val, "test")
 
 
-class APITests(unittest.IsolatedAsyncioTestCase):
-    async def asyncSetUp(self):
+class APITests(unittest.TestCase):
+    def setUp(self):
         self.tmp = TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.cfg = Config(log_path=Path(self.tmp.name) / "events.jsonl")
         self.app = create_app(self.cfg, ("known-test-value",))
 
+    @bounded_async
     async def test_health_and_json_audit(self):
         async with self.app.router.lifespan_context(self.app):
             status, hdr, raw = await request(self.app, "/api/health")
@@ -144,6 +208,7 @@ class APITests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(rows[4]["response"]["body"], json.loads(raw))
         self.assertGreaterEqual(rows[4]["duration_ms"], 0)
 
+    @bounded_async
     async def test_validation_and_error_envelopes(self):
         h = [(b"content-type", b"application/json")]
         cases = [
@@ -168,6 +233,7 @@ class APITests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(rows[-1]["error"]["code"], "NOT_FOUND")
         self.assertNotIn("known-test-value", self.cfg.log_path.read_text(encoding="utf-8"))
 
+    @bounded_async
     async def test_unexpected_error_is_safe(self):
         @self.app.get("/api/test-fault")
         async def fault():
@@ -181,6 +247,7 @@ class APITests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("known-test-value", self.cfg.log_path.read_text(encoding="utf-8"))
         self.assertNotIn(b"known-test-value", raw)
 
+    @bounded_async
     async def test_static_exclusion_and_no_repository_exposure(self):
         for path, name in (("/", "index.html"), ("/styles.css", "styles.css"), ("/app.js", "app.js")):
             status, headers, body = await request(self.app, path)
@@ -192,6 +259,7 @@ class APITests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(status, 404)
         self.assertEqual(self.app.state.journal.read_events(), [])
 
+    @bounded_async
     async def test_fail_closed_and_startup_failure(self):
         directory = Path(self.tmp.name) / "not-a-file"
         directory.mkdir()
@@ -211,6 +279,7 @@ class APITests(unittest.IsolatedAsyncioTestCase):
                     self.fail("Startup should fail")
         self.assertIn("JOURNAL_UNAVAILABLE", stderr.getvalue())
 
+    @bounded_async
     async def test_response_log_failure_is_not_success(self):
         @self.app.get("/api/test-result-failure")
         async def fault():
@@ -223,6 +292,7 @@ class APITests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(json.loads(raw)["error"]["code"], "JOURNAL_UNAVAILABLE")
         self.assertIn("JOURNAL_UNAVAILABLE", stderr.getvalue())
 
+    @bounded_async
     async def test_credentials_in_query_and_headers(self):
         status, _, _ = await request(self.app, "/api/health",
                                       headers=[(b"authorization", b"Bearer header-secret")],
@@ -242,6 +312,16 @@ class Task6Contract(unittest.TestCase):
                       "working_directory":".","browser_url":"http://127.0.0.1:8768/",
                       "readiness_url":"http://127.0.0.1:8768/api/health"},
             "stop":{"method":"manual","reason":"Остановить собственный сервер Ctrl+C в его терминале."}})
+        self.assertTrue((ROOT / "backend/__main__.py").is_file())
+
+
+class Task7Contract(unittest.TestCase):
+    def test_inherits_launch_and_stop(self):
+        tasks = ROOT / ".bridge/tasks"
+        previous = json.loads((tasks / "task-6/run.json").read_text(encoding="utf-8"))
+        current = json.loads((tasks / "task-7/run.json").read_text(encoding="utf-8"))
+        self.assertEqual(current, {**previous, "task": 7, "branch": "bridge/task-7",
+                                  "worktree": "task-7"})
         self.assertTrue((ROOT / "backend/__main__.py").is_file())
 
 
