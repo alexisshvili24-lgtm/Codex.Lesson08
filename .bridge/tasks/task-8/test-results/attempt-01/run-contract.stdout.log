@@ -1,0 +1,3 @@
+UTF-8 strict and JSON duplicate-key checks: PASS
+task/branch/worktree identifiers: PASS
+launch and stop identical to task-7: PASS

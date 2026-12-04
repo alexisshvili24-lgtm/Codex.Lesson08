@@ -1,0 +1,3 @@
+append_prefix_preserved=True
+line_count_before=24 line_count_after=26 appended_lifecycle_rows=2
+startup_shutdown_pairs=2; each pair shares its operation_id

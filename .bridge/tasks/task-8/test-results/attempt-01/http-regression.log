@@ -1,0 +1,24 @@
+health|HTTP=200|X_OPERATION_ID=True|JSON_CORRELATION=True|CACHE=no-store
+valid_json|HTTP=200|X_OPERATION_ID=True|JSON_CORRELATION=True|CACHE=no-store
+malformed_json|HTTP=400|X_OPERATION_ID=True|JSON_CORRELATION=True|CACHE=no-store
+invalid_schema|HTTP=422|X_OPERATION_ID=True|JSON_CORRELATION=True|CACHE=no-store
+unknown_api|HTTP=404|X_OPERATION_ID=True|JSON_CORRELATION=True|CACHE=no-store
+method_not_allowed|HTTP=405|X_OPERATION_ID=True|JSON_CORRELATION=True|CACHE=no-store
+too_large_json|HTTP=413|X_OPERATION_ID=True|JSON_CORRELATION=True|CACHE=no-store
+unsupported_media|HTTP=415|X_OPERATION_ID=True|JSON_CORRELATION=True|CACHE=no-store
+synthetic_query_masking|HTTP=200|X_OPERATION_ID=True|JSON_CORRELATION=True|CACHE=no-store
+synthetic_header|HTTP=200|X_OPERATION_ID=True|JSON_CORRELATION=True|CACHE=no-store
+asset_index.html|HTTP=200|X_OPERATION_ID=False|JSON_CORRELATION=False|CACHE=no-store, max-age=0
+asset_hash_index.html|LOCAL=d07f46188cbfa64d80490699df8dfbeff54887e3210b7e46baba0e39f896574f|SERVED=d07f46188cbfa64d80490699df8dfbeff54887e3210b7e46baba0e39f896574f|MATCH=True
+asset_styles.css|HTTP=200|X_OPERATION_ID=False|JSON_CORRELATION=False|CACHE=no-store, max-age=0
+asset_hash_styles.css|LOCAL=1a3f14684ec19dbcbdb806c1f28a63b1aa00cc314035c4f1541c5cc963e0b98d|SERVED=1a3f14684ec19dbcbdb806c1f28a63b1aa00cc314035c4f1541c5cc963e0b98d|MATCH=True
+asset_app.js|HTTP=200|X_OPERATION_ID=False|JSON_CORRELATION=False|CACHE=no-store, max-age=0
+asset_hash_app.js|LOCAL=a6f849defb84f1da03b8e030f7c204cb4a4841a7ca105dfed2c81c5a8c5cce95|SERVED=a6f849defb84f1da03b8e030f7c204cb4a4841a7ca105dfed2c81c5a8c5cce95|MATCH=True
+private_/logs/events.jsonl|HTTP=404|X_OPERATION_ID=False|JSON_CORRELATION=False|CACHE=
+private_body_/logs/events.jsonl|contains_expected_file_marker=
+private_/.git/config|HTTP=404|X_OPERATION_ID=False|JSON_CORRELATION=False|CACHE=
+private_body_/.git/config|contains_expected_file_marker=
+private_/docs/TZ.md|HTTP=404|X_OPERATION_ID=False|JSON_CORRELATION=False|CACHE=
+private_body_/docs/TZ.md|contains_expected_file_marker=
+private_/backend/main.py|HTTP=404|X_OPERATION_ID=False|JSON_CORRELATION=False|CACHE=
+private_body_/backend/main.py|contains_expected_file_marker=

@@ -1,0 +1,3 @@
+exit_code=3
+listener_after_failure=False
+stderr_contains_CRITICAL_JOURNAL_UNAVAILABLE=True

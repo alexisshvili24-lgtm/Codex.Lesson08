@@ -1,0 +1,22 @@
+INFO:     Started server process [8092]
+INFO:     Waiting for application startup.
+{"level": "CRITICAL", "code": "JOURNAL_UNAVAILABLE", "reason_type": "PermissionError"}
+ERROR:    Traceback (most recent call last):
+  File "[TASK8_TEMP_VENV]\Lib\site-packages\starlette\routing.py", line 661, in lifespan
+    async with self.lifespan_context(app) as maybe_state:
+               ~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "[TASK8_WORKTREE]\backend\main.py", line 184, in lifespan
+    journal.write(level="INFO", component="lifecycle", operation="server", step="startup",
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                  context=context, result="ok", duration_ms=duration(started),
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                  response={"status": "ready", "version": APP_VERSION}, next_action="serve")
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "[TASK8_WORKTREE]\backend\journal.py", line 118, in write
+    raise self._fail(exc) from None
+backend.journal.JournalUnavailable: �� ������� �������� ��� ��������� ��������������� ������.
+
+ERROR:    Application startup failed. Exiting.

@@ -1,0 +1,7 @@
+probe-elevated exit_code=0 
+telemetry-regression exit_code=0 OK
+transport-suite exit_code=0 Ran 2 tests in 0.105s; OK
+api-suite exit_code=0 Ran 8 tests in 0.556s; OK
+full-runner exit_code=0 Ran 32 tests in 0.815s; OK
+discovery exit_code=0
+timed_out=False Ran 32 tests in 0.805s; OK
