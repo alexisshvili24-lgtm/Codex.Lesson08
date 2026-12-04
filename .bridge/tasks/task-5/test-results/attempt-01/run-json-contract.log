@@ -1,0 +1,8 @@
+path=.bridge/tasks/task-5/run.json
+strict_utf8=PASS
+json_parse=PASS
+schema_and_exact_fields=PASS
+task_branch_worktree_launch_stop=PASS
+entrypoint_resolves_inside_worktree=PASS
+previous_run_json_unchanged=PASS
+dangerous_or_absolute_command_fields=none (schema contains no command fields)
