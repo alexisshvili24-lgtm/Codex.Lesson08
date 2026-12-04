@@ -1,0 +1,10 @@
+python --version:
+Python 3.14.10
+installed distributions:
+[('annotated-doc', '0.0.7'), ('annotated-types', '0.8.0'), ('anyio', '4.16.0'), ('click', '8.5.1'), ('fastapi', '0.165.1'), ('h11', '0.16.0'), ('idna', '3.21'), ('opentelemetry-api', '1.46.0'), ('pip', '26.2.2'), ('pydantic', '2.14.4'), ('pydantic_core', '2.50.5'), ('starlette', '1.10.0'), ('typing-inspection', '0.4.5'), ('typing_extensions', '4.16.0'), ('tzdata', '2026.6'), ('uvicorn', '0.55.0')]
+opentelemetry logger signature:
+<string>:1: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+(name: 'str', *, version: 'str | None' = None, schema_url: 'str | None' = None, attributes: 'Attributes' = None, logger_provider: 'LoggerProvider | None' = None) -> 'Logger'
+pip check:
+No broken requirements found.
+pip_check_exit=0

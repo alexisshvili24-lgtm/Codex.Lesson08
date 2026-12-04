@@ -1,0 +1,80 @@
+WORKTREE=[TASK7_WORKTREE]
+TASK_HEAD actual=01663015234da2eca52c37f1debabaec5c847df7
+ANCESTOR 32c79d574e037f98df0451f5b265f85d4bdc9880 exit=0
+ANCESTOR 22c867d9b73f83a2518619b9e11d836312b59189 exit=0
+SHA256 .bridge/rules/codex.md e2e2470ea93b2383ee9d07763600e4994a607ac6aab93b8914754dd70b32051f
+SHA256 .bridge/rules/codex_guide.md dd25381622fa3ff7273663e59409ac8e3def798dea258708c4e782ab5f19a121
+--- run files ---
+.bridge\tasks\task-1\run.json
+.bridge\tasks\task-2\run.json
+.bridge\tasks\task-3\run.json
+.bridge\tasks\task-4\run.json
+.bridge\tasks\task-5\run.json
+.bridge\tasks\task-6\run.json
+.bridge\tasks\task-7\run.json
+--- .bridge\tasks\task-1\run.json ---
+{"schema_version":1,"task":1,"branch":"bridge/task-1","worktree":"task-1","launch":{"type":"html","entrypoint":"index.html"},"stop":{"method":"none"}}
+--- .bridge\tasks\task-2\run.json ---
+{"schema_version":1,"task":2,"branch":"bridge/task-2","worktree":"task-2","launch":{"type":"html","entrypoint":"index.html"},"stop":{"method":"none"}}
+--- .bridge\tasks\task-3\run.json ---
+{"schema_version":1,"task":3,"branch":"bridge/task-3","worktree":"task-3","launch":{"type":"html","entrypoint":"index.html"},"stop":{"method":"none"}}
+--- .bridge\tasks\task-4\run.json ---
+{"schema_version":1,"task":4,"branch":"bridge/task-4","worktree":"task-4","launch":{"type":"html","entrypoint":"index.html"},"stop":{"method":"none"}}
+--- .bridge\tasks\task-5\run.json ---
+{"schema_version":1,"task":5,"branch":"bridge/task-5","worktree":"task-5","launch":{"type":"html","entrypoint":"index.html"},"stop":{"method":"none"}}
+--- .bridge\tasks\task-6\run.json ---
+{"schema_version":1,"task":6,"branch":"bridge/task-6","worktree":"task-6","launch":{"type":"server","executable":"python","arguments":["-B","-m","backend"],"working_directory":".","browser_url":"http://127.0.0.1:8768/","readiness_url":"http://127.0.0.1:8768/api/health"},"stop":{"method":"manual","reason":"Остановить собственный сервер Ctrl+C в его терминале."}}
+--- .bridge\tasks\task-7\run.json ---
+{"schema_version":1,"task":7,"branch":"bridge/task-7","worktree":"task-7","launch":{"type":"server","executable":"python","arguments":["-B","-m","backend"],"working_directory":".","browser_url":"http://127.0.0.1:8768/","readiness_url":"http://127.0.0.1:8768/api/health"},"stop":{"method":"manual","reason":"Остановить собственный сервер Ctrl+C в его терминале."}}
+--- protected task6 diff ---
+(empty)
+--- rules/context diff from main ---
+(empty)
+--- full task6 to HEAD diff ---
+M	.bridge/project_memory.md
+M	.bridge/rules/chatgpt.md
+M	.bridge/rules/chatgpt_human.md
+M	.bridge/rules/chatgpt_service.md
+M	.bridge/rules/codex.md
+M	.bridge/rules/codex_guide.md
+M	.bridge/rules/manager_guide.md
+M	.bridge/rules/pipeline.md
+A	.bridge/tasks/task-7/run.json
+A	.bridge/tasks/task-7/task.md
+M	docs/PLAN.md
+A	tests/run_suite.py
+M	tests/test_backend.py
+--- main to HEAD diff ---
+M	.bridge/project_memory.md
+A	.bridge/tasks/task-6/result.md
+A	.bridge/tasks/task-6/run.json
+A	.bridge/tasks/task-6/task.md
+A	.bridge/tasks/task-6/test-results/attempt-01/browser-check.log
+A	.bridge/tasks/task-6/test-results/attempt-01/environment.log
+A	.bridge/tasks/task-6/test-results/attempt-01/fail-closed.log
+A	.bridge/tasks/task-6/test-results/attempt-01/git-run-checks.log
+A	.bridge/tasks/task-6/test-results/attempt-01/http-evidence.log
+A	.bridge/tasks/task-6/test-results/attempt-01/http-negative.log
+A	.bridge/tasks/task-6/test-results/attempt-01/jsonl-summary.log
+A	.bridge/tasks/task-6/test-results/attempt-01/port-release.log
+A	.bridge/tasks/task-6/test-results/attempt-01/security-evidence.log
+A	.bridge/tasks/task-6/test-results/attempt-01/unittest-global.log
+A	.bridge/tasks/task-6/test-results/attempt-01/unittest-non-hanging.log
+A	.bridge/tasks/task-6/test-results/attempt-01/unittest-preview.log
+A	.bridge/tasks/task-6/test-results/attempt-01/unittest.log
+A	.bridge/tasks/task-7/run.json
+A	.bridge/tasks/task-7/task.md
+A	.gitignore
+M	README.md
+A	backend/__init__.py
+A	backend/__main__.py
+A	backend/config.py
+A	backend/contracts.py
+A	backend/journal.py
+A	backend/main.py
+A	docs/LOGGING.md
+M	docs/PLAN.md
+M	docs/TECH_DEBT.md
+A	requirements.txt
+A	tests/run_suite.py
+A	tests/test_backend.py

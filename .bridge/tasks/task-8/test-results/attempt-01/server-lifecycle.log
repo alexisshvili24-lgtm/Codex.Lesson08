@@ -1,0 +1,4 @@
+Own Uvicorn server started from assigned task-8 worktree on loopback 127.0.0.1:8768 with a per-attempt temporary JSONL path.
+First start: all HTTP and browser checks completed; Ctrl+C produced lifespan shutdown; port 8768 then free.
+Second start with the same JSONL path: startup/shutdown appended two lines without changing the prior byte prefix; Ctrl+C stopped the owned server; port 8768 then free.
+Failure-only start: LESSON08_LOG_PATH pointed to a per-attempt temporary directory at port 8769. Process exited nonzero, emitted CRITICAL JOURNAL_UNAVAILABLE, and opened no listener. No other processes were stopped.

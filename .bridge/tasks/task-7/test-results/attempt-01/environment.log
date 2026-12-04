@@ -1,0 +1,4 @@
+INTERPRETER=isolated temporary venv for task-7
+PYTHON=Python 3.14.10
+PACKAGES=fastapi 0.165.1; uvicorn 0.55.0; tzdata 2026.6
+PIP_CHECK=No broken requirements found (exit 0)

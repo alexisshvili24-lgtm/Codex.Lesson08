@@ -1,0 +1,34 @@
+test_append_read_correlation_timezone (tests.test_backend.JournalTests.test_append_read_correlation_timezone) ... ok
+test_concurrent_append (tests.test_backend.JournalTests.test_concurrent_append) ... ok
+test_cost_contract (tests.test_backend.JournalTests.test_cost_contract) ... ok
+test_redact_and_binary (tests.test_backend.JournalTests.test_redact_and_binary) ... ok
+test_write_and_read_failure_visible (tests.test_backend.JournalTests.test_write_and_read_failure_visible) ... ok
+test_run (tests.test_backend.Task6Contract.test_run) ... ok
+test_immutable_task_1_contract (tests.test_task2_contract.ManagedTaskContract.test_immutable_task_1_contract) ... ok
+test_task_2_run (tests.test_task2_contract.ManagedTaskContract.test_task_2_run) ... ok
+test_demo_error_action (tests.test_task4_contract.Task4Contract.test_demo_error_action) ... ok
+test_icon_only_controls (tests.test_task4_contract.Task4Contract.test_icon_only_controls) ... ok
+test_layout_contract (tests.test_task4_contract.Task4Contract.test_layout_contract) ... ok
+test_run_contract_task4 (tests.test_task4_contract.Task4Contract.test_run_contract_task4) ... ok
+test_documents (tests.test_static_ui.StaticContract.test_documents) ... ok
+test_markup_contract (tests.test_static_ui.StaticContract.test_markup_contract) ... ok
+test_run_contract (tests.test_static_ui.StaticContract.test_run_contract) ... ok
+test_scope_and_tokens (tests.test_static_ui.StaticContract.test_scope_and_tokens) ... ok
+test_preview_contract (unittest.loader._FailedTest.test_preview_contract) ... ERROR
+
+======================================================================
+ERROR: test_preview_contract (unittest.loader._FailedTest.test_preview_contract)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_preview_contract
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\loader.py", line 141, in loadTestsFromName
+    module = __import__(module_name)
+  File "D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\managed-task-6\tests\test_preview_contract.py", line 6, in <module>
+    from serve_ui_preview import ASSET_TYPES, ROOT, asset_name, fingerprint, load_assets, parse_preview_url
+ModuleNotFoundError: No module named 'serve_ui_preview'
+
+
+----------------------------------------------------------------------
+Ran 17 tests in 0.322s
+
+FAILED (errors=1)

@@ -1,0 +1,6 @@
+test_framework_telemetry_disabled_without_bypassing_audit (test_backend.APITests.test_framework_telemetry_disabled_without_bypassing_audit) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.189s
+
+OK

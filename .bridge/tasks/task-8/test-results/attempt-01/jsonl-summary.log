@@ -1,0 +1,7 @@
+jsonl_lines=24 lifecycle=2 http_events=22 http_operations=11
+http_statuses=[200, 400, 404, 405, 413, 415, 422] request_response_pairs=11
+lifecycle_shared_operation_id=PASS
+request_response_correlation_and_duration=PASS
+timezone_Asia_Yekaterinburg_UTC+05:00=PASS
+api_key_query_masked_and_synthetic_secret_absent=PASS
+static/private_paths_not_audited=PASS

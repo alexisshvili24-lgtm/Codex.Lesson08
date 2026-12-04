@@ -1,0 +1,3 @@
+FAIL_CLOSED_EXIT=3
+STDERR_CRITICAL_JOURNAL_UNAVAILABLE=True
+FAIL_CLOSED_LISTENER=not_started (startup failed before serving)

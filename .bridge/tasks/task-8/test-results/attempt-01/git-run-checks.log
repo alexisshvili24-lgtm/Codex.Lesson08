@@ -1,0 +1,87 @@
+HEAD=7ef05d71f15c4fd5d60f54f95cf09c5746037b71
+ANCESTOR 4cce74b9495cd6a9ce28913ba23021affb4062ad exit=0
+ANCESTOR 22c867d9b73f83a2518619b9e11d836312b59189 exit=0
+PROTECTED_DIFF_FROM_TASK7=
+(empty)
+RULES_CONTEXT_DIFF_FROM_MAIN=
+(empty)
+DIFF_TASK7_TO_HEAD=
+M	.bridge/project_memory.md
+A	.bridge/tasks/task-8/run.json
+A	.bridge/tasks/task-8/task.md
+M	backend/main.py
+M	docs/LOGGING.md
+M	docs/PLAN.md
+M	tests/test_backend.py
+DIFF_MAIN_TO_HEAD=
+M	.bridge/project_memory.md
+A	.bridge/tasks/task-6/result.md
+A	.bridge/tasks/task-6/run.json
+A	.bridge/tasks/task-6/task.md
+A	.bridge/tasks/task-6/test-results/attempt-01/browser-check.log
+A	.bridge/tasks/task-6/test-results/attempt-01/environment.log
+A	.bridge/tasks/task-6/test-results/attempt-01/fail-closed.log
+A	.bridge/tasks/task-6/test-results/attempt-01/git-run-checks.log
+A	.bridge/tasks/task-6/test-results/attempt-01/http-evidence.log
+A	.bridge/tasks/task-6/test-results/attempt-01/http-negative.log
+A	.bridge/tasks/task-6/test-results/attempt-01/jsonl-summary.log
+A	.bridge/tasks/task-6/test-results/attempt-01/port-release.log
+A	.bridge/tasks/task-6/test-results/attempt-01/security-evidence.log
+A	.bridge/tasks/task-6/test-results/attempt-01/unittest-global.log
+A	.bridge/tasks/task-6/test-results/attempt-01/unittest-non-hanging.log
+A	.bridge/tasks/task-6/test-results/attempt-01/unittest-preview.log
+A	.bridge/tasks/task-6/test-results/attempt-01/unittest.log
+A	.bridge/tasks/task-7/result.md
+A	.bridge/tasks/task-7/run.json
+A	.bridge/tasks/task-7/task.md
+A	.bridge/tasks/task-7/test-results/attempt-01/api-suite.exit.log
+A	.bridge/tasks/task-7/test-results/attempt-01/api-suite.stderr.log
+A	.bridge/tasks/task-7/test-results/attempt-01/api-suite.stdout.log
+A	.bridge/tasks/task-7/test-results/attempt-01/browser-check.log
+A	.bridge/tasks/task-7/test-results/attempt-01/dependency-compatibility.log
+A	.bridge/tasks/task-7/test-results/attempt-01/discovery.exit.log
+A	.bridge/tasks/task-7/test-results/attempt-01/discovery.stderr.log
+A	.bridge/tasks/task-7/test-results/attempt-01/discovery.stdout.log
+A	.bridge/tasks/task-7/test-results/attempt-01/environment.log
+A	.bridge/tasks/task-7/test-results/attempt-01/full-runner.exit.log
+A	.bridge/tasks/task-7/test-results/attempt-01/full-runner.stderr.log
+A	.bridge/tasks/task-7/test-results/attempt-01/full-runner.stdout.log
+A	.bridge/tasks/task-7/test-results/attempt-01/git-run-checks.log
+A	.bridge/tasks/task-7/test-results/attempt-01/http-regression.log
+A	.bridge/tasks/task-7/test-results/attempt-01/probe-elevated.exit.log
+A	.bridge/tasks/task-7/test-results/attempt-01/probe-elevated.stderr.log
+A	.bridge/tasks/task-7/test-results/attempt-01/probe-elevated.stdout.log
+A	.bridge/tasks/task-7/test-results/attempt-01/probe.exit.log
+A	.bridge/tasks/task-7/test-results/attempt-01/probe.stderr.log
+A	.bridge/tasks/task-7/test-results/attempt-01/probe.stdout.log
+A	.bridge/tasks/task-7/test-results/attempt-01/run-contract-strict.exit.log
+A	.bridge/tasks/task-7/test-results/attempt-01/run-contract-strict.log
+A	.bridge/tasks/task-7/test-results/attempt-01/run-contract.log
+A	.bridge/tasks/task-7/test-results/attempt-01/server-lifecycle-jsonl.log
+A	.bridge/tasks/task-7/test-results/attempt-01/server-stop.log
+A	.bridge/tasks/task-7/test-results/attempt-01/temporary-cleanup.log
+A	.bridge/tasks/task-7/test-results/attempt-01/test_credentials_in_query_and_headers.exit.log
+A	.bridge/tasks/task-7/test-results/attempt-01/test_credentials_in_query_and_headers.stderr.log
+A	.bridge/tasks/task-7/test-results/attempt-01/test_credentials_in_query_and_headers.stdout.log
+A	.bridge/tasks/task-7/test-results/attempt-01/test_health_and_json_audit.exit.log
+A	.bridge/tasks/task-7/test-results/attempt-01/test_health_and_json_audit.stderr.log
+A	.bridge/tasks/task-7/test-results/attempt-01/test_health_and_json_audit.stdout.log
+A	.bridge/tasks/task-7/test-results/attempt-01/transport.exit.log
+A	.bridge/tasks/task-7/test-results/attempt-01/transport.stderr.log
+A	.bridge/tasks/task-7/test-results/attempt-01/transport.stdout.log
+A	.bridge/tasks/task-8/run.json
+A	.bridge/tasks/task-8/task.md
+A	.gitignore
+M	README.md
+A	backend/__init__.py
+A	backend/__main__.py
+A	backend/config.py
+A	backend/contracts.py
+A	backend/journal.py
+A	backend/main.py
+A	docs/LOGGING.md
+M	docs/PLAN.md
+M	docs/TECH_DEBT.md
+A	requirements.txt
+A	tests/run_suite.py
+A	tests/test_backend.py

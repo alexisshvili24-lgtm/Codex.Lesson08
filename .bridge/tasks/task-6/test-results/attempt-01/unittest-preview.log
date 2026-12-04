@@ -1,0 +1,9 @@
+test_asset_allowlist (test_preview_contract.PreviewContract.test_asset_allowlist) ... ok
+test_loopback_url_contract (test_preview_contract.PreviewContract.test_loopback_url_contract) ... ok
+test_snapshot_matches_worktree (test_preview_contract.PreviewContract.test_snapshot_matches_worktree) ... ok
+test_task_5_launch_contract (test_preview_contract.PreviewContract.test_task_5_launch_contract) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.006s
+
+OK

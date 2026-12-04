@@ -1,0 +1,10 @@
+HEALTH=200 {"ok":true,"operation_id":"e87a325800214124a0e29161061eb898","data":{"status":"ready","version":"0.1.0","stage":1,"external_calls":false}}
+POST=200 {"ok":true,"operation_id":"1c912b179f0c434db9c17635e0f4963d","data":{"checked":true,"length":8}}
+OP_IDS_DIFFER=True
+MALFORMED=400 {"ok":false,"operation_id":"f9d3aed129b245519eaaeafe66314524","error":{"code":"INVALID_JSON","message":"Не удалось разобрать JSON-запрос.","source":"request"}}
+INVALID_INPUT=422 {"ok":false,"operation_id":"0c36084c773f488293639928c89fcdab","error":{"code":"INVALID_INPUT","message":"Проверьте тип, длину и поля JSON-запроса.","source":"validation"}}
+NOT_FOUND=404 {"ok":false,"operation_id":"c3d48fa9c9bc47dc9523275eaa9cbba3","error":{"code":"NOT_FOUND","message":"Метод API не найден.","source":"http"}}
+LOGS_NOT_EXPOSED=404
+ASSET_index.html status=200 local_sha256=D07F46188CBFA64D80490699DF8DFBEFF54887E3210B7E46BABA0E39F896574F remote_sha256=D07F46188CBFA64D80490699DF8DFBEFF54887E3210B7E46BABA0E39F896574F equal=True cache=no-store, max-age=0
+ASSET_styles.css status=200 local_sha256=1A3F14684EC19DBCBDB806C1F28A63B1AA00CC314035C4F1541C5CC963E0B98D remote_sha256=1A3F14684EC19DBCBDB806C1F28A63B1AA00CC314035C4F1541C5CC963E0B98D equal=True cache=no-store, max-age=0
+ASSET_app.js status=200 local_sha256=A6F849DEFB84F1DA03B8E030F7C204CB4A4841A7CA105DFED2C81C5A8C5CCE95 remote_sha256=A6F849DEFB84F1DA03B8E030F7C204CB4A4841A7CA105DFED2C81C5A8C5CCE95 equal=True cache=no-store, max-age=0

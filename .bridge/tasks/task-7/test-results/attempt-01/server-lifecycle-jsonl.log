@@ -1,0 +1,2 @@
+level=INFO component=lifecycle operation=server step=startup result=ok response_status=ready error_code=
+level=INFO component=lifecycle operation=server step=shutdown result=ok response_status=stopped error_code=

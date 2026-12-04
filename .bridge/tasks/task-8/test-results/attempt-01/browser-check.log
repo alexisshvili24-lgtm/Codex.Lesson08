@@ -1,0 +1,8 @@
+Fresh browser document: http://127.0.0.1:8768/?cbm_task8=fresh; title “Ресторан · Голосовой агент”; DOM contained #app-shell, nav.history, #chat, #context-panel, #mic, #send. styles.css and app.js both loaded from the same origin as the document; HTTP SHA-256 byte comparisons for index.html, styles.css, app.js matched local files. Browser console error list was empty.
+1440x900: app-shell grid columns 248px / 854px / 336px, three columns.
+320x800: document scroll width 305px <= viewport 320px, no horizontal overflow. Navigation and chat exist. Composer starts below the initial viewport (y≈970); after normal page scroll it became visible at y≈31. This is a partial responsive result: composer requires vertical scrolling.
+Context panel visibility: false in Settings; false in Prompt; true on return to chat.
+Mic and send controls each contained one SVG. New dialog button opened an empty “Новый диалог”.
+A synthetic text was entered and Send clicked. UI said the text was not sent to a model and retained it in the field; no real provider call was made. Error LLM preview displayed: “не удалось получить ответ модели. Проверьте подключение и API-ключ в разделе «Настройки».”
+A fresh browser tab at /api/health rendered JSON with ok=true, status=ready, stage=1, external_calls=false.
+No screenshot file was saved; evidence is the browser DOM and viewport measurements recorded here.

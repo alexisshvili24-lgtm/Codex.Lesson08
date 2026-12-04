@@ -1,0 +1,6 @@
+HEAD=94e0224237c9b58207874476f51885c5a8d9aa16 (matches assigned TASK_HEAD_SHA)
+BASE_ANCESTRY=PASS (0bfe1ff790f7696d732b4b3e748c591e0bf31a7a)
+PREVIOUS_TASK_ANCESTRY=PASS (7ba3e88da91c3c6714fa00ee9dad2b873db72d29)
+PROTECTED_DIFF=EMPTY
+FULL_DIFF=only .bridge/project_memory.md, task-6/run.json, task-6/task.md, .gitignore, README.md, backend/*, docs/LOGGING.md, docs/PLAN.md, docs/TECH_DEBT.md, requirements.txt, tests/test_backend.py
+RUN_JSON=PASS via tests.test_backend.Task6Contract.test_run; strict UTF-8/JSON and exact expected launch/stop contract; backend/__main__.py present.
