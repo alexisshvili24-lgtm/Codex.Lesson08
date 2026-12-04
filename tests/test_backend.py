@@ -184,7 +184,8 @@ class APITests(unittest.TestCase):
     def setUp(self):
         self.tmp = TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.cfg = Config(log_path=Path(self.tmp.name) / "events.jsonl")
+        self.cfg = Config(log_path=Path(self.tmp.name) / "events.jsonl",
+                          db_path=Path(self.tmp.name) / "restaurant.sqlite3")
         self.app = create_app(self.cfg, ("known-test-value",))
 
     @bounded_async
@@ -226,13 +227,15 @@ class APITests(unittest.TestCase):
             status, hdr, raw = await request(self.app, "/api/health")
             self.assertEqual(status, 200)
             result = json.loads(raw)
-            self.assertEqual(result["data"]["stage"], 1)
+            self.assertEqual(result["data"]["stage"], 2)
             self.assertEqual(hdr[b"x-operation-id"].decode(), result["operation_id"])
             status, _, raw = await request(self.app, "/api/diagnostics/check", "POST",
                                            '{"message":"Привет"}'.encode(), [(b"content-type", b"application/json")])
             self.assertEqual(status, 200)
             self.assertEqual(json.loads(raw)["data"]["length"], 6)
-        rows = self.app.state.journal.read_events()
+        all_rows = self.app.state.journal.read_events()
+        self.assertTrue(any(x["component"] == "sql" for x in all_rows))
+        rows = [x for x in all_rows if x["component"] != "sql"]
         self.assertEqual([x["step"] for x in rows], ["startup", "request", "response", "request", "response", "shutdown"])
         self.assertEqual(rows[0]["operation_id"], rows[-1]["operation_id"])
         self.assertEqual(rows[1]["operation_id"], rows[2]["operation_id"])
