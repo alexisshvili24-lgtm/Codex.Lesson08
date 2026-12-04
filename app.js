@@ -14,18 +14,21 @@
  function notice(text){byId("notice").textContent=text;}
  function openView(name){
  view=name;["chat","prompt","settings"].forEach(x=>byId(x).hidden=x!==name);
+ byId("app-shell").dataset.view=name;
+ byId("context-panel").hidden=name!=="chat";
  document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-current",String(b.dataset.view===name)));
  renderList();const heading=byId(name+"-title");if(heading)heading.focus();
  }
  function renderList(){
- const list=byId("chat-list");list.replaceChildren();
+ const list=byId("chat-list"),history=list.closest(".history"),scrollTop=history.scrollTop;list.replaceChildren();
  chats.forEach((c,i)=>{const b=node("button",c.title);b.type="button";b.setAttribute("aria-current",String(view==="chat"&&i===active));b.addEventListener("click",()=>selectChat(i));list.append(b);});
+ history.scrollTop=scrollTop;
  }
  function renderMessages(){
  const list=byId("messages");list.replaceChildren();
  if(!chats[active].messages.length)list.append(node("p","Новый диалог. Напишите сообщение или начните голосовой сеанс.","muted"));
  for(const [role,text] of chats[active].messages){const m=node("article",undefined,"message "+role);m.append(node("strong",role==="user"?"Вы":"Агент"),node("p",text));list.append(m);}
- const labels={recording:"Записываю…",stt:"Распознаю речь…",llm:"Обрабатываю запрос…",mcp:"Проверяю расписание…",reply:"Подготавливаю ответ…",tts:"Озвучиваю ответ…",ended:"Разговор завершён",error:"Ошибка LLM: сервис недоступен. Повторите отправку."};
+ const labels={recording:"Записываю…",stt:"Распознаю речь…",llm:"Обрабатываю запрос…",mcp:"Проверяю расписание…",reply:"Подготавливаю ответ…",tts:"Озвучиваю ответ…",ended:"Разговор завершён",error:"Ошибка LLM: не удалось получить ответ модели. Проверьте подключение и API-ключ в разделе «Настройки»."};
  if(state!=="ready"){const m=node("article",undefined,"message "+(state==="error"?"error":"agent"));m.append(node("strong","Пример статуса"),node("span",labels[state]));if(["stt","llm","mcp","reply","tts"].includes(state)){const dots=node("span",undefined,"dots");dots.setAttribute("aria-hidden","true");for(let i=0;i<3;i++)dots.append(node("i"));m.append(dots);}list.append(m);}
  }
  function renderContext(){
@@ -45,7 +48,7 @@
  }
  function resetSession(){session=false;state="ready";byId("preview-state").value=state;byId("session-state").textContent="Голосовой сеанс не начат";byId("start-session").disabled=false;byId("end-session").disabled=true;input.value="";send.disabled=true;notice("Макет: реальные запросы и запись звука отключены.");}
  function selectChat(i){active=i;resetSession();byId("chat-title").textContent=chats[i].title;renderContext();renderMessages();openView("chat");}
- byId("new-chat").addEventListener("click",()=>{chats.unshift(empty());selectChat(0);input.focus();});
+ byId("new-chat").addEventListener("click",()=>{chats.unshift(empty());selectChat(0);byId("chat-list").closest(".history").scrollTop=0;input.focus();});
  document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>openView(b.dataset.view)));
  input.addEventListener("input",()=>{send.disabled=!input.value.trim();});
  byId("composer").addEventListener("submit",e=>{e.preventDefault();notice("Макет: текст не отправлен в модель. Введённый текст сохранён в поле.");});

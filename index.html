@@ -9,11 +9,11 @@
 </head>
 <body>
 <a class="skip" href="#main">К содержимому</a>
-<div class="shell">
+<div class="shell" id="app-shell" data-view="chat">
 <aside class="sidebar" aria-label="Навигация">
 <div class="brand"><span class="mark" aria-hidden="true">R</span><div><strong>Ресторан AI</strong><small>Учебный агент · макет</small></div></div>
 <button type="button" class="primary" id="new-chat">＋ Новый диалог</button>
-<nav aria-label="История диалогов"><h2 class="overline">Диалоги</h2><div id="chat-list" class="chat-list"></div></nav>
+<nav class="history" aria-label="История диалогов"><h2 class="overline">Диалоги</h2><div id="chat-list" class="chat-list"></div></nav>
 <nav class="pages" aria-label="Разделы"><button type="button" data-view="prompt">Промпт</button><button type="button" data-view="settings">Настройки</button></nav>
 </aside>
 <main id="main">
@@ -26,8 +26,12 @@
 <form id="composer" class="composer">
 <label class="sr-only" for="message">Сообщение агенту</label>
 <textarea id="message" rows="2" placeholder="Напишите сообщение…"></textarea>
-<button type="button" id="mic" aria-label="Микрофон (макет)">🎙 Микрофон</button>
-<button type="submit" class="primary" id="send" disabled>Отправить</button>
+<button type="button" class="icon-button" id="mic" aria-label="Микрофон" title="Микрофон (макет)">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/></svg>
+</button>
+<button type="submit" class="primary icon-button" id="send" aria-label="Отправить" title="Отправить" disabled>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M22 2 9.5 14.5M22 2l-7 20-5.5-7.5L2 9l20-7Z"/></svg>
+</button>
 </form>
 </div>
 </section>
@@ -55,7 +59,7 @@
 <details class="card"><summary>Журнал JSONL (демонстрация)</summary><pre>{"level":"INFO","component":"mockup","operation":"preview","cost_rub":null,"cost_status":"unknown"}</pre><p class="muted">Пример записи, не результат реального вызова.</p></details>
 </div></section>
 </main>
-<aside class="context" aria-label="Контекст бронирования">
+<aside class="context" id="context-panel" aria-label="Контекст бронирования">
 <section class="context-block"><p class="overline">Текущий диалог</p><h2>Бронирование</h2><p id="booking-status" class="tag">Ожидает подтверждения</p><dl id="booking" class="facts"></dl></section>
 <section class="context-block cost"><span>Стоимость диалога</span><strong id="cost">0,02 ₽</strong></section>
 <section class="context-block"><p class="overline" id="schedule-day">Среда</p><h2>Расписание</h2><p class="muted" id="schedule-caption"></p><div id="schedule"></div></section>

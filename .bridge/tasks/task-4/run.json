@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "task": 4,
+  "branch": "bridge/task-4",
+  "worktree": "task-4",
+  "launch": {
+    "type": "html",
+    "entrypoint": "index.html"
+  },
+  "stop": {
+    "method": "none"
+  }
+}
