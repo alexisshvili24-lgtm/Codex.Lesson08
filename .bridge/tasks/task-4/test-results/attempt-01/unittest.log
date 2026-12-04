@@ -1,0 +1,15 @@
+test_documents (test_static_ui.StaticContract.test_documents) ... ok
+test_markup_contract (test_static_ui.StaticContract.test_markup_contract) ... ok
+test_run_contract (test_static_ui.StaticContract.test_run_contract) ... ok
+test_scope_and_tokens (test_static_ui.StaticContract.test_scope_and_tokens) ... ok
+test_immutable_task_1_contract (test_task2_contract.ManagedTaskContract.test_immutable_task_1_contract) ... ok
+test_task_2_run (test_task2_contract.ManagedTaskContract.test_task_2_run) ... ok
+test_demo_error_action (test_task4_contract.Task4Contract.test_demo_error_action) ... ok
+test_icon_only_controls (test_task4_contract.Task4Contract.test_icon_only_controls) ... ok
+test_layout_contract (test_task4_contract.Task4Contract.test_layout_contract) ... ok
+test_run_contract_task4 (test_task4_contract.Task4Contract.test_run_contract_task4) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.092s
+
+OK
