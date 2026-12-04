@@ -1,0 +1,8 @@
+# Fixture server events (успешный run 9035abc044b642ef8c20dc0fd2ebe948)
+{"event":"ready","url":"http://127.0.0.1:64214/task5-9035abc044b642ef8c20dc0fd2ebe948/index.html","run":"9035abc044b642ef8c20dc0fd2ebe948","root":"D:\\Programming\\lessons\\Codex\\lesson08\\.cbm-worktrees\\managed-task-5","assets":{"index.html":{"size":8442,"sha256":"d07f46188cbfa64d80490699df8dfbeff54887e3210b7e46baba0e39f896574f"},"styles.css":{"size":7404,"sha256":"1a3f14684ec19dbcbdb806c1f28a63b1aa00cc314035c4f1541c5cc963e0b98d"},"app.js":{"size":7515,"sha256":"a6f849defb84f1da03b8e030f7c204cb4a4841a7ca105dfed2c81c5a8c5cce95"}}}
+{"event":"response","run":"9035abc044b642ef8c20dc0fd2ebe948","method":"GET","asset":"index.html","client":"browser_or_other","status":200,"size":8442,"sha256":"d07f46188cbfa64d80490699df8dfbeff54887e3210b7e46baba0e39f896574f"}
+{"event":"response","run":"9035abc044b642ef8c20dc0fd2ebe948","method":"GET","asset":"styles.css","client":"browser_or_other","status":200,"size":7404,"sha256":"1a3f14684ec19dbcbdb806c1f28a63b1aa00cc314035c4f1541c5cc963e0b98d"}
+{"event":"response","run":"9035abc044b642ef8c20dc0fd2ebe948","method":"GET","asset":"app.js","client":"browser_or_other","status":200,"size":7515,"sha256":"a6f849defb84f1da03b8e030f7c204cb4a4841a7ca105dfed2c81c5a8c5cce95"}
+{"event":"response","run":"9035abc044b642ef8c20dc0fd2ebe948","method":"GET","asset":"favicon","client":"browser_or_other","status":204,"size":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+
+Те же три URL asset-response с теми же status/size/SHA наблюдались при двух последующих reload того же URL. Probe события/заголовки сохранены в `preview-probe.log`; server event stream был получен из собственного живого exec session.
