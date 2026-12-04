@@ -1,0 +1,9 @@
+# Runtime and local environment
+.venv/
+__pycache__/
+*.py[cod]
+logs/
+*.sqlite*
+.env
+.env.*
+!.env.example
