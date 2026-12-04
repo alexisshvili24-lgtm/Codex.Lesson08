@@ -10,6 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from contextlib import redirect_stderr
+from unittest.mock import patch
 
 from backend.config import Config, ROOT
 from backend.contracts import Cost, Operation
@@ -187,6 +188,39 @@ class APITests(unittest.TestCase):
         self.app = create_app(self.cfg, ("known-test-value",))
 
     @bounded_async
+    async def test_framework_telemetry_disabled_without_bypassing_audit(self):
+        # A configured global logger provider previously caused every HTTP
+        # request to fail before the application middleware. The tripwires
+        # must never be reached; the real application and journal still run.
+        with patch("opentelemetry._logs.get_logger_provider",
+                   side_effect=AssertionError("Unexpected native logger provider lookup")) as provider, \
+             patch("opentelemetry._logs.get_logger",
+                   side_effect=AssertionError("Unexpected native logger lookup")) as logger:
+            app = create_app(self.cfg, ("known-test-value",))
+            status, headers, raw = await request(
+                app, "/api/health", query=b"api_key=synthetic-secret&tag=demo")
+            self.assertEqual(status, 200)
+            result = json.loads(raw)
+            self.assertTrue(result["ok"])
+            self.assertEqual(headers[b"x-operation-id"].decode(), result["operation_id"])
+            status, _, raw = await request(app, "/api/not-found")
+            self.assertEqual(status, 404)
+            self.assertEqual(json.loads(raw)["error"]["code"], "NOT_FOUND")
+            status, _, raw = await request(app, "/styles.css")
+            self.assertEqual(status, 200)
+            self.assertEqual(raw, (ROOT / "styles.css").read_bytes())
+            provider.assert_not_called()
+            logger.assert_not_called()
+        rows = app.state.journal.read_events()
+        self.assertEqual([row["step"] for row in rows],
+                         ["request", "response", "request", "response"])
+        self.assertEqual(rows[0]["operation_id"], result["operation_id"])
+        self.assertEqual(rows[1]["operation_id"], result["operation_id"])
+        self.assertEqual(rows[3]["response"]["status"], 404)
+        self.assertEqual(rows[3]["error"]["code"], "NOT_FOUND")
+        self.assertNotIn("synthetic-secret", self.cfg.log_path.read_text(encoding="utf-8"))
+
+    @bounded_async
     async def test_health_and_json_audit(self):
         async with self.app.router.lifespan_context(self.app):
             status, hdr, raw = await request(self.app, "/api/health")
@@ -322,6 +356,16 @@ class Task7Contract(unittest.TestCase):
         current = json.loads((tasks / "task-7/run.json").read_text(encoding="utf-8"))
         self.assertEqual(current, {**previous, "task": 7, "branch": "bridge/task-7",
                                   "worktree": "task-7"})
+        self.assertTrue((ROOT / "backend/__main__.py").is_file())
+
+
+class Task8Contract(unittest.TestCase):
+    def test_inherits_launch_and_stop(self):
+        tasks = ROOT / ".bridge/tasks"
+        previous = json.loads((tasks / "task-7/run.json").read_text(encoding="utf-8"))
+        current = json.loads((tasks / "task-8/run.json").read_text(encoding="utf-8"))
+        self.assertEqual(current, {**previous, "task": 8, "branch": "bridge/task-8",
+                                  "worktree": "task-8"})
         self.assertTrue((ROOT / "backend/__main__.py").is_file())
 
 

@@ -191,8 +191,13 @@ def create_app(config=None, known_secrets=()):
                           context=context, result="ok", duration_ms=duration(started),
                           response={"status": "stopped"}, next_action="exit")
 
+    # The application has its own mandatory JSONL audit. Do not initialize
+    # FastAPI's optional OpenTelemetry path before the audit middleware.
+    # FastAPI 0.165.1 can call an incompatible get_logger signature there.
     app = FastAPI(title="Restaurant AI", version=APP_VERSION, lifespan=lifespan,
-                  docs_url=None, redoc_url=None, openapi_url=None)
+                  docs_url=None, redoc_url=None, openapi_url=None,
+                  telemetry={"tracing": False, "metrics": False, "logs": False,
+                             "operation_spans": False, "auto_configure": False})
     app.state.journal = journal
     app.add_middleware(AuditAPI, journal=journal, config=config)
 
