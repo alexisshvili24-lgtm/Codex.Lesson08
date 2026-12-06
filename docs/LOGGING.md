@@ -9,3 +9,7 @@ Cost: отдельный контракт Decimal (не float), cost_status actu
 ## Граница встроенной телеметрии FastAPI
 
 Начиная с task-8 встроенные tracing, metrics, logs, operation_spans и auto_configure FastAPI явно выключены в create_app (публичный параметр telemetry FastAPI 0.165.1). Причина — воспроизводимый TypeError get_logger до AuditAPI в task-7 и отсутствие согласованного внешнего телеметрического контура. Это не отключает JSONL, уровни, корреляцию, обработку исключений или stderr fallback. Сохраняются все прежние поля и правила. Не подключать внешние OTLP-экспортеры автоматически. Проверять реальные HTTP/JSONL и отсутствие вызова native logger в отдельном регрессионном тесте. Источники: https://fastapi.tiangolo.com/advanced/opentelemetry/ и точная версия https://github.com/fastapi/fastapi/blob/0.165.1/fastapi/telemetry/_asgi.py.
+
+## Этап 2 — SQL audit
+
+См. [DATABASE.md](DATABASE.md). Все запросы и транзакции слоя SQLite проходят Database.execute, логируют параметры/строки/изменения/время/ошибки с общим operation_id HTTP/lifecycle. Файл БД не раздаётся. Отказ журналирования прекращает операцию; rollback при активной транзакции выполняется даже при отказе журнала, завершённый commit не считается отменённым. Не логировать будущие секретные параметры без специального маскирования. Новый GET /api/schedule является допустимым HTTP API; схема ответа — DATABASE.md.
