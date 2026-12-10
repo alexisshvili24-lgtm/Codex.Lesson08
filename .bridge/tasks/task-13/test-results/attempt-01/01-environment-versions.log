@@ -1,0 +1,11 @@
+Python interpreter: [TEMP_ROOT]\venv\Scripts\python.exe
+Working directory: D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\managed-task-13
+Temp root: [TEMP_ROOT]
+LESSON08_DB_PATH=[TEMP_ROOT]\restaurant.sqlite3
+LESSON08_LOG_PATH=[TEMP_ROOT]\events.jsonl
+PYTHONDONTWRITEBYTECODE=1
+PYTHONPYCACHEPREFIX=[TEMP_ROOT]\pycache
+TEMP/TMP/TMPDIR=[TEMP_ROOT]
+Python 3.14.10
+SQLite 3.50.4
+{'mcp': '1.30.0', 'fastapi': '0.165.1', 'uvicorn': '0.55.0', 'tzdata': '2026.6', 'cryptography': '51.0.1', 'anyio': '4.16.0', 'pydantic': '2.14.4', 'starlette': '1.10.0'}

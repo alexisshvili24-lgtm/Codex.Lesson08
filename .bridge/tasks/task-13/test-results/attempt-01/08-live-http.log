@@ -1,0 +1,5 @@
+Backend started by this attempt: python -B -m backend --port 8768; Uvicorn reported application startup complete and listening on 127.0.0.1:8768. The service used an isolated DB/log/temp root and an empty LESSON08_FERNET_KEY; no real key or provider request was used.
+GET /api/health from ordinary PowerShell: REQUEST_ERROR, HttpClient.Timeout 5 seconds.
+The single permitted elevated retry of GET /api/health also timed out after 5 seconds.
+Because the health endpoint could not be reached, remaining live API paths and response assertions were NOT_EXECUTED; the live check is not an application FAIL.
+The owned Uvicorn process was stopped with Ctrl+C. ProcessStillPresent=False; listeners on 8768 after stop: .
