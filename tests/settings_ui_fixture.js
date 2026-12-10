@@ -17,7 +17,7 @@
  const emptySlots=()=>({name:null,guests:null,weekday:null,day_offset:null,start_hour:null,end_hour:null,duration_hours:null});
  const dialogs=[{id:"a".repeat(32),title:"Столик на среду",slots:{...emptySlots(),weekday:2,day_offset:1,guests:4,start_hour:18,end_hour:20,duration_hours:2},
   availability_checked:true,reservation:null,costs:zero(),turns:[{turn_id:"b".repeat(32),user_text:"Столик на среду",reply_text:"Учебная синтетическая реплика",state:"completed",error_code:null}]}];
- let prompt="Первоначальный учебный промпт",releaseTurn=null,failTurn=false;
+ let prompt="Первоначальный учебный промпт",releaseTurn=null,failTurn=false,turnKeyError=null;
  let failCheck=false, failTransport=false, pending=null, holdCheck=false, failModels=false, consent=true, releaseProbe=null;
  const copy=v=>JSON.parse(JSON.stringify(v));
  const reply=(ok,data)=>({ok,json:async()=>ok?{ok:true,data:copy(data)}:{ok:false,error:{message:data}}});
@@ -52,10 +52,25 @@
     async read(){
      switch(index++){
       case 0:return packet({type:"accepted",turn_id:data.turn_id});
-      case 1:return packet({type:"status",message:"Проверяю расписание…"});
-      case 2:d.costs={...zero(),actual_rub:"0.01",total_rub:"0.01",count:1};
+      case 1:
+       if(turnKeyError==="KEY_MISSING"){
+        t.state="error";t.error_code=turnKeyError;index=5;
+        return packet({type:"error",code:turnKeyError,message:"API-ключ не настроен."});
+       }
+       return packet({type:"status",message:"Проверяю расписание…"});
+      case 2:
+       if(turnKeyError==="LLM_INVALID_KEY"){
+        d.costs={...zero(),unknown_count:1,count:1};
+        return packet({type:"cost",dialog_cost:copy(d.costs),totals:copy(d.costs)});
+       }
+       d.costs={...zero(),actual_rub:"0.01",total_rub:"0.01",count:1};
        return packet({type:"cost",dialog_cost:copy(d.costs),totals:copy(d.costs)});
-      case 3:return packet({type:"text",text:"Уточните"});
+      case 3:
+       if(turnKeyError==="LLM_INVALID_KEY"){
+        t.state="error";t.error_code=turnKeyError;index=5;
+        return packet({type:"error",code:turnKeyError,message:"Polza отклонила API-ключ."});
+       }
+       return packet({type:"text",text:"Уточните"});
       case 4:await new Promise(resolve=>{releaseTurn=resolve;});
        if(failTurn){t.state="error";t.error_code="LLM_FORMAT";return packet({type:"error",code:"LLM_FORMAT",message:"Синтетическая ошибка."});}
        t.state="completed";t.reply_text="Уточните время визита.";d.slots={...emptySlots(),weekday:4,day_offset:1,guests:4};
@@ -283,9 +298,37 @@
    assert(typeof releaseTurn==="function","synthetic stream not dispatched");
    releaseTurn();releaseTurn=null;await idle();
    visibleText("notice","LLM_FORMAT");visibleText("messages","Ошибочная реплика");visibleText("messages","LLM_FORMAT");
+   assert(!el("notice").textContent.includes("Проверьте подключение и API-ключ"),"non-key error misdiagnosed as credential failure");
    assert(count("/api/dialogs/turn","POST")===before+1&&!el("message").disabled,"error retried or controls stuck");
    failTurn=false;
   });
+  for(const [code,reason,cost] of [
+   ["KEY_MISSING","API-ключ не настроен.","0,00 ₽"],
+   ["LLM_INVALID_KEY","Polza отклонила API-ключ.","неполный итог"]
+  ]){
+   await step("actual "+code+" error: guidance, persisted history, no replay",async()=>{
+    el("new-chat").click();await idle();
+    const before=count("/api/dialogs/turn","POST"),checksBefore=checks();
+    turnKeyError=code;
+    el("message").value="Проверка "+code;
+    el("message").dispatchEvent(new Event("input",{bubbles:true}));
+    el("composer").dispatchEvent(new Event("submit",{bubbles:true}));await idle();
+    const guidance="Проверьте подключение и API-ключ в разделе «Настройки».";
+    for(const id of ["notice","messages"]){
+     visibleText(id,"Ошибка LLM");visibleText(id,code);visibleText(id,reason);visibleText(id,guidance);
+     assert(!el(id).textContent.includes("Повторите отправку."),"unsafe resend recommendation");
+    }
+    visibleText("messages","Проверка "+code);visibleText("cost",cost);
+    assert(el("message").value===""&&!el("message").disabled&&el("send").disabled,"error did not restore empty composer");
+    assert(count("/api/dialogs/turn","POST")===before+1&&checks()===checksBefore,"unexpected replay or automatic provider check");
+    nav("settings").click();await idle();
+    assert(!el("settings").hidden,"settings inaccessible after key error");
+    el("chat-list").children[0].click();await idle();
+    visibleText("messages",code);visibleText("messages",reason);visibleText("messages",guidance);
+    assert(count("/api/dialogs/turn","POST")===before+1&&checks()===checksBefore,"opening saved history repeated a paid request");
+    turnKeyError=null;
+   });
+  }
   return named;
  }
  function report(state,lines){

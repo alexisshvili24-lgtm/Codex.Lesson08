@@ -207,6 +207,32 @@ class DialogTests(unittest.TestCase):
             self.assertEqual(d["costs"]["total_rub"],"0")
 
     @bounded_async
+    async def test_invalid_key_real_turn_does_not_retry_and_keeps_history(self):
+        # An actual dialog uses the same adapter as the compatibility probe.
+        # Explicit HTTP 401 must remain terminal even if its body is broken.
+        self.responses=[Response([],status=401,media="application/json",break_body=True)]
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            tid=uuid4().hex
+            events=await self.turn(ident,"Проверка неверного ключа",tid)
+            self.assertEqual(events[-1]["code"],"LLM_INVALID_KEY")
+            self.assertEqual(events[-1]["message"],"Polza отклонила API-ключ.")
+            self.assertFalse(any(e["type"] in ("text","result") for e in events))
+            self.assertEqual(len([e for e in events if e["type"]=="cost"]),1)
+            self.assertEqual(len(self.calls),1)
+            d=await self.good("/api/dialogs/get","POST",{"dialog_id":ident})
+            self.assertEqual(d["turns"][0]["error_code"],"LLM_INVALID_KEY")
+            self.assertEqual(d["turns"][0]["state"],"error")
+            self.assertEqual(d["turns"][0]["user_text"],"Проверка неверного ключа")
+            self.assertIsNone(d["turns"][0]["reply_text"])
+            self.assertEqual(d["costs"]["count"],1)
+            self.assertEqual(d["costs"]["unknown_count"],1)
+            self.assertEqual(self.query("SELECT COUNT(*) AS n FROM reservations"),[{"n":20}])
+            self.assertEqual((await self.turn(ident,"Проверка неверного ключа",tid))[-1]["code"],"TURN_REPLAY")
+            self.assertEqual(len(self.calls),1)
+
+    @bounded_async
     async def test_invalid_plan_and_unsupported_tool_stop_without_success(self):
         async with self.app.router.lifespan_context(self.app):
             await self.save()

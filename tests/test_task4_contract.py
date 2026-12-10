@@ -56,8 +56,15 @@ class Task4Contract(unittest.TestCase):
         self.assertRegex(self.css, r'\.history\{[^}]*overflow-y:auto;')
         self.assertRegex(self.css, r'\.composer\{[^}]*align-items:start')
         self.assertIn('var(--icon-size)', self.css)
-    def test_demo_error_action(self):
+    def test_live_error_action_contract(self):
+        # Task-4 C5 concerned the demonstration state. TZ 8.2 now
+        # requires the real error reason and an appropriate next action.
+        # This is only a static contract; the Node fixture exercises the
+        # actual formatter via KEY_MISSING, LLM_INVALID_KEY and LLM_FORMAT.
         self.assertIn("Проверьте подключение и API-ключ", self.js)
+        self.assertIn('if(code==="KEY_MISSING"||code==="LLM_INVALID_KEY")', self.js)
+        self.assertIn("turnErrorText(event.code,event.message)", self.js)
+        self.assertIn("turnErrorText(t.error_code)", self.js)
         self.assertNotIn("Повторите отправку.", self.js)
     def test_run_contract_task4(self):
         data = json.loads((ROOT / ".bridge/tasks/task-4/run.json").read_text(encoding="utf-8"))

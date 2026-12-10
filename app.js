@@ -46,6 +46,20 @@
   }
   history.scrollTop=scrollTop;
  }
+ // Use the actual backend error code, not the old demonstration state.
+ // The same formatter is used for the current error and restored history.
+ function turnErrorText(code,message){
+  const detail=typeof message==="string"&&message.trim()?message:"";
+  if(code==="KEY_MISSING"||code==="LLM_INVALID_KEY"){
+   const reason=detail||(code==="KEY_MISSING"?"API-ключ не настроен.":"Polza отклонила API-ключ.");
+   return "Ошибка LLM · "+code+": "+reason+" Проверьте подключение и API-ключ в разделе «Настройки».";
+  }
+  if(typeof code==="string"&&code){
+   const stage=code.startsWith("LLM_")?"Ошибка LLM · ":code.startsWith("MCP_")?"Ошибка MCP · ":"";
+   return stage+code+(detail?": "+detail:"");
+  }
+  return detail||"Откройте диалог повторно, чтобы проверить результат.";
+ }
  function renderMessages(){
   const list=byId("messages");list.replaceChildren();
   if(!activeDialog||!activeDialog.turns.length)list.append(node("p",activeDialog?"Новый диалог. Напишите сообщение.":"Создайте новый диалог или откройте сохранённый.","muted"));
@@ -54,7 +68,7 @@
    if(t.state==="completed"){
     const a=node("article",undefined,"message agent");a.append(node("strong","Агент"),node("p",t.reply_text));list.append(a);
    }else{
-    const a=node("article",undefined,"message error");a.append(node("strong",t.state==="pending"?"Обработка ещё не подтверждена":"Ошибка обработки"),node("p",t.error_code||"Откройте диалог повторно, чтобы проверить результат."));list.append(a);
+    const a=node("article",undefined,"message error");a.append(node("strong",t.state==="pending"?"Обработка ещё не подтверждена":"Ошибка обработки"),node("p",turnErrorText(t.error_code)));list.append(a);
    }
   }
   list.scrollTop=list.scrollHeight||0;
@@ -187,7 +201,7 @@
   try{
    const response=await fetch("/api/dialogs/turn",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({dialog_id:ident,turn_id,text})});
-   if(!response.ok){const payload=await response.json();throw Error(payload.error?.message||"Реплика отклонена.");}
+   if(!response.ok){const payload=await response.json();throw Error(turnErrorText(payload.error?.code,payload.error?.message||"Реплика отклонена."));}
    if(!response.body||!response.headers.get("content-type")?.startsWith("application/x-ndjson"))throw Error("Сервер не вернул поток диалога.");
    const reader=response.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});let buffer="";
    const eventLine=line=>{
@@ -210,7 +224,7 @@
      if(event.dialog.id!==ident||!accepted)throw Error("Ответ относится к другой реплике.");
      terminal=true;showDialog(event.dialog);notice("Готов к вводу.");
     }else if(event.type==="error"){
-     terminal=true;reportedError=event.code+": "+event.message;body.textContent="";
+     terminal=true;reportedError=turnErrorText(event.code,event.message);body.textContent="";
     }else throw Error("Неизвестный тип события диалога.");
    };
    try{
