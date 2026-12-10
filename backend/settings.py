@@ -88,7 +88,7 @@ class SettingsService:
                     "key_usage_rub":row["key_usage_rub"] if state=="configured" else None,
                     "checked_at":row["checked_at"] if state=="configured" else None,
                     "models":models,"catalog":CATALOG,"costs":costs,
-                    "model_calls_enabled":False}
+                    "model_calls_enabled":True}
 
     def save_key(self,context,value):
         with self.lock:

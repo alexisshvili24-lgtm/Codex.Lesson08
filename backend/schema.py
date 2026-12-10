@@ -1,6 +1,6 @@
 """Base v1 DDL and additive v2 migration, executed in one transaction."""
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 SCHEMA = (
     """CREATE TABLE restaurant_tables (
@@ -121,4 +121,39 @@ SCHEMA_V3 = (
     "CREATE INDEX usage_by_key_model ON usage_events(key_id,role,model)",
     """INSERT INTO settings(id,instance_id,stt,llm,tts)
        VALUES(1,lower(hex(randomblob(16))),'ai-sage/gigaam-v3','deepseek/deepseek-v4.1-flash','off')""",
+)
+
+
+# Additive v4: persistent chat and a single global editable prompt.
+DEFAULT_PROMPT = """Ты — доброжелательный администратор учебного ресторана. Отвечай по-русски.
+Уточняй имя, день, число гостей, время начала и окончания либо длительность.
+Не угадывай отсутствующие параметры. Используй MCP для фактов о ресторане,
+расписания и доступности. На этом этапе создание и отмена брони не подключены.
+Никогда не сообщай об успешной брони без результата доверенного инструмента."""
+
+SCHEMA_V4 = (
+    """CREATE TABLE agent_prompt (
+        id INTEGER PRIMARY KEY CHECK(id=1),
+        text TEXT NOT NULL CHECK(length(trim(text)) BETWEEN 1 AND 12000)
+    ) STRICT""",
+    """CREATE TABLE dialog_context (
+        dialog_id TEXT PRIMARY KEY REFERENCES dialogs(id) ON DELETE RESTRICT,
+        slots_json TEXT NOT NULL,
+        day_reference TEXT,
+        availability_checked INTEGER NOT NULL DEFAULT 0 CHECK(availability_checked IN (0,1))
+    ) STRICT""",
+    """CREATE TABLE dialog_turns (
+        turn_id TEXT PRIMARY KEY NOT NULL CHECK(length(turn_id)=32),
+        dialog_id TEXT NOT NULL REFERENCES dialogs(id) ON DELETE RESTRICT,
+        user_text TEXT NOT NULL CHECK(length(trim(user_text)) BETWEEN 1 AND 4000),
+        reply_text TEXT,
+        state TEXT NOT NULL CHECK(state IN ('pending','completed','error')),
+        error_code TEXT,
+        created_at TEXT NOT NULL,
+        CHECK((state='completed')=(reply_text IS NOT NULL)),
+        CHECK((state='error')=(error_code IS NOT NULL))
+    ) STRICT""",
+    "CREATE INDEX turns_by_dialog ON dialog_turns(dialog_id,created_at)",
+    "CREATE INDEX usage_by_dialog ON usage_events(dialog_id)",
+    "CREATE UNIQUE INDEX one_pending_turn ON dialog_turns(dialog_id) WHERE state='pending'",
 )

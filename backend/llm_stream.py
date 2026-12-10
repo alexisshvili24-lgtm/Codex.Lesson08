@@ -259,6 +259,8 @@ class PolzaLLM:
             # Read/decrypt current key before each paid attempt. Deletion or
             # replacement between steps/retries must stop the next call.
             api_key=self.settings.llm_key(ctx, identity, model)
+            if context.dialog_id is not None and safe_raw(payload,api_key)!=payload:
+                raise LLMError("SECRET_IN_CONTEXT","Контекст содержит недопустимые секретные данные.")
             completion=Completion()
             problem=None
             http_status=None

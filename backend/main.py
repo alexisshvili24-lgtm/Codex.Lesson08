@@ -22,8 +22,9 @@ from .settings import SettingsService, SettingsError, KeyInput, ModelInput, Empt
 from .secret_store import SecretUnavailable
 from .polza import ProviderError
 from .llm_probe import CompatibilityProbe, ProbeInput
+from .dialog_agent import DialogAgent, DialogInput, TurnInput, PromptInput
 
-ROUTES = {"/api/health", "/api/diagnostics/check", "/api/schedule", "/api/settings", "/api/settings/key", "/api/settings/models", "/api/settings/check", "/api/settings/llm-probe"}
+ROUTES = {"/api/health", "/api/diagnostics/check", "/api/schedule", "/api/settings", "/api/settings/key", "/api/settings/models", "/api/settings/check", "/api/settings/llm-probe", "/api/dialogs", "/api/dialogs/get", "/api/dialogs/turn", "/api/prompt"}
 
 
 def failure(context, code, message, source="backend"):
@@ -98,10 +99,10 @@ class AuditAPI:
         }
         # Even invalid or extra fields at the credential boundary may
         # contain secrets. Never log their values, including query strings.
-        if path.startswith("/api/settings"):
-            logged_request["query"] = {"omitted": "settings_query"}
+        if path.startswith(("/api/settings","/api/dialogs","/api/prompt")):
+            logged_request["query"] = {"omitted": "settings_query" if path.startswith("/api/settings") else "protected_query"}
             if body:
-                logged_request["body"] = {"omitted": "sensitive_settings_input", "size_bytes": size}
+                logged_request["body"] = {"omitted": "sensitive_settings_input" if path.startswith("/api/settings") else "unvalidated_dialog_input", "size_bytes": size}
             origin = headers.get(b"origin")
             host = headers.get(b"host")
             # Until the explicitly planned VPS deployment this endpoint
@@ -147,7 +148,7 @@ class AuditAPI:
         stream_failed = False
         async def collect(msg):
             nonlocal stream_started, stream_terminal, stream_failed, stream_final_sent
-            if msg["type"]=="http.response.start" and path=="/api/settings/llm-probe":
+            if msg["type"]=="http.response.start" and path in ("/api/settings/llm-probe","/api/dialogs/turn"):
                 content_type=dict(msg.get("headers",[])).get(b"content-type",b"")
                 if content_type.startswith(b"application/x-ndjson"):
                     self.journal.write(level="INFO",component="http",operation=route,step="stream_start",
@@ -315,6 +316,8 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
     app.state.settings_service = settings
     probe = CompatibilityProbe(settings, app.state.restaurant_mcp, llm_transport)
     app.state.llm_probe = probe
+    agent = DialogAgent(settings, app.state.restaurant_mcp, llm_transport, lock=probe.lock)
+    app.state.dialog_agent = agent
     app.add_middleware(AuditAPI, journal=journal, config=config)
 
     @app.exception_handler(RequestValidationError)
@@ -338,7 +341,7 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
     async def health(request: Request):
         return success(request.state.operation, {"status": "ready", "version": APP_VERSION,
                                                   "stage": 5, "external_calls": False, "provider_key_check_available": True,
-                                                  "llm_probe_available": True})
+                                                  "llm_probe_available": True, "text_chat_available": True})
 
     @app.post("/api/diagnostics/check")
     async def check(data: CheckInput, request: Request):
@@ -394,6 +397,30 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
     async def check_llm(data: ProbeInput,request: Request):
         return ProbeResponse(probe.run(request.state.operation,data.probe_id),
                                  media_type="application/x-ndjson")
+
+    @app.get("/api/dialogs")
+    def list_dialogs(request: Request):
+        return settings_response(request,agent.store.list)
+
+    @app.post("/api/dialogs")
+    def new_dialog(data: EmptyInput,request: Request):
+        return settings_response(request,agent.store.create)
+
+    @app.post("/api/dialogs/get")
+    def get_dialog(data: DialogInput,request: Request):
+        return settings_response(request,lambda ctx:agent.store.get(ctx,agent.protect_text(ctx,data.dialog_id)))
+
+    @app.post("/api/dialogs/turn")
+    async def turn(data: TurnInput,request: Request):
+        return ProbeResponse(agent.run(request.state.operation,data),media_type="application/x-ndjson")
+
+    @app.get("/api/prompt")
+    def get_prompt(request: Request):
+        return settings_response(request,lambda ctx:{"text":agent.store.get_prompt(ctx)})
+
+    @app.put("/api/prompt")
+    def set_prompt(data: PromptInput,request: Request):
+        return settings_response(request,lambda ctx:agent.save_prompt(ctx,data.text))
 
     # Serve exactly the allowed UI, not the repository, database or log directory.
     def asset(name, media):
