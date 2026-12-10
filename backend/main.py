@@ -1,4 +1,4 @@
-"""Stage 1: serve the accepted mockup, a bounded JSON API and audit lifecycle."""
+"""Stage 3: accepted HTTP UI and private internal MCP service."""
 from contextlib import asynccontextmanager
 import json
 import sqlite3
@@ -15,6 +15,7 @@ from .config import APP_VERSION, Config
 from .contracts import Operation
 from .database import Database, DatabaseError
 from .schedule import ScheduleInputError
+from .restaurant_mcp import RestaurantMCP
 from .journal import Journal, JournalUnavailable, error_location
 
 ROUTES = {"/api/health", "/api/diagnostics/check", "/api/schedule"}
@@ -208,6 +209,7 @@ def create_app(config=None, known_secrets=()):
                              "operation_spans": False, "auto_configure": False})
     app.state.journal = journal
     app.state.database = database
+    app.state.restaurant_mcp = RestaurantMCP(database)
     app.add_middleware(AuditAPI, journal=journal, config=config)
 
     @app.exception_handler(RequestValidationError)
@@ -230,7 +232,7 @@ def create_app(config=None, known_secrets=()):
     @app.get("/api/health")
     async def health(request: Request):
         return success(request.state.operation, {"status": "ready", "version": APP_VERSION,
-                                                  "stage": 2, "external_calls": False})
+                                                  "stage": 3, "external_calls": False})
 
     @app.post("/api/diagnostics/check")
     async def check(data: CheckInput, request: Request):

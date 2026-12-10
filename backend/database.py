@@ -5,7 +5,7 @@ import sqlite3
 import time
 
 from .journal import JournalUnavailable, error_location
-from .schema import SCHEMA, SCHEMA_VERSION, TABLES, INSERT_RESERVATION
+from .schema import SCHEMA, SCHEMA_V2, SCHEMA_VERSION, TABLES, INSERT_RESERVATION
 from .schedule import make_seed, group_day, validate_query
 
 
@@ -135,8 +135,16 @@ class Database:
                     for row in make_seed(timestamp):
                         self.execute(conn, context, INSERT_RESERVATION, row)
                     self.execute(conn, context, "PRAGMA user_version=1")
-                elif version != SCHEMA_VERSION:
+                    version = 1
+                if version == 1:
+                    for sql in SCHEMA_V2:
+                        self.execute(conn, context, sql)
+                    self.execute(conn, context, "PRAGMA user_version=2")
+                    version = 2
+                if version != SCHEMA_VERSION:
                     raise DatabaseError("Неподдерживаемая версия схемы; данные не изменены.")
+                self.execute(conn, context,
+                    "SELECT operation_id,kind,dialog_id,reservation_id,payload_json,result_json,created_at FROM processed_operations LIMIT 0")
                 expected = [{"id": t[0], "display_number": t[1], "capacity": t[2]} for t in TABLES]
                 actual = self.execute(conn, context,
                     "SELECT id,display_number,capacity FROM restaurant_tables ORDER BY capacity")
