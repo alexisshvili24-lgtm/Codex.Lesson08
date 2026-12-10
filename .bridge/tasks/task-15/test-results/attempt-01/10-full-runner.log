@@ -1,0 +1,110 @@
+RUNNER Python 3.14.10, deadline 300s
+RUNNER: loading tests
+RUNNER: discovered 22 cases
+test_backend (unittest.loader._FailedTest.test_backend) ... ERROR
+test_database (unittest.loader._FailedTest.test_database) ... ERROR
+test_llm_probe (unittest.loader._FailedTest.test_llm_probe) ... ERROR
+test_mcp (unittest.loader._FailedTest.test_mcp) ... ERROR
+test_asset_allowlist (test_preview_contract.PreviewContract.test_asset_allowlist) ... ok
+test_loopback_url_contract (test_preview_contract.PreviewContract.test_loopback_url_contract) ... ok
+test_snapshot_matches_worktree (test_preview_contract.PreviewContract.test_snapshot_matches_worktree) ... ok
+test_task_5_launch_contract (test_preview_contract.PreviewContract.test_task_5_launch_contract) ... ok
+test_settings (unittest.loader._FailedTest.test_settings) ... ERROR
+test_documents (test_static_ui.StaticContract.test_documents) ... ok
+test_markup_contract (test_static_ui.StaticContract.test_markup_contract) ... ok
+test_offline_ui_fixture_contract (test_static_ui.StaticContract.test_offline_ui_fixture_contract) ... ok
+test_run_contract (test_static_ui.StaticContract.test_run_contract) ... ok
+test_scope_and_tokens (test_static_ui.StaticContract.test_scope_and_tokens) ... ok
+test_settings_navigation_scope (test_static_ui.StaticContract.test_settings_navigation_scope) ... ok
+test_settings_status_near_actions_and_cost_labels (test_static_ui.StaticContract.test_settings_status_near_actions_and_cost_labels) ... ok
+test_immutable_task_1_contract (test_task2_contract.ManagedTaskContract.test_immutable_task_1_contract) ... ok
+test_task_2_run (test_task2_contract.ManagedTaskContract.test_task_2_run) ... ok
+test_demo_error_action (test_task4_contract.Task4Contract.test_demo_error_action) ... ok
+test_icon_only_controls (test_task4_contract.Task4Contract.test_icon_only_controls) ... ok
+test_layout_contract (test_task4_contract.Task4Contract.test_layout_contract) ... ok
+test_run_contract_task4 (test_task4_contract.Task4Contract.test_run_contract_task4) ... ok
+
+======================================================================
+ERROR: test_backend (unittest.loader._FailedTest.test_backend)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_backend
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\loader.py", line 433, in _find_test_path
+    module = self._get_module_from_name(name)
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\loader.py", line 374, in _get_module_from_name
+    __import__(name)
+    ~~~~~~~~~~^^^^^^
+  File "D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\managed-task-15\tests\test_backend.py", line 18, in <module>
+    from backend.main import create_app
+  File "D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\managed-task-15\backend\main.py", line 9, in <module>
+    from fastapi import FastAPI, Query, Request
+ModuleNotFoundError: No module named 'fastapi'
+
+
+======================================================================
+ERROR: test_database (unittest.loader._FailedTest.test_database)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_database
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\loader.py", line 433, in _find_test_path
+    module = self._get_module_from_name(name)
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\loader.py", line 374, in _get_module_from_name
+    __import__(name)
+    ~~~~~~~~~~^^^^^^
+  File "D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\managed-task-15\tests\test_database.py", line 15, in <module>
+    from backend.main import create_app
+  File "D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\managed-task-15\backend\main.py", line 9, in <module>
+    from fastapi import FastAPI, Query, Request
+ModuleNotFoundError: No module named 'fastapi'
+
+
+======================================================================
+ERROR: test_llm_probe (unittest.loader._FailedTest.test_llm_probe)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_llm_probe
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\loader.py", line 433, in _find_test_path
+    module = self._get_module_from_name(name)
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\loader.py", line 374, in _get_module_from_name
+    __import__(name)
+    ~~~~~~~~~~^^^^^^
+  File "D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\managed-task-15\tests\test_llm_probe.py", line 15, in <module>
+    import httpx
+ModuleNotFoundError: No module named 'httpx'
+
+
+======================================================================
+ERROR: test_mcp (unittest.loader._FailedTest.test_mcp)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_mcp
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\loader.py", line 433, in _find_test_path
+    module = self._get_module_from_name(name)
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\loader.py", line 374, in _get_module_from_name
+    __import__(name)
+    ~~~~~~~~~~^^^^^^
+  File "D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\managed-task-15\tests\test_mcp.py", line 12, in <module>
+    from mcp import ClientSession
+ModuleNotFoundError: No module named 'mcp'
+
+
+======================================================================
+ERROR: test_settings (unittest.loader._FailedTest.test_settings)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_settings
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\loader.py", line 433, in _find_test_path
+    module = self._get_module_from_name(name)
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\loader.py", line 374, in _get_module_from_name
+    __import__(name)
+    ~~~~~~~~~~^^^^^^
+  File "D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\managed-task-15\tests\test_settings.py", line 13, in <module>
+    from cryptography.fernet import Fernet
+ModuleNotFoundError: No module named 'cryptography'
+
+
+----------------------------------------------------------------------
+Ran 22 tests in 0.042s
+
+FAILED (errors=5)
+EXIT_CODE=1
