@@ -1,0 +1,1 @@
+Initial isolated venv path caused jsonschema schema FileNotFoundError WinError 3 in full runner/discovery. Recreated venv under shorter %TEMP% path; repeat results below supersede those failed environment attempts.

@@ -1,0 +1,20 @@
+v24.22.3
+
+
+BASELINE_EXIT=1 ELAPSED=0.27
+DOM MODEL ONLY (no browser/network)
+PASS: navigation and initial settings load
+FAIL: ordinary key interaction reloaded settings
+
+
+CURRENT_EXIT=0 ELAPSED=1.6
+DOM MODEL ONLY (no browser/network)
+PASS: navigation and initial settings load
+PASS: key focus, mouse click and input events
+PASS: TTS draft is not reset by bubbled clicks
+PASS: pending and successful explicit check
+PASS: model save and explicit navigation
+PASS: error statuses preserve draft and do not invent success
+PASS: replace/delete/re-add and navigation clears typed key
+PASS: chat and schedule regressions
+

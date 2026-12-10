@@ -1,0 +1,103 @@
+HEAD=b64c272f7ffb5ff354fd0d1c4eaff94cf431707f
+EXPECTED_HEAD=b64c272f7ffb5ff354fd0d1c4eaff94cf431707f
+BASE_ANCESTRY_EXIT=0
+TASK13_ANCESTRY_EXIT=0
+TASK12_ANCESTRY_EXIT=0
+DIFF_FROM_BASE:
+M	.bridge/project_memory.md
+A	.bridge/tasks/task-12/result.md
+A	.bridge/tasks/task-12/run.json
+A	.bridge/tasks/task-12/task.md
+A	.bridge/tasks/task-12/test-results/attempt-01/01-environment.log
+A	.bridge/tasks/task-12/test-results/attempt-01/01-pip-check.log
+A	.bridge/tasks/task-12/test-results/attempt-01/01-versions.log
+A	.bridge/tasks/task-12/test-results/attempt-01/02-probe.log
+A	.bridge/tasks/task-12/test-results/attempt-01/03-settings-tests.log
+A	.bridge/tasks/task-12/test-results/attempt-01/04-full-runner.log
+A	.bridge/tasks/task-12/test-results/attempt-01/05-unittest-discovery.log
+A	.bridge/tasks/task-12/test-results/attempt-01/06-credential-probe.log
+A	.bridge/tasks/task-12/test-results/attempt-01/07-live-http.txt
+A	.bridge/tasks/task-12/test-results/attempt-01/08-browser.txt
+A	.bridge/tasks/task-13/result.md
+A	.bridge/tasks/task-13/run.json
+A	.bridge/tasks/task-13/task.md
+A	.bridge/tasks/task-13/test-results/attempt-01/01-environment-versions.log
+A	.bridge/tasks/task-13/test-results/attempt-01/02-pip-check.log
+A	.bridge/tasks/task-13/test-results/attempt-01/03-isolation-preflight.log
+A	.bridge/tasks/task-13/test-results/attempt-01/04-runner-probe.log
+A	.bridge/tasks/task-13/test-results/attempt-01/05-settings-tests.log
+A	.bridge/tasks/task-13/test-results/attempt-01/06-full-runner.log
+A	.bridge/tasks/task-13/test-results/attempt-01/07-unittest-discovery.log
+A	.bridge/tasks/task-13/test-results/attempt-01/08-live-http.log
+A	.bridge/tasks/task-13/test-results/attempt-01/09-browser.log
+A	.bridge/tasks/task-13/test-results/attempt-01/10-final-git-state.log
+A	.bridge/tasks/task-14/run.json
+A	.bridge/tasks/task-14/task.md
+M	README.md
+M	app.js
+M	backend/database.py
+M	backend/main.py
+A	backend/polza.py
+M	backend/schema.py
+A	backend/secret_store.py
+A	backend/settings.py
+M	docs/DATABASE.md
+M	docs/LOGGING.md
+M	docs/PLAN.md
+A	docs/SETTINGS.md
+M	index.html
+M	requirements.txt
+M	styles.css
+A	tests/build_settings_ui_fixture.py
+A	tests/probe_credentials.py
+A	tests/run_settings_ui_node.js
+A	tests/settings_ui_fixture.js
+M	tests/test_backend.py
+M	tests/test_database.py
+M	tests/test_mcp.py
+A	tests/test_settings.py
+M	tests/test_static_ui.py
+
+DIFF_FROM_TASK13:
+M	.bridge/project_memory.md
+A	.bridge/tasks/task-14/run.json
+A	.bridge/tasks/task-14/task.md
+M	app.js
+M	docs/PLAN.md
+M	docs/SETTINGS.md
+M	index.html
+M	styles.css
+A	tests/build_settings_ui_fixture.py
+A	tests/run_settings_ui_node.js
+A	tests/settings_ui_fixture.js
+M	tests/test_static_ui.py
+
+PROTECTED_DIFF_FROM_TASK13:
+
+WORKTREE_DIFF:
+
+CACHED_DIFF:
+
+STATUS:
+?? .bridge/tasks/task-14/result.md
+?? .bridge/tasks/task-14/test-results/attempt-01/00-environment-adjustment.log
+?? .bridge/tasks/task-14/test-results/attempt-01/01-dependency-install.log
+?? .bridge/tasks/task-14/test-results/attempt-01/01-pip-bootstrap.log
+?? .bridge/tasks/task-14/test-results/attempt-01/01-venv-create.log
+?? .bridge/tasks/task-14/test-results/attempt-01/02-environment-versions.log
+?? .bridge/tasks/task-14/test-results/attempt-01/03-isolation-preflight.log
+?? .bridge/tasks/task-14/test-results/attempt-01/04-pip-check.log
+?? .bridge/tasks/task-14/test-results/attempt-01/05-runner-probe.log
+?? .bridge/tasks/task-14/test-results/attempt-01/06-static-ui-tests.log
+?? .bridge/tasks/task-14/test-results/attempt-01/07-full-runner.log
+?? .bridge/tasks/task-14/test-results/attempt-01/08-unittest-discovery.log
+?? .bridge/tasks/task-14/test-results/attempt-01/09-fixture-build.log
+?? .bridge/tasks/task-14/test-results/attempt-01/10-node-baseline.log
+?? .bridge/tasks/task-14/test-results/attempt-01/11-live-http.log
+?? .bridge/tasks/task-14/test-results/attempt-01/12-browser.log
+?? .bridge/tasks/task-14/test-results/attempt-01/12-headless-browser.log
+?? .bridge/tasks/task-14/test-results/attempt-01/13-git-state.log
+
+OWN_TEMP_ROOTS_ABSENT=True
+OWN_SERVER_PIDS_ABSENT=True
+OWN_SERVER_PORT_LISTENER_ABSENT=True
