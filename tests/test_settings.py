@@ -1,4 +1,5 @@
 """Stage 4 tests: synthetic credentials only, isolated DB, no real provider IO."""
+from contextlib import closing, contextmanager
 from decimal import Decimal
 import io
 import json
@@ -25,6 +26,18 @@ from test_backend import bounded_async, request
 KEY_A = "synthetic-lesson08-provider-A"
 KEY_B = "synthetic-lesson08-provider-B"
 JSON_HEADERS = [(b"content-type", b"application/json")]
+
+
+@contextmanager
+def fixture_connection(path):
+    """Own both the connection lifetime and the fixture transaction.
+
+    sqlite3.Connection's context manager commits/rolls back but does not
+    close the connection. Explicit closing is required before Windows can
+    remove the temporary DB, including on an exception.
+    """
+    with closing(sqlite3.connect(path)) as conn, conn:
+        yield conn
 
 
 class MemorySource:
@@ -91,7 +104,7 @@ class SettingsTests(unittest.TestCase):
         return self.good(await self.api("/api/settings/key","PUT",{"api_key":key}))
 
     def query(self,sql,params=()):
-        with sqlite3.connect(self.cfg.db_path) as c:
+        with fixture_connection(self.cfg.db_path) as c:
             c.row_factory=sqlite3.Row
             return [dict(r) for r in c.execute(sql,params)]
 
@@ -341,7 +354,7 @@ class MigrationTests(unittest.TestCase):
         self.ctx=Operation.new()
         self.db.initialize(self.ctx)
         # Reconstruct a real v2 fixture, leaving original tables and data.
-        with sqlite3.connect(self.cfg.db_path) as c:
+        with fixture_connection(self.cfg.db_path) as c:
             c.execute("DROP TABLE usage_events")
             c.execute("DROP TABLE settings")
             c.execute("PRAGMA user_version=2")
@@ -351,7 +364,7 @@ class MigrationTests(unittest.TestCase):
         self.before=self.query("SELECT * FROM reservations ORDER BY id")
 
     def query(self,sql):
-        with sqlite3.connect(self.cfg.db_path) as c:
+        with fixture_connection(self.cfg.db_path) as c:
             c.row_factory=sqlite3.Row
             return [dict(r) for r in c.execute(sql)]
 
@@ -367,7 +380,7 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(self.query("PRAGMA foreign_key_check"),[])
 
     def test_failed_migration_rolls_back_without_reset(self):
-        with sqlite3.connect(self.cfg.db_path) as c:
+        with fixture_connection(self.cfg.db_path) as c:
             c.execute("CREATE TABLE usage_events (bad TEXT)")
         with self.assertRaises(sqlite3.Error):
             self.db.initialize(Operation.new())
@@ -377,6 +390,32 @@ class MigrationTests(unittest.TestCase):
 
 
 class TransportAndContractTests(unittest.TestCase):
+    def test_fixture_connection_closes_on_success_and_exception(self):
+        # Exercise the actual helper, keeping strong references so GC cannot
+        # mask an accidentally unclosed SQLite handle. Test commit/rollback,
+        # explicit closure on both paths and deletion of the owned file.
+        with TemporaryDirectory() as root:
+            path=Path(root)/"connection-lifetime.sqlite3"
+            with fixture_connection(path) as first:
+                first.execute("CREATE TABLE sample (n INTEGER NOT NULL)")
+                first.execute("INSERT INTO sample VALUES (1)")
+            with self.assertRaises(sqlite3.ProgrammingError):
+                first.execute("SELECT 1")
+
+            with self.assertRaisesRegex(RuntimeError,"fixture rollback"):
+                with fixture_connection(path) as second:
+                    second.execute("INSERT INTO sample VALUES (2)")
+                    raise RuntimeError("fixture rollback")
+            with self.assertRaises(sqlite3.ProgrammingError):
+                second.execute("SELECT 1")
+
+            with fixture_connection(path) as third:
+                self.assertEqual(third.execute("SELECT n FROM sample").fetchall(),[(1,)])
+            with self.assertRaises(sqlite3.ProgrammingError):
+                third.execute("SELECT 1")
+            path.unlink()
+            self.assertFalse(path.exists())
+
     def test_transport_fixed_url_no_redirect_and_decimal_json(self):
         class Fixture:
             def __enter__(self):return self
@@ -402,6 +441,8 @@ class TransportAndContractTests(unittest.TestCase):
         previous=json.loads((ROOT/".bridge/tasks/task-11/run.json").read_text(encoding="utf-8"))
         current=json.loads((ROOT/".bridge/tasks/task-12/run.json").read_text(encoding="utf-8"))
         self.assertEqual(current,{**previous,"task":12,"branch":"bridge/task-12","worktree":"task-12"})
+        correction=json.loads((ROOT/".bridge/tasks/task-13/run.json").read_text(encoding="utf-8"))
+        self.assertEqual(correction,{**current,"task":13,"branch":"bridge/task-13","worktree":"task-13"})
         html=(ROOT/"index.html").read_text(encoding="utf-8")
         for value in ("save-key","delete-key","check-key","save-models","key-state","settings-status","key-usage"):
             self.assertIn('id="'+value+'"',html)
