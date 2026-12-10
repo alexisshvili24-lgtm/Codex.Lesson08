@@ -41,22 +41,25 @@
 <label for="prompt-text">Инструкция DeepSeek</label><textarea id="prompt-text" rows="15">Ты — администратор учебного ресторана. Уточняй параметры визита. Не подтверждай доступность и бронирование без результата MCP. Перед созданием брони получи явное подтверждение гостя.</textarea><button type="button" class="primary" disabled>Сохранить промпт</button></div>
 </section>
 <section id="settings" class="view" aria-labelledby="settings-title" hidden>
-<header class="header"><div><p class="overline">Провайдер и модели</p><h1 id="settings-title" tabindex="-1">Настройки</h1></div><span class="tag">Макет</span></header>
-<div class="form-page"><p class="muted">На публичном экземпляре данные и настройки общие. Не вводите личные данные или API-ключи в макет.</p>
+<header class="header"><div><p class="overline">Провайдер и модели</p><h1 id="settings-title" tabindex="-1">Настройки</h1></div><span class="tag">Этап 4</span></header>
+<div class="form-page"><p class="muted">Данные и настройки общие. Перед передачей публичного экземпляра удалите личный API-ключ. Любой посетитель публичного стенда сможет использовать установленный ключ после подключения моделей.</p>
 <section class="card"><h2>Подключение</h2>
-<label for="provider">Провайдер</label><select id="provider"><option>Polza.ai</option></select>
-<label for="api-key">API-ключ</label><input id="api-key" type="password" placeholder="Ключ отсутствует" disabled autocomplete="off">
-<p class="muted">Ключ не настроен. Защищённое хранение подключается позже.</p>
-<div class="actions"><button disabled type="button">Сохранить ключ</button><button disabled type="button">Удалить ключ</button><button disabled type="button">Проверить подключение</button></div></section>
+<label for="provider">Провайдер</label><select id="provider"><option value="polza">Polza.ai</option></select>
+<label for="api-key">API-ключ</label><input id="api-key" type="password" placeholder="Введите новый ключ" disabled autocomplete="off" maxlength="512" spellcheck="false">
+<p class="muted" id="key-state">Загружаю состояние ключа…</p>
+<div class="actions"><button id="save-key" disabled type="button">Сохранить ключ</button><button id="delete-key" disabled type="button">Удалить ключ</button><button id="check-key" disabled type="button">Проверить подключение</button></div>
+<p class="muted">Проверка отправляет запрос сведений о ключе в Polza, без генерации модели. Сохранение и удаление сами по себе не обращаются к провайдеру.</p></section>
 <section class="card"><h2>Назначения моделей</h2>
 <label for="mode">Режим</label><select id="mode" disabled><option>Каскад STT → LLM → TTS</option><option>Realtime — будет добавлено позже</option></select>
-<label for="stt">STT</label><select id="stt"><option>GigaAM-v3</option></select>
-<label for="llm">LLM</label><select id="llm"><option>DeepSeek Flash</option></select>
-<label for="tts">TTS</label><select id="tts"><option value="off">Отключить озвучивание агента</option><option value="flash">Gemini Flash TTS</option><option value="lite">Gemini Flash Lite TTS</option><option value="mai">Microsoft MAI-Voice-2-Flash</option></select>
+<label for="stt">STT</label><select id="stt" disabled><option value="ai-sage/gigaam-v3">GigaAM-v3</option></select>
+<label for="llm">LLM</label><select id="llm" disabled><option value="deepseek/deepseek-v4.1-flash">DeepSeek Flash (V4.1)</option></select>
+<label for="tts">TTS</label><select id="tts" disabled><option value="off">Отключить озвучивание агента</option><option value="flash">Gemini Flash TTS (3.8)</option><option value="lite">Gemini Flash Lite TTS (3.8)</option><option value="mai">Microsoft MAI-Voice-2-Flash</option></select>
 <label for="voice">Голос TTS</label><select id="voice" disabled><option>Озвучивание отключено</option></select>
-<p class="muted" id="model-note">Названия демонстрационные; точные ID и голоса проверяются при интеграции.</p></section>
-<section class="card"><h2>Расходы · пример</h2><dl class="facts"><div><dt>Всего по ключу</dt><dd>0,08 ₽</dd></div><div><dt>Выбранная STT</dt><dd>0,03 ₽</dd></div><div><dt>Выбранная LLM</dt><dd>0,05 ₽</dd></div><div><dt>Выбранная TTS</dt><dd>0,00 ₽</dd></div></dl></section>
-<details class="card"><summary>Журнал JSONL (демонстрация)</summary><pre>{"level":"INFO","component":"mockup","operation":"preview","cost_rub":null,"cost_status":"unknown"}</pre><p class="muted">Пример записи, не результат реального вызова.</p></details>
+<p class="muted" id="model-note">Вызовы моделей пока отключены. Голоса появятся после проверки совместимости на этапе TTS.</p>
+<div class="actions"><button id="save-models" disabled type="button">Сохранить назначения</button></div></section>
+<section class="card"><h2>Расходы</h2><dl class="facts"><div><dt>Всего по ключу · Polza</dt><dd id="key-usage">—</dd></div><div><dt>Выбранная STT · приложение</dt><dd id="stt-usage">—</dd></div><div><dt>Выбранная LLM · приложение</dt><dd id="llm-usage">—</dd></div><div><dt>Выбранная TTS · приложение</dt><dd id="tts-usage">—</dd></div></dl><p id="usage-note" class="muted">Сведения о расходе по ключу обновляются при проверке подключения.</p></section>
+<p id="settings-status" class="muted" role="status" aria-live="polite"></p>
+<details class="card"><summary>Журнал JSONL</summary><p class="muted">Полный сворачиваемый просмотр будет подключён при комплексной проверке текстового агента. Записи текущего backend сохраняются в локальный журнал.</p></details>
 </div></section>
 </main>
 <aside class="context" id="context-panel" aria-label="Контекст бронирования">

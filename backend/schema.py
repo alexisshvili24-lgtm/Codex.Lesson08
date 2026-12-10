@@ -1,6 +1,6 @@
 """Base v1 DDL and additive v2 migration, executed in one transaction."""
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 SCHEMA = (
     """CREATE TABLE restaurant_tables (
@@ -80,4 +80,45 @@ SCHEMA_V2 = (
         result_json TEXT NOT NULL,
         created_at TEXT NOT NULL
     ) STRICT""",
+)
+
+
+SCHEMA_V3 = (
+    """CREATE TABLE settings (
+        id INTEGER PRIMARY KEY CHECK(id=1),
+        instance_id TEXT NOT NULL UNIQUE,
+        key_id TEXT UNIQUE,
+        key_cipher BLOB,
+        stt TEXT NOT NULL CHECK(stt='ai-sage/gigaam-v3'),
+        llm TEXT NOT NULL CHECK(llm='deepseek/deepseek-v4.1-flash'),
+        tts TEXT NOT NULL CHECK(tts IN ('off','flash','lite','mai')),
+        voice TEXT CHECK(voice IS NULL),
+        key_usage_rub TEXT,
+        checked_at TEXT,
+        CHECK ((key_id IS NULL) = (key_cipher IS NULL)),
+        CHECK ((key_usage_rub IS NULL) = (checked_at IS NULL)),
+        CHECK (key_id IS NOT NULL OR key_usage_rub IS NULL)
+    ) STRICT""",
+    """CREATE TABLE usage_events (
+        call_id TEXT PRIMARY KEY NOT NULL,
+        operation_id TEXT NOT NULL,
+        dialog_id TEXT REFERENCES dialogs(id) ON DELETE RESTRICT,
+        key_id TEXT NOT NULL,
+        provider TEXT NOT NULL CHECK(provider='polza'),
+        role TEXT NOT NULL CHECK(role IN ('stt','llm','tts')),
+        model TEXT NOT NULL,
+        status TEXT NOT NULL CHECK(status IN ('ok','error','unknown')),
+        cost_status TEXT NOT NULL CHECK(cost_status IN ('actual','estimated','unknown')),
+        cost_rub TEXT,
+        source TEXT NOT NULL,
+        quantity TEXT,
+        unit TEXT,
+        tariff_reference TEXT,
+        created_at TEXT NOT NULL,
+        CHECK ((cost_status='unknown') = (cost_rub IS NULL)),
+        CHECK ((quantity IS NULL) = (unit IS NULL))
+    ) STRICT""",
+    "CREATE INDEX usage_by_key_model ON usage_events(key_id,role,model)",
+    """INSERT INTO settings(id,instance_id,stt,llm,tts)
+       VALUES(1,lower(hex(randomblob(16))),'ai-sage/gigaam-v3','deepseek/deepseek-v4.1-flash','off')""",
 )

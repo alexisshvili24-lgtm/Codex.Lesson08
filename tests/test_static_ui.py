@@ -37,7 +37,9 @@ class StaticContract(unittest.TestCase):
         for x in ("chat", "prompt", "settings", "new-chat", "booking", "schedule", "cost", "mic", "send", "start-session", "end-session", "tts", "voice"):
             self.assertIn(x, p.ids)
     def test_scope_and_tokens(self):
-        self.assertEqual(self.js.count("fetch("), 1)
+        self.assertEqual(self.js.count("fetch("), 2)
+        self.assertIn("fetch(settingsPaths[action],options)", self.js)
+        self.assertIn('const settingsPaths={read:"/api/settings",key:"/api/settings/key",models:"/api/settings/models",check:"/api/settings/check"}', self.js)
         self.assertIn('fetch("/api/schedule?"', self.js)
         for x in ("XMLHttpRequest", "WebSocket", "getUserMedia", "localStorage"):
             self.assertNotIn(x, self.js)
