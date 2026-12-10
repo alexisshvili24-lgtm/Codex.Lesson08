@@ -1,6 +1,6 @@
-"""Version 1 schema; DDL executed individually inside a single transaction."""
+"""Base v1 DDL and additive v2 migration, executed in one transaction."""
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 SCHEMA = (
     """CREATE TABLE restaurant_tables (
@@ -67,3 +67,17 @@ TABLES = (("table_2", 1, 2), ("table_4", 2, 4), ("table_10", 3, 10))
 INSERT_RESERVATION = """INSERT INTO reservations
     (table_id, weekday, start_hour, end_hour, name, guests, status, origin, dialog_id, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
+
+
+# Additive migration. Preserve v1 restaurant tables, seed and user rows.
+SCHEMA_V2 = (
+    """CREATE TABLE processed_operations (
+        operation_id TEXT PRIMARY KEY NOT NULL CHECK (length(operation_id) > 0),
+        kind TEXT NOT NULL CHECK (kind IN ('create_reservation','cancel_reservation')),
+        dialog_id TEXT NOT NULL REFERENCES dialogs(id) ON DELETE RESTRICT,
+        reservation_id INTEGER NOT NULL REFERENCES reservations(id) ON DELETE RESTRICT,
+        payload_json TEXT NOT NULL,
+        result_json TEXT NOT NULL,
+        created_at TEXT NOT NULL
+    ) STRICT""",
+)
