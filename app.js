@@ -50,6 +50,11 @@
  // The same formatter is used for the current error and restored history.
  function turnErrorText(code,message){
   const detail=typeof message==="string"&&message.trim()?message:"";
+  if(code==="BOOKING_CREATED_REPLY_FAILED")return code+": Бронь создана, но ответ агента не завершён. Проверьте активную бронь в этом диалоге; не повторяйте создание.";
+  if(code==="MCP_WRITE_UNKNOWN")return code+": Результат записи не подтверждён. Проверьте состояние брони; не повторяйте создание.";
+  if(code==="CONFIRMATION_CHANGED"||code==="CONFIRMATION_EXPIRED"||code==="MCP_CONFIRMATION_CHANGED"||code==="MCP_CONFIRMATION_EXPIRED"||code==="MCP_AVAILABILITY_CHANGED"||code==="MCP_NO_AVAILABILITY"||code==="MCP_INVALID_TIME"){
+   return code+": "+(detail||"Предложение изменилось или устарело.")+" Запросите новое предложение и подтвердите его.";
+  }
   if(code==="KEY_MISSING"||code==="LLM_INVALID_KEY"){
    const reason=detail||(code==="KEY_MISSING"?"API-ключ не настроен.":"Polza отклонила API-ключ.");
    return "Ошибка LLM · "+code+": "+reason+" Проверьте подключение и API-ключ в разделе «Настройки».";
@@ -74,15 +79,20 @@
   list.scrollTop=list.scrollHeight||0;
  }
  function chatView(){
-  const d=activeDialog,s=d?.slots||{};
-  return {id:d?.id, status:d?.reservation?"Активная бронь":d?.availability_checked?"Доступность проверена · бронь не создана":"Нет новой брони",
+  const d=activeDialog,actual=d?.reservation,offer=d?.proposal;
+  const s=actual?{...actual,duration_hours:actual.end_hour-actual.start_hour}:d?.slots||{};
+  const chosenId=actual?.table_id||offer?.arguments?.table_id;
+  const knownTables={table_2:{number:1,capacity:2},table_4:{number:2,capacity:4},table_10:{number:3,capacity:10}};
+  const fixedTable=knownTables[chosenId]||null;
+  return {id:d?.id,status:actual?"Активная бронь №"+actual.reservation_id:offer?"Ожидает подтверждения":d?.availability_checked?"Доступность проверена · бронь не создана":"Нет новой брони",
     cost:costLabel(d?.costs),day:s.weekday==null?"":weekdays[s.weekday],guests:s.guests??null,
-    start:s.start_hour??null,end:s.end_hour??null,checked:!!d?.availability_checked,
+    start:s.start_hour??null,end:s.end_hour??null,checked:!actual&&!!d?.availability_checked,fixedTable,
     facts:[s.name,s.guests==null?null:String(s.guests),s.weekday==null?null:weekdays[s.weekday],
       s.start_hour==null?null:s.start_hour+":00",s.duration_hours==null?null:s.duration_hours+" ч",
       s.end_hour==null?null:s.end_hour+":00",null]};
  }
  function renderFacts(c, selected=null){
+ selected=c.fixedTable||selected;
  const facts=byId("booking");facts.replaceChildren();
  fields.forEach((f,i)=>{const d=node("div");d.append(node("dt",f),node("dd",i===6?(selected?"№ "+selected.number+" · "+selected.capacity+" места":"—"):c.facts[i]||"—"));facts.append(d);});
  }
@@ -200,7 +210,7 @@
   list.append(user,bubble);
   try{
    const response=await fetch("/api/dialogs/turn",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({dialog_id:ident,turn_id,text})});
+    body:JSON.stringify({dialog_id:ident,turn_id,text,proposal_id:activeDialog.proposal?.id??null})});
    if(!response.ok){const payload=await response.json();throw Error(turnErrorText(payload.error?.code,payload.error?.message||"Реплика отклонена."));}
    if(!response.body||!response.headers.get("content-type")?.startsWith("application/x-ndjson"))throw Error("Сервер не вернул поток диалога.");
    const reader=response.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});let buffer="";

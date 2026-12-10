@@ -131,7 +131,7 @@ class SettingsTests(unittest.TestCase):
             self.bad(await self.api("/api/settings/check","POST",{}),409,"KEY_MISSING")
         self.assertEqual(self.calls,[])
         self.assertEqual(self.vault.keys,{})
-        self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":4}])
+        self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":5}])
 
     @bounded_async
     async def test_encrypted_save_restart_and_no_secret_echo(self):
@@ -355,6 +355,7 @@ class MigrationTests(unittest.TestCase):
         self.db.initialize(self.ctx)
         # Reconstruct a real v2 fixture, leaving original tables and data.
         with fixture_connection(self.cfg.db_path) as c:
+            c.execute("DROP TABLE booking_proposals")
             c.execute("DROP TABLE dialog_turns")
             c.execute("DROP TABLE dialog_context")
             c.execute("DROP TABLE agent_prompt")
@@ -373,7 +374,7 @@ class MigrationTests(unittest.TestCase):
 
     def test_v2_migration_preserves_existing_bookings_and_stable_instance(self):
         self.db.initialize(Operation.new())
-        self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":4}])
+        self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":5}])
         self.assertEqual(self.query("SELECT * FROM reservations ORDER BY id"),self.before)
         self.assertEqual(len(self.before),21)
         instance=self.query("SELECT instance_id FROM settings")

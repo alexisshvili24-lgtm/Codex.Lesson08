@@ -1,6 +1,6 @@
 """Base v1 DDL and additive v2 migration, executed in one transaction."""
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 SCHEMA = (
     """CREATE TABLE restaurant_tables (
@@ -156,4 +156,20 @@ SCHEMA_V4 = (
     "CREATE INDEX turns_by_dialog ON dialog_turns(dialog_id,created_at)",
     "CREATE INDEX usage_by_dialog ON usage_events(dialog_id)",
     "CREATE UNIQUE INDEX one_pending_turn ON dialog_turns(dialog_id) WHERE state='pending'",
+)
+
+
+# Preserve a v4 custom prompt; upgrade only the exact old factory default.
+BOOKING_PROMPT = DEFAULT_PROMPT.replace(
+    "На этом этапе создание и отмена брони не подключены.",
+    "После проверки свободного столика предложи точные параметры. Создавай бронь только после явного подтверждения сохранённого предложения. Отмена подключается отдельно.")
+
+SCHEMA_V5 = (
+    """CREATE TABLE booking_proposals (
+        dialog_id TEXT PRIMARY KEY NOT NULL REFERENCES dialogs(id) ON DELETE RESTRICT,
+        proposal_id TEXT NOT NULL UNIQUE CHECK(length(proposal_id)=32),
+        arguments_json TEXT NOT NULL,
+        day_reference TEXT NOT NULL,
+        expires_at TEXT NOT NULL
+    ) STRICT""",
 )

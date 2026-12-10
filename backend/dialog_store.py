@@ -1,11 +1,12 @@
 """Audited storage for the stage-5 chat. No network or provider dependency."""
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 from decimal import Decimal, localcontext
 import json
 from uuid import uuid4
 
 from .settings import SettingsError
 from .schedule import ensure_future, ScheduleInputError
+from .booking_tools import canonical, parse_args
 
 EMPTY = {"name":None,"guests":None,"weekday":None,"day_offset":None,
          "start_hour":None,"end_hour":None,"duration_hours":None}
@@ -79,10 +80,23 @@ class DialogStore:
                     slots["weekday"]=slots["day_offset"]=None
             turns=self.db.execute(conn,ctx,"SELECT turn_id,user_text,reply_text,state,error_code FROM dialog_turns WHERE dialog_id=? ORDER BY created_at,rowid",(ident,))
             active=self.db.execute(conn,ctx,"SELECT id AS reservation_id,table_id,weekday,start_hour,end_hour,name,guests,status FROM reservations WHERE dialog_id=? AND status='active'",(ident,))
+            offers=self.db.execute(conn,ctx,"SELECT proposal_id,arguments_json,day_reference,expires_at FROM booking_proposals WHERE dialog_id=?",(ident,))
+            proposal=None
+            if offers and not active and not any(t["state"]=="pending" for t in turns):
+                offer=offers[0]
+                now=self.now()
+                if offer["day_reference"]==now.date().isoformat() and datetime.fromisoformat(offer["expires_at"])>now:
+                    args=parse_args("create_reservation",json.loads(offer["arguments_json"])).model_dump(mode="json")
+                    try:
+                        ensure_future(now,args["day_offset"],args["start_hour"])
+                    except ScheduleInputError:
+                        pass
+                    else:
+                        proposal={"id":offer["proposal_id"],"arguments":args,"expires_at":offer["expires_at"]}
         return {**dialog[0],"slots":slots,"availability_checked":checked,"turns":turns,
-                "reservation":active[0] if active else None,"costs":self.costs(ctx,ident)}
+                "reservation":active[0] if active else None,"proposal":proposal,"costs":self.costs(ctx,ident)}
 
-    def begin(self,ctx,text):
+    def begin(self,ctx,text,keep_proposal=False):
         stamp=self.stamp()
         with self.db.connection(ctx) as conn:
             with self.db.transaction(conn,ctx):
@@ -92,12 +106,14 @@ class DialogStore:
                     raise SettingsError("TURN_REPLAY","Эта реплика уже принята. Откройте сохранённый диалог.",409)
                 if self.db.execute(conn,ctx,"SELECT turn_id FROM dialog_turns WHERE dialog_id=? AND state='pending'",(ctx.dialog_id,)):
                     raise SettingsError("TURN_BUSY","Предыдущая реплика ещё обрабатывается.",409)
+                if not keep_proposal:
+                    self.db.execute(conn,ctx,"DELETE FROM booking_proposals WHERE dialog_id=?",(ctx.dialog_id,))
                 self.db.execute(conn,ctx,"INSERT INTO dialog_turns(turn_id,dialog_id,user_text,state,created_at) VALUES(?,?,?,'pending',?)",
                                 (ctx.turn_id,ctx.dialog_id,text,stamp))
                 self.db.execute(conn,ctx,"UPDATE dialogs SET title=CASE WHEN title='Новый диалог' THEN ? ELSE title END,updated_at=? WHERE id=?",
                                 (text[:80],stamp,ctx.dialog_id))
 
-    def finish(self,ctx,reply,slots,checked,reference):
+    def finish(self,ctx,reply,slots,checked,reference,proposal_args=None):
         with self.db.connection(ctx) as conn:
             with self.db.transaction(conn,ctx):
                 if self.db.execute(conn,ctx,"SELECT state FROM dialog_turns WHERE turn_id=? AND dialog_id=?",(ctx.turn_id,ctx.dialog_id))!=[{"state":"pending"}]:
@@ -110,10 +126,24 @@ class DialogStore:
                     VALUES(?,?,?,?) ON CONFLICT(dialog_id) DO UPDATE SET slots_json=excluded.slots_json,
                     day_reference=excluded.day_reference,availability_checked=excluded.availability_checked""",
                     (ctx.dialog_id,json.dumps(slots,ensure_ascii=False),reference,int(checked)))
+                if proposal_args is not None:
+                    args=parse_args("create_reservation",proposal_args).model_dump(mode="json")
+                    now=self.now()
+                    if now.date().isoformat()!=reference:
+                        raise SettingsError("TURN_DATE_CHANGED","Дата изменилась; запросите новое предложение.",409)
+                    try:
+                        ensure_future(now,args["day_offset"],args["start_hour"])
+                    except ScheduleInputError:
+                        raise SettingsError("CONFIRMATION_EXPIRED","Время визита прошло; запросите новое предложение.",409) from None
+                    if self.db.execute(conn,ctx,"SELECT id FROM reservations WHERE dialog_id=? AND status='active'",(ctx.dialog_id,)):
+                        raise SettingsError("ACTIVE_RESERVATION_EXISTS","В диалоге уже есть активная бронь.",409)
+                    self.db.execute(conn,ctx,"INSERT INTO booking_proposals(dialog_id,proposal_id,arguments_json,day_reference,expires_at) VALUES(?,?,?,?,?)",
+                                    (ctx.dialog_id,uuid4().hex,canonical(args),reference,(now+timedelta(minutes=15)).isoformat()))
                 self.db.execute(conn,ctx,"UPDATE dialogs SET updated_at=? WHERE id=?",(self.stamp(),ctx.dialog_id))
 
     def fail(self,ctx,code):
         with self.db.connection(ctx) as conn:
             with self.db.transaction(conn,ctx):
+                self.db.execute(conn,ctx,"DELETE FROM booking_proposals WHERE dialog_id=? AND EXISTS (SELECT 1 FROM dialog_turns WHERE turn_id=? AND dialog_id=? AND state='pending')",(ctx.dialog_id,ctx.turn_id,ctx.dialog_id))
                 self.db.execute(conn,ctx,"UPDATE dialog_turns SET state='error',error_code=? WHERE turn_id=? AND dialog_id=? AND state='pending'",
                                 (code,ctx.turn_id,ctx.dialog_id))

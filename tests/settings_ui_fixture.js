@@ -17,7 +17,7 @@
  const emptySlots=()=>({name:null,guests:null,weekday:null,day_offset:null,start_hour:null,end_hour:null,duration_hours:null});
  const dialogs=[{id:"a".repeat(32),title:"Столик на среду",slots:{...emptySlots(),weekday:2,day_offset:1,guests:4,start_hour:18,end_hour:20,duration_hours:2},
   availability_checked:true,reservation:null,costs:zero(),turns:[{turn_id:"b".repeat(32),user_text:"Столик на среду",reply_text:"Учебная синтетическая реплика",state:"completed",error_code:null}]}];
- let prompt="Первоначальный учебный промпт",releaseTurn=null,failTurn=false,turnKeyError=null;
+ let prompt="Первоначальный учебный промпт",releaseTurn=null,failTurn=false,turnKeyError=null,bookingFlow=false;
  let failCheck=false, failTransport=false, pending=null, holdCheck=false, failModels=false, consent=true, releaseProbe=null;
  const copy=v=>JSON.parse(JSON.stringify(v));
  const reply=(ok,data)=>({ok,json:async()=>ok?{ok:true,data:copy(data)}:{ok:false,error:{message:data}}});
@@ -44,6 +44,9 @@
   if(url==="/api/dialogs/turn"&&method==="POST"){
    const data=JSON.parse(options.body),d=dialogs.find(x=>x.id===data.dialog_id);
    if(!d||!data.text||!data.turn_id)throw Error("Invalid dialog POST");
+   const confirming=bookingFlow&&data.text==="Подтверждаю";
+   if(bookingFlow&&confirming&&(!d.proposal||data.proposal_id!==d.proposal.id))throw Error("Missing exact proposal ID");
+   if(bookingFlow&&!confirming&&data.proposal_id!==null)throw Error("New dialog reused an old proposal ID");
    const t={turn_id:data.turn_id,user_text:data.text,reply_text:null,state:"pending",error_code:null};
    d.turns.push(t);d.title=data.text.slice(0,80);
    let index=0;
@@ -63,7 +66,8 @@
         d.costs={...zero(),unknown_count:1,count:1};
         return packet({type:"cost",dialog_cost:copy(d.costs),totals:copy(d.costs)});
        }
-       d.costs={...zero(),actual_rub:"0.01",total_rub:"0.01",count:1};
+       const amount=confirming?"0.02":"0.01";
+       d.costs={...zero(),actual_rub:amount,total_rub:amount,count:confirming?2:1};
        return packet({type:"cost",dialog_cost:copy(d.costs),totals:copy(d.costs)});
       case 3:
        if(turnKeyError==="LLM_INVALID_KEY"){
@@ -73,7 +77,24 @@
        return packet({type:"text",text:"Уточните"});
       case 4:await new Promise(resolve=>{releaseTurn=resolve;});
        if(failTurn){t.state="error";t.error_code="LLM_FORMAT";return packet({type:"error",code:"LLM_FORMAT",message:"Синтетическая ошибка."});}
-       t.state="completed";t.reply_text="Уточните время визита.";d.slots={...emptySlots(),weekday:4,day_offset:1,guests:4};
+       t.state="completed";
+       if(bookingFlow){
+        const args={name:"Анна",guests:4,weekday:4,day_offset:1,start_hour:21,end_hour:22,table_id:"table_4"};
+        if(confirming){
+         d.reservation={...args,reservation_id:21,status:"active"};d.proposal=null;
+         // Real UI must show authoritative reservation even if slots are stale.
+         d.slots=emptySlots();d.availability_checked=false;
+         t.reply_text="Бронь №21 создана.";
+        }else{
+         d.slots={...emptySlots(),name:args.name,guests:args.guests,weekday:args.weekday,day_offset:args.day_offset,
+          start_hour:args.start_hour,end_hour:args.end_hour,duration_hours:1};
+         d.proposal={id:"d".repeat(32),arguments:args,expires_at:"2026-12-10T10:15:00+05:00"};
+         d.availability_checked=true;
+         t.reply_text="Предлагаю бронь: Анна, пятница, 21:00–22:00. Бронь ещё не создана. Подтвердите словом «Подтверждаю».";
+        }
+       }else{
+        t.reply_text="Уточните время визита.";d.slots={...emptySlots(),weekday:4,day_offset:1,guests:4};
+       }
        return packet({type:"result",dialog:copy(d),text_updates:2});
       default:return {done:true};
      }
@@ -329,6 +350,33 @@
     turnKeyError=null;
    });
   }
+  await step("booking proposal ID, explicit confirmation and authoritative restored reservation",async()=>{
+   el("new-chat").click();await idle();
+   bookingFlow=true;
+   const before=count("/api/dialogs/turn","POST");
+   async function submit(text){
+    el("message").value=text;
+    el("message").dispatchEvent(new Event("input",{bubbles:true}));
+    el("composer").dispatchEvent(new Event("submit",{bubbles:true}));await idle();
+    assert(typeof releaseTurn==="function","synthetic stream not dispatched");
+    releaseTurn();releaseTurn=null;await idle();
+   }
+   await submit("Анна, завтра на четверых с 21 до 22");
+   visibleText("booking-status","Ожидает подтверждения");visibleText("messages","Бронь ещё не создана");
+   visibleText("booking","№ 2");visibleText("booking","Анна");
+   nav("settings").click();await idle();el("chat-list").children[0].click();await idle();
+   visibleText("booking-status","Ожидает подтверждения");
+   await submit("Подтверждаю");
+   visibleText("booking-status","Активная бронь №21");visibleText("booking","№ 2");
+   visibleText("booking","Анна");visibleText("booking","21:00");visibleText("messages","Бронь №21 создана.");
+   visibleText("cost","0,02 ₽");
+   assert(count("/api/dialogs/turn","POST")===before+2,"duplicate or missing confirmation POST");
+   el("new-chat").click();await idle();
+   assert(!el("booking-status").textContent.includes("Активная бронь"),"new dialog reused confirmed reservation");
+   el("chat-list").children[1].click();await idle();
+   visibleText("booking-status","Активная бронь №21");visibleText("booking","№ 2");
+   bookingFlow=false;
+  });
   return named;
  }
  function report(state,lines){

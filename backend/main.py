@@ -340,7 +340,7 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
     @app.get("/api/health")
     async def health(request: Request):
         return success(request.state.operation, {"status": "ready", "version": APP_VERSION,
-                                                  "stage": 5, "external_calls": False, "provider_key_check_available": True,
+                                                  "stage": 6, "external_calls": False, "provider_key_check_available": True,
                                                   "llm_probe_available": True, "text_chat_available": True})
 
     @app.post("/api/diagnostics/check")

@@ -1,7 +1,7 @@
 """Synthetic SSE + actual MCP + SQLite and ASGI chat tests. TESTER only."""
 import asyncio
 from contextlib import asynccontextmanager, closing
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 from pathlib import Path
 import sqlite3
@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 from backend.config import Config, ROOT
 from backend.contracts import Operation
+from backend.booking_tools import WriteGrant
 from backend.dialog_agent import Slots, Plan, choose_tool, READ_TOOLS
 from backend.dialog_store import EMPTY
 from backend.main import create_app
@@ -83,8 +84,8 @@ class DialogTests(unittest.TestCase):
     async def save(self):
         await self.good("/api/settings/key","PUT",{"api_key":KEY})
 
-    async def turn(self,ident,text,turn_id=None):
-        data={"dialog_id":ident,"turn_id":turn_id or uuid4().hex,"text":text}
+    async def turn(self,ident,text,turn_id=None,proposal_id=None):
+        data={"dialog_id":ident,"turn_id":turn_id or uuid4().hex,"text":text,"proposal_id":proposal_id}
         status,h,raw=await request(self.app,PATH,"POST",json.dumps(data,ensure_ascii=False).encode(),JSON_HEADERS,timeout=27)
         self.assertEqual(status,200)
         self.assertTrue(h[b"content-type"].startswith(b"application/x-ndjson"))
@@ -169,10 +170,11 @@ class DialogTests(unittest.TestCase):
             ident=(await self.create())["id"]
             s=slots(name="Анна",weekday=4,day_offset=1,guests=4,start_hour=21,end_hour=22,duration_hours=1)
             args={k:s[k] for k in ("weekday","day_offset","guests","start_hour","end_hour")}
-            reply="Пятница, с 21:00 до 22:00: подходит свободный стол №2 (вместимость: 4). Бронь ещё не создана. Параметры визита собраны. Создание брони будет подключено на следующем этапе."
+            reply="Предлагаю бронь: имя Анна, гостей: 4, пятница, с 21:00 до 22:00, стол №2. Бронь ещё не создана. Подтвердите эти параметры словом «Подтверждаю» или уточните изменения."
             self.queue("visit",s,reply,"check_availability",args)
             d=self.result(await self.turn(ident,"Анна, завтра четверо с 21 до 22, забронируйте."))
             self.assertTrue(d["availability_checked"])
+            self.assertIsNotNone(d["proposal"])
             self.assertIsNone(d["reservation"])
             self.assertEqual(d["slots"],s)
             self.assertEqual(self.query("SELECT COUNT(*) AS n FROM reservations"),[{"n":20}])
@@ -317,6 +319,7 @@ class DialogTests(unittest.TestCase):
         before=self.query("SELECT * FROM usage_events")
         original=self.query("SELECT * FROM settings")
         with closing(sqlite3.connect(self.cfg.db_path)) as c, c:
+            c.execute("DROP TABLE booking_proposals")
             c.execute("DROP TABLE dialog_turns")
             c.execute("DROP TABLE dialog_context")
             c.execute("DROP TABLE agent_prompt")
@@ -324,7 +327,7 @@ class DialogTests(unittest.TestCase):
             c.execute("PRAGMA user_version=3")
         self.app=self.new_app()
         async with self.app.router.lifespan_context(self.app):
-            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":4}])
+            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":5}])
             self.assertEqual(self.query("SELECT * FROM usage_events"),before)
             self.assertEqual(self.query("SELECT * FROM settings"),original)
             self.assertEqual(self.query("SELECT COUNT(*) AS n FROM reservations"),[{"n":20}])
@@ -393,6 +396,7 @@ class DialogTests(unittest.TestCase):
         db.initialize(Operation.new())
         before=self.query("SELECT * FROM reservations ORDER BY id")
         with closing(sqlite3.connect(self.cfg.db_path)) as c,c:
+            c.execute("DROP TABLE booking_proposals")
             c.execute("DROP TABLE dialog_turns")
             c.execute("DROP TABLE dialog_context")
             c.execute("DROP TABLE agent_prompt")
@@ -404,6 +408,185 @@ class DialogTests(unittest.TestCase):
         self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":3}])
         self.assertEqual(self.query("SELECT * FROM reservations ORDER BY id"),before)
         self.assertEqual(self.query("SELECT name FROM sqlite_master WHERE name='agent_prompt'"),[])
+
+    async def offer(self,ident,*,start=21,end=22,name="Анна"):
+        s=slots(name=name,weekday=4,day_offset=1,guests=4,start_hour=start,end_hour=end,duration_hours=end-start)
+        args={k:s[k] for k in ("weekday","day_offset","guests","start_hour","end_hour")}
+        expected=f"Предлагаю бронь: имя {name}, гостей: 4, пятница, с {start}:00 до {end}:00, стол №2. Бронь ещё не создана. Подтвердите эти параметры словом «Подтверждаю» или уточните изменения."
+        self.queue("visit",s,expected,"check_availability",args)
+        d=self.result(await self.turn(ident,f"Забронируйте на имя {name}, завтра на четверых с {start} до {end}."))
+        self.assertIsNone(d["reservation"])
+        self.assertEqual(d["proposal"]["arguments"],{**args,"name":name,"table_id":"table_4"})
+        return d
+
+    def queue_confirmation(self,d,*,args=None,reply=None):
+        actual=d["proposal"]["arguments"]
+        self.responses.append(Response(tool_frames("create_reservation",args if args is not None else actual)))
+        if reply is not False:
+            text=reply or f'Бронь №21 создана: имя {actual["name"]}, гостей: {actual["guests"]}, пятница, с {actual["start_hour"]}:00 до {actual["end_hour"]}:00, стол №2.'
+            self.responses.append(Response(json_frames({"reply_text":text,"action":"visit","slots":d["slots"]})))
+
+    @bounded_async
+    async def test_booking_confirm_exact_persisted_offer_after_restart(self):
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            d=await self.offer(ident)
+            self.assertEqual(self.query("SELECT COUNT(*) AS n FROM reservations"),[{"n":20}])
+            self.assertEqual(self.query("SELECT COUNT(*) AS n FROM booking_proposals"),[{"n":1}])
+        self.app=self.new_app()
+        async with self.app.router.lifespan_context(self.app):
+            restored=await self.good("/api/dialogs/get","POST",{"dialog_id":ident})
+            self.assertEqual(restored["proposal"],d["proposal"])
+            self.queue_confirmation(restored)
+            tid=uuid4().hex
+            events=await self.turn(ident,"Подтверждаю!",tid,restored["proposal"]["id"])
+            result=self.result(events)
+            self.assertEqual(result["reservation"]["reservation_id"],21)
+            self.assertEqual(result["reservation"]["status"],"active")
+            self.assertEqual(result["reservation"]["table_id"],"table_4")
+            self.assertIsNone(result["proposal"])
+            self.assertEqual(result["turns"][-1]["reply_text"],"Бронь №21 создана: имя Анна, гостей: 4, пятница, с 21:00 до 22:00, стол №2.")
+            self.assertEqual(result["costs"]["count"],5)
+            self.assertEqual([x["tool_choice"] for x in self.calls],["none","required","none","required","none"])
+            self.assertEqual([t["function"]["name"] for t in self.calls[3]["tools"]],["create_reservation"])
+            self.assertEqual(json.loads(self.calls[4]["messages"][-1]["content"])["data"]["reservation_id"],21)
+            self.assertEqual(self.query("SELECT COUNT(*) AS n FROM processed_operations"),[{"n":1}])
+            self.assertEqual(self.query("SELECT COUNT(*) AS n FROM booking_proposals"),[{"n":0}])
+            self.assertEqual((await self.turn(ident,"Подтверждаю!",tid,restored["proposal"]["id"]))[-1]["code"],"TURN_REPLAY")
+            self.assertEqual((await self.turn(ident,"Подтверждаю",proposal_id=restored["proposal"]["id"]))[-1]["code"],"CONFIRMATION_CHANGED")
+            self.assertEqual(len(self.calls),5)
+            self.assertEqual(self.query("SELECT COUNT(*) AS n FROM reservations"),[{"n":21}])
+
+    @bounded_async
+    async def test_booking_missing_name_and_no_implicit_confirmation(self):
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            s=slots(weekday=4,day_offset=1,guests=4,start_hour=21,end_hour=22,duration_hours=1)
+            args={k:s[k] for k in ("weekday","day_offset","guests","start_hour","end_hour")}
+            self.queue("visit",s,"Пятница, с 21:00 до 22:00: подходит свободный стол №2 (вместимость: 4). Бронь ещё не создана. Как к вам обращаться?","check_availability",args)
+            d=self.result(await self.turn(ident,"Сразу забронируй на четверых завтра с 21 до 22"))
+            self.assertIsNone(d["proposal"])
+            self.assertIsNone(d["reservation"])
+            self.assertEqual((await self.turn(ident,"Подтверждаю"))[-1]["code"],"CONFIRMATION_CHANGED")
+            self.assertEqual(len(self.calls),3)
+            self.assertEqual(self.query("SELECT COUNT(*) AS n FROM reservations"),[{"n":20}])
+
+    @bounded_async
+    async def test_booking_requires_matching_proposal_and_same_dialog(self):
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            a=(await self.create())["id"]
+            b=(await self.create())["id"]
+            d=await self.offer(a)
+            pid=d["proposal"]["id"]
+            self.assertEqual((await self.turn(b,"Подтверждаю",proposal_id=pid))[-1]["code"],"CONFIRMATION_CHANGED")
+            self.assertEqual((await self.good("/api/dialogs/get","POST",{"dialog_id":a}))["proposal"]["id"],pid)
+            self.assertEqual((await self.turn(a,"Подтверждаю"))[-1]["code"],"CONFIRMATION_CHANGED")
+            self.assertEqual(len(self.calls),3)
+            self.assertEqual(self.query("SELECT COUNT(*) AS n FROM reservations"),[{"n":20}])
+
+    @bounded_async
+    async def test_booking_parameter_change_invalidates_prior_offer(self):
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            old=await self.offer(ident)
+            new=await self.offer(ident,start=20,end=21)
+            self.assertNotEqual(old["proposal"]["id"],new["proposal"]["id"])
+            self.assertEqual((await self.turn(ident,"Подтверждаю",proposal_id=old["proposal"]["id"]))[-1]["code"],"CONFIRMATION_CHANGED")
+            self.assertEqual(len(self.calls),6)
+            self.assertEqual(self.query("SELECT COUNT(*) AS n FROM reservations"),[{"n":20}])
+
+    @bounded_async
+    async def test_booking_expired_offer_no_model_or_write(self):
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            old=await self.offer(ident)
+            self.app.state.dialog_agent.store.now=lambda:NOW+timedelta(minutes=16)
+            self.app.state.restaurant_mcp.tools.clock=lambda:NOW+timedelta(minutes=16)
+            d=await self.good("/api/dialogs/get","POST",{"dialog_id":ident})
+            self.assertIsNone(d["proposal"])
+            self.assertEqual((await self.turn(ident,"Да",proposal_id=old["proposal"]["id"]))[-1]["code"],"CONFIRMATION_CHANGED")
+            self.assertEqual(len(self.calls),3)
+            self.assertEqual(self.query("SELECT COUNT(*) AS n FROM reservations"),[{"n":20}])
+
+    @bounded_async
+    async def test_booking_tool_cannot_modify_confirmed_arguments(self):
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            d=await self.offer(ident)
+            self.queue_confirmation(d,args={**d["proposal"]["arguments"],"guests":3},reply=False)
+            events=await self.turn(ident,"Да",proposal_id=d["proposal"]["id"])
+            self.assertEqual(events[-1]["code"],"LLM_TOOL_REJECTED")
+            self.assertEqual(len(self.calls),4)
+            self.assertEqual(self.query("SELECT COUNT(*) AS n FROM reservations"),[{"n":20}])
+            self.assertEqual(self.query("SELECT COUNT(*) AS n FROM booking_proposals"),[{"n":0}])
+
+    @bounded_async
+    async def test_booking_schedule_conflict_rechecked_in_mcp_transaction(self):
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            d=await self.offer(ident)
+            other=(await self.create())["id"]
+            # Simulate another trusted dialog reserving the proposed table.
+            ctx=Operation.new(dialog_id=other)
+            args={**d["proposal"]["arguments"],"name":"Другой учебный гость"}
+            grant=WriteGrant.confirmed_create(ctx,args,NOW+timedelta(minutes=5))
+            async with self.app.state.restaurant_mcp.connect(ctx,grant) as session:
+                taken=await session.call_tool("create_reservation",args)
+            self.assertTrue(taken.structuredContent["ok"],taken.structuredContent)
+            self.queue_confirmation(d,reply=False)
+            events=await self.turn(ident,"Да",proposal_id=d["proposal"]["id"])
+            self.assertEqual(events[-1]["code"],"MCP_AVAILABILITY_CHANGED")
+            self.assertEqual(len(self.calls),4)
+            after=await self.good("/api/dialogs/get","POST",{"dialog_id":ident})
+            self.assertIsNone(after["reservation"])
+            self.assertIsNone(after["proposal"])
+            self.assertEqual(self.query("SELECT COUNT(*) AS n FROM reservations"),[{"n":21}])
+
+    @bounded_async
+    async def test_booking_final_model_error_keeps_committed_reservation(self):
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            d=await self.offer(ident)
+            self.queue_confirmation(d,reply="Бронь не создана.")
+            events=await self.turn(ident,"Да",proposal_id=d["proposal"]["id"])
+            self.assertEqual(events[-1]["code"],"BOOKING_CREATED_REPLY_FAILED")
+            self.assertFalse(any(e["type"]=="result" for e in events))
+            stored=await self.good("/api/dialogs/get","POST",{"dialog_id":ident})
+            self.assertEqual(stored["reservation"]["reservation_id"],21)
+            self.assertEqual(stored["turns"][-1]["error_code"],"BOOKING_CREATED_REPLY_FAILED")
+            self.assertIsNone(stored["proposal"])
+            self.assertEqual(stored["costs"]["count"],5)
+            self.assertEqual((await self.turn(ident,"Подтверждаю",proposal_id=d["proposal"]["id"]))[-1]["code"],"CONFIRMATION_CHANGED")
+            self.assertEqual(len(self.calls),5)
+            self.assertEqual(self.query("SELECT COUNT(*) AS n FROM reservations"),[{"n":21}])
+
+    @bounded_async
+    async def test_booking_v4_migration_preserves_custom_prompt_and_rows(self):
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            self.queue("visit",slots(),"На какой день планируете визит?")
+            self.result(await self.turn(ident,"Хочу столик"))
+            await self.good("/api/prompt","PUT",{"text":"Мой собственный промпт"})
+        before={t:self.query("SELECT * FROM "+t) for t in ("dialogs","dialog_turns","dialog_context","reservations","settings","usage_events")}
+        with closing(sqlite3.connect(self.cfg.db_path)) as c,c:
+            c.execute("DROP TABLE booking_proposals")
+            c.execute("PRAGMA user_version=4")
+        self.app=self.new_app()
+        async with self.app.router.lifespan_context(self.app):
+            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":5}])
+            self.assertEqual((await self.good("/api/prompt"))["text"],"Мой собственный промпт")
+            self.assertEqual({t:self.query("SELECT * FROM "+t) for t in before},before)
+            self.assertEqual(self.query("PRAGMA foreign_key_check"),[])
+            self.assertIsNone((await self.good("/api/dialogs/get","POST",{"dialog_id":ident}))["proposal"])
 
     def test_strict_slots_and_future_day_contract(self):
         from pydantic import ValidationError
@@ -421,6 +604,9 @@ class DialogTests(unittest.TestCase):
         old=json.loads((ROOT/".bridge/tasks/task-16/run.json").read_text(encoding="utf-8"))
         new=json.loads((ROOT/".bridge/tasks/task-17/run.json").read_text(encoding="utf-8"))
         self.assertEqual(new,{**old,"task":17,"branch":"bridge/task-17","worktree":"task-17"})
+        previous=json.loads((ROOT/".bridge/tasks/task-18/run.json").read_text(encoding="utf-8"))
+        current=json.loads((ROOT/".bridge/tasks/task-19/run.json").read_text(encoding="utf-8"))
+        self.assertEqual(current,{**previous,"task":19,"branch":"bridge/task-19","worktree":"task-19"})
 
 
 if __name__=="__main__":

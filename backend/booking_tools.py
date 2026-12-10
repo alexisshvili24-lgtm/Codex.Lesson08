@@ -102,10 +102,11 @@ class WriteGrant:
     arguments_json: str
     expires_at: datetime
     reservation_id: int | None = None
+    proposal_id: str | None = None
 
     @classmethod
-    def confirmed_create(cls, context, arguments, expires_at):
-        return cls._from_action("create_reservation", context, arguments, expires_at)
+    def confirmed_create(cls, context, arguments, expires_at, proposal_id=None):
+        return cls._from_action("create_reservation", context, arguments, expires_at, proposal_id=proposal_id)
 
     @classmethod
     def explicit_cancel(cls, context, arguments, expires_at, reservation_id):
@@ -114,14 +115,14 @@ class WriteGrant:
         return cls._from_action("cancel_reservation", context, arguments, expires_at, reservation_id)
 
     @classmethod
-    def _from_action(cls, kind, context, arguments, expires_at, reservation_id=None):
+    def _from_action(cls, kind, context, arguments, expires_at, reservation_id=None, proposal_id=None):
         if not context.dialog_id or not context.operation_id:
             raise ValueError("Trusted operation and dialog required")
         if expires_at.tzinfo is None or expires_at.utcoffset() is None:
             raise ValueError("Timezone-aware expiry required")
         data = parse_args(kind, arguments).model_dump(mode="json")
         return cls(kind, context.operation_id, context.dialog_id,
-                   canonical(data), expires_at, reservation_id)
+                   canonical(data), expires_at, reservation_id, proposal_id)
 
 
 class BookingTools:
@@ -195,7 +196,18 @@ class BookingTools:
                     raise ToolFailure("DIALOG_NOT_FOUND", "Текущий диалог не найден.")
                 stamp = now.astimezone(self.db.config.zone).isoformat(timespec="seconds")
                 if tool == "create_reservation":
+                    if grant.proposal_id is not None:
+                        proposal = self.db.execute(conn, context,
+                            """SELECT arguments_json,day_reference,expires_at FROM booking_proposals
+                               WHERE dialog_id=? AND proposal_id=?""", (context.dialog_id,grant.proposal_id))
+                        if (not proposal or proposal[0]["arguments_json"]!=payload
+                                or proposal[0]["day_reference"]!=now.astimezone(self.db.config.zone).date().isoformat()
+                                or datetime.fromisoformat(proposal[0]["expires_at"])!=grant.expires_at):
+                            raise ToolFailure("CONFIRMATION_CHANGED","Предложение изменилось или устарело; подтвердите новое.")
                     data = self._create(conn, context, args, now, stamp)
+                    if grant.proposal_id is not None:
+                        self.db.execute(conn,context,"DELETE FROM booking_proposals WHERE dialog_id=? AND proposal_id=?",
+                                        (context.dialog_id,grant.proposal_id))
                 else:
                     data = self._cancel(conn, context, args, grant.reservation_id, stamp)
                 self.db.execute(conn, context,
