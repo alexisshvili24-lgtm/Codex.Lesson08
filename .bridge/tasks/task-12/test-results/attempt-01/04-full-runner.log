@@ -1,0 +1,322 @@
+RUNNER Python 3.14.10, deadline 300s
+RUNNER: loading tests
+RUNNER: discovered 80 cases
+test_credentials_in_query_and_headers (test_backend.APITests.test_credentials_in_query_and_headers) ... ok
+test_fail_closed_and_startup_failure (test_backend.APITests.test_fail_closed_and_startup_failure) ... ok
+test_framework_telemetry_disabled_without_bypassing_audit (test_backend.APITests.test_framework_telemetry_disabled_without_bypassing_audit) ... ok
+test_health_and_json_audit (test_backend.APITests.test_health_and_json_audit) ... ok
+test_response_log_failure_is_not_success (test_backend.APITests.test_response_log_failure_is_not_success) ... ok
+test_static_exclusion_and_no_repository_exposure (test_backend.APITests.test_static_exclusion_and_no_repository_exposure) ... ok
+test_unexpected_error_is_safe (test_backend.APITests.test_unexpected_error_is_safe) ... ok
+test_validation_and_error_envelopes (test_backend.APITests.test_validation_and_error_envelopes) ... ok
+test_append_read_correlation_timezone (test_backend.JournalTests.test_append_read_correlation_timezone) ... ok
+test_concurrent_append (test_backend.JournalTests.test_concurrent_append) ... ok
+test_cost_contract (test_backend.JournalTests.test_cost_contract) ... ok
+test_redact_and_binary (test_backend.JournalTests.test_redact_and_binary) ... ok
+test_write_and_read_failure_visible (test_backend.JournalTests.test_write_and_read_failure_visible) ... ok
+test_run (test_backend.Task6Contract.test_run) ... ok
+test_inherits_launch_and_stop (test_backend.Task7Contract.test_inherits_launch_and_stop) ... ok
+test_inherits_launch_and_stop (test_backend.Task8Contract.test_inherits_launch_and_stop) ... ok
+test_disconnect_only_after_complete_response (test_backend.TransportTests.test_disconnect_only_after_complete_response) ... ok
+test_incomplete_response_times_out_with_context (test_backend.TransportTests.test_incomplete_response_times_out_with_context) ... ok
+test_concurrent_writers (test_database.DatabaseTests.test_concurrent_writers) ... ok
+test_constraints_and_rollback (test_database.DatabaseTests.test_constraints_and_rollback) ... ok
+test_failed_transaction_not_persisted (test_database.DatabaseTests.test_failed_transaction_not_persisted) ... ok
+test_journal_failure_prevents_write (test_database.DatabaseTests.test_journal_failure_prevents_write) ... {"level": "CRITICAL", "code": "JOURNAL_UNAVAILABLE", "reason_type": "PermissionError"}
+ok
+test_parallel_tables_adjacent_and_cancelled (test_database.DatabaseTests.test_parallel_tables_adjacent_and_cancelled) ... ok
+test_persistence_and_schema (test_database.DatabaseTests.test_persistence_and_schema) ... ok
+test_read_all_days_and_capacity (test_database.DatabaseTests.test_read_all_days_and_capacity) ... ok
+test_sql_log_correlation_and_parameterization (test_database.DatabaseTests.test_sql_log_correlation_and_parameterization) ... ok
+test_unknown_version_no_reset (test_database.DatabaseTests.test_unknown_version_no_reset) ... ok
+test_unversioned_nonempty_database_preserved (test_database.DatabaseTests.test_unversioned_nonempty_database_preserved) ... ok
+test_clock_and_interval (test_database.RulesTests.test_clock_and_interval) ... ok
+test_seed_profile (test_database.RulesTests.test_seed_profile) ... ok
+test_database_unavailable_is_not_empty_schedule (test_database.ScheduleAPITests.test_database_unavailable_is_not_empty_schedule) ... ok
+test_invalid_queries_and_no_write_or_file_route (test_database.ScheduleAPITests.test_invalid_queries_and_no_write_or_file_route) ... ok
+test_schedule_api_and_sql_audit (test_database.ScheduleAPITests.test_schedule_api_and_sql_audit) ... ok
+test_inherits_launch_and_stop (test_database.Task10Contract.test_inherits_launch_and_stop) ... ok
+test_application_private_mcp_no_http_routes (test_mcp.MCPTests.test_application_private_mcp_no_http_routes) ... ok
+test_audit_error_before_delivery_and_recovery_of_committed_write (test_mcp.MCPTests.test_audit_error_before_delivery_and_recovery_of_committed_write) ... ok
+test_cancel_mismatch_foreign_seed_and_rebook (test_mcp.MCPTests.test_cancel_mismatch_foreign_seed_and_rebook) ... ok
+test_concurrent_conflict_and_atomic_idempotency (test_mcp.MCPTests.test_concurrent_conflict_and_atomic_idempotency) ... ok
+test_confirmation_scope_expiry_and_exact_parameters (test_mcp.MCPTests.test_confirmation_scope_expiry_and_exact_parameters) ... ok
+test_create_idempotent_restart_and_one_active (test_mcp.MCPTests.test_create_idempotent_restart_and_one_active) ... ok
+test_database_unavailable_is_error_not_free_schedule (test_mcp.MCPTests.test_database_unavailable_is_error_not_free_schedule) ... ok
+test_day_schedule_seed_and_availability (test_mcp.MCPTests.test_day_schedule_seed_and_availability) ... ok
+test_mcp_error_logging_and_secret_redaction (test_mcp.MCPTests.test_mcp_error_logging_and_secret_redaction) ... ok
+test_past_today_and_future_same_weekday (test_mcp.MCPTests.test_past_today_and_future_same_weekday) ... ok
+test_sdk_handshake_discovery_and_wire_audit (test_mcp.MCPTests.test_sdk_handshake_discovery_and_wire_audit) ... ok
+test_selected_table_change_requires_confirmation (test_mcp.MCPTests.test_selected_table_change_requires_confirmation) ... ok
+test_strict_arguments_unknown_tool_and_time (test_mcp.MCPTests.test_strict_arguments_unknown_tool_and_time) ... Tool 'run_sql' not listed, no validation will be performed
+ok
+test_failed_migration_rolls_back_without_reset (test_mcp.MigrationTests.test_failed_migration_rolls_back_without_reset) ... ok
+test_v1_migration_preserves_rows_and_restart (test_mcp.MigrationTests.test_v1_migration_preserves_rows_and_restart) ... ok
+test_inherits_launch_and_stop (test_mcp.Task11Contract.test_inherits_launch_and_stop) ... ok
+test_asset_allowlist (test_preview_contract.PreviewContract.test_asset_allowlist) ... ok
+test_loopback_url_contract (test_preview_contract.PreviewContract.test_loopback_url_contract) ... ok
+test_snapshot_matches_worktree (test_preview_contract.PreviewContract.test_snapshot_matches_worktree) ... ok
+test_task_5_launch_contract (test_preview_contract.PreviewContract.test_task_5_launch_contract) ... ok
+test_failed_migration_rolls_back_without_reset (test_settings.MigrationTests.test_failed_migration_rolls_back_without_reset) ... ERROR
+test_v2_migration_preserves_existing_bookings_and_stable_instance (test_settings.MigrationTests.test_v2_migration_preserves_existing_bookings_and_stable_instance) ... ERROR
+test_defaults_catalog_and_no_external_calls (test_settings.SettingsTests.test_defaults_catalog_and_no_external_calls) ... ERROR
+test_encrypted_save_restart_and_no_secret_echo (test_settings.SettingsTests.test_encrypted_save_restart_and_no_secret_echo) ... ok
+test_exact_costs_unknown_reconcile_and_historical_key (test_settings.SettingsTests.test_exact_costs_unknown_reconcile_and_historical_key) ... ok
+test_foreign_origin_and_no_write_without_json (test_settings.SettingsTests.test_foreign_origin_and_no_write_without_json) ... ok
+test_key_check_exact_usage_and_redacted_provider_metadata (test_settings.SettingsTests.test_key_check_exact_usage_and_redacted_provider_metadata) ... ERROR
+test_key_replace_delete_readd_stable_identity (test_settings.SettingsTests.test_key_replace_delete_readd_stable_identity) ... ERROR
+test_malformed_key_and_unknown_fields_are_omitted_from_audit (test_settings.SettingsTests.test_malformed_key_and_unknown_fields_are_omitted_from_audit) ... ERROR
+test_model_selection_persisted_and_strict_allowlist (test_settings.SettingsTests.test_model_selection_persisted_and_strict_allowlist) ... ok
+test_no_new_model_or_public_mcp_routes (test_settings.SettingsTests.test_no_new_model_or_public_mcp_routes) ... ok
+test_provider_errors_not_retried_and_no_stale_success (test_settings.SettingsTests.test_provider_errors_not_retried_and_no_stale_success) ... ok
+test_storage_failure_is_not_overwrite_or_plaintext_fallback (test_settings.SettingsTests.test_storage_failure_is_not_overwrite_or_plaintext_fallback) ... ERROR
+test_wrong_encryption_key_does_not_replace_record (test_settings.SettingsTests.test_wrong_encryption_key_does_not_replace_record) ... ERROR
+test_run_contract_and_ui_control_ids (test_settings.TransportAndContractTests.test_run_contract_and_ui_control_ids) ... ok
+test_transport_fixed_url_no_redirect_and_decimal_json (test_settings.TransportAndContractTests.test_transport_fixed_url_no_redirect_and_decimal_json) ... ok
+test_documents (test_static_ui.StaticContract.test_documents) ... ok
+test_markup_contract (test_static_ui.StaticContract.test_markup_contract) ... ok
+test_run_contract (test_static_ui.StaticContract.test_run_contract) ... ok
+test_scope_and_tokens (test_static_ui.StaticContract.test_scope_and_tokens) ... ok
+test_immutable_task_1_contract (test_task2_contract.ManagedTaskContract.test_immutable_task_1_contract) ... ok
+test_task_2_run (test_task2_contract.ManagedTaskContract.test_task_2_run) ... ok
+test_demo_error_action (test_task4_contract.Task4Contract.test_demo_error_action) ... ok
+test_icon_only_controls (test_task4_contract.Task4Contract.test_icon_only_controls) ... ok
+test_layout_contract (test_task4_contract.Task4Contract.test_layout_contract) ... ok
+test_run_contract_task4 (test_task4_contract.Task4Contract.test_run_contract_task4) ... ok
+
+======================================================================
+ERROR: test_failed_migration_rolls_back_without_reset (test_settings.MigrationTests.test_failed_migration_rolls_back_without_reset)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 701, in _rmtree_unsafe
+    os.unlink(fullname)
+    ~~~~~~~~~^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmpigwc7hre\\data.sqlite3'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1055, in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1035, in _rmtree
+    _shutil.rmtree(name, onexc=onexc, dir_fd=dir_fd, _onexc_kwargs=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 859, in rmtree
+    _rmtree_impl(path, dir_fd, onexc)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 705, in _rmtree_unsafe
+    onexc(os.unlink, fullname, err)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1002, in onexc
+    _os.unlink(base, dir_fd=dir_fd)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmpigwc7hre\\data.sqlite3'
+
+======================================================================
+ERROR: test_v2_migration_preserves_existing_bookings_and_stable_instance (test_settings.MigrationTests.test_v2_migration_preserves_existing_bookings_and_stable_instance)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 701, in _rmtree_unsafe
+    os.unlink(fullname)
+    ~~~~~~~~~^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmpk4rt0xst\\data.sqlite3'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1055, in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1035, in _rmtree
+    _shutil.rmtree(name, onexc=onexc, dir_fd=dir_fd, _onexc_kwargs=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 859, in rmtree
+    _rmtree_impl(path, dir_fd, onexc)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 705, in _rmtree_unsafe
+    onexc(os.unlink, fullname, err)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1002, in onexc
+    _os.unlink(base, dir_fd=dir_fd)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmpk4rt0xst\\data.sqlite3'
+
+======================================================================
+ERROR: test_defaults_catalog_and_no_external_calls (test_settings.SettingsTests.test_defaults_catalog_and_no_external_calls)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 701, in _rmtree_unsafe
+    os.unlink(fullname)
+    ~~~~~~~~~^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmprdqvxa0t\\data.sqlite3'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1055, in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1035, in _rmtree
+    _shutil.rmtree(name, onexc=onexc, dir_fd=dir_fd, _onexc_kwargs=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 859, in rmtree
+    _rmtree_impl(path, dir_fd, onexc)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 705, in _rmtree_unsafe
+    onexc(os.unlink, fullname, err)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1002, in onexc
+    _os.unlink(base, dir_fd=dir_fd)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmprdqvxa0t\\data.sqlite3'
+
+======================================================================
+ERROR: test_key_check_exact_usage_and_redacted_provider_metadata (test_settings.SettingsTests.test_key_check_exact_usage_and_redacted_provider_metadata)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 701, in _rmtree_unsafe
+    os.unlink(fullname)
+    ~~~~~~~~~^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmpv8qxzfyl\\data.sqlite3'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1055, in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1035, in _rmtree
+    _shutil.rmtree(name, onexc=onexc, dir_fd=dir_fd, _onexc_kwargs=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 859, in rmtree
+    _rmtree_impl(path, dir_fd, onexc)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 705, in _rmtree_unsafe
+    onexc(os.unlink, fullname, err)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1002, in onexc
+    _os.unlink(base, dir_fd=dir_fd)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmpv8qxzfyl\\data.sqlite3'
+
+======================================================================
+ERROR: test_key_replace_delete_readd_stable_identity (test_settings.SettingsTests.test_key_replace_delete_readd_stable_identity)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 701, in _rmtree_unsafe
+    os.unlink(fullname)
+    ~~~~~~~~~^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmpo04g72y6\\data.sqlite3'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1055, in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1035, in _rmtree
+    _shutil.rmtree(name, onexc=onexc, dir_fd=dir_fd, _onexc_kwargs=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 859, in rmtree
+    _rmtree_impl(path, dir_fd, onexc)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 705, in _rmtree_unsafe
+    onexc(os.unlink, fullname, err)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1002, in onexc
+    _os.unlink(base, dir_fd=dir_fd)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmpo04g72y6\\data.sqlite3'
+
+======================================================================
+ERROR: test_malformed_key_and_unknown_fields_are_omitted_from_audit (test_settings.SettingsTests.test_malformed_key_and_unknown_fields_are_omitted_from_audit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 701, in _rmtree_unsafe
+    os.unlink(fullname)
+    ~~~~~~~~~^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmpvqzh5ghd\\data.sqlite3'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1055, in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1035, in _rmtree
+    _shutil.rmtree(name, onexc=onexc, dir_fd=dir_fd, _onexc_kwargs=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 859, in rmtree
+    _rmtree_impl(path, dir_fd, onexc)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 705, in _rmtree_unsafe
+    onexc(os.unlink, fullname, err)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1002, in onexc
+    _os.unlink(base, dir_fd=dir_fd)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmpvqzh5ghd\\data.sqlite3'
+
+======================================================================
+ERROR: test_storage_failure_is_not_overwrite_or_plaintext_fallback (test_settings.SettingsTests.test_storage_failure_is_not_overwrite_or_plaintext_fallback)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 701, in _rmtree_unsafe
+    os.unlink(fullname)
+    ~~~~~~~~~^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmp642ovbrq\\data.sqlite3'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1055, in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1035, in _rmtree
+    _shutil.rmtree(name, onexc=onexc, dir_fd=dir_fd, _onexc_kwargs=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 859, in rmtree
+    _rmtree_impl(path, dir_fd, onexc)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 705, in _rmtree_unsafe
+    onexc(os.unlink, fullname, err)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1002, in onexc
+    _os.unlink(base, dir_fd=dir_fd)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmp642ovbrq\\data.sqlite3'
+
+======================================================================
+ERROR: test_wrong_encryption_key_does_not_replace_record (test_settings.SettingsTests.test_wrong_encryption_key_does_not_replace_record)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 701, in _rmtree_unsafe
+    os.unlink(fullname)
+    ~~~~~~~~~^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmp9sok_rkl\\data.sqlite3'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1055, in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1035, in _rmtree
+    _shutil.rmtree(name, onexc=onexc, dir_fd=dir_fd, _onexc_kwargs=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 859, in rmtree
+    _rmtree_impl(path, dir_fd, onexc)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 705, in _rmtree_unsafe
+    onexc(os.unlink, fullname, err)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1002, in onexc
+    _os.unlink(base, dir_fd=dir_fd)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmp9sok_rkl\\data.sqlite3'
+
+----------------------------------------------------------------------
+Ran 80 tests in 21.193s
+
+FAILED (errors=8)
