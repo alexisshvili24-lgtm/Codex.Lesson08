@@ -1,0 +1,56 @@
+TEMP_ROOT=<external-temp-root>
+COMMAND=D:\Programming\lessons\Codex\lesson08-test-runtime\.venv\Scripts\python.exe -B tests/build_settings_ui_fixture.py --output <temp>\settings-ui.html
+usage: build_settings_ui_fixture.py [-h] --output OUTPUT
+                                    [--format {html,dom-json}]
+build_settings_ui_fixture.py: error: Choose a new absolute output outside the worktree
+EXIT_CODE=2
+COMMAND=D:\Programming\lessons\Codex\lesson08-test-runtime\.venv\Scripts\python.exe -B tests/build_settings_ui_fixture.py --format dom-json --output <temp>\settings-ui-dom.json
+usage: build_settings_ui_fixture.py [-h] --output OUTPUT
+                                    [--format {html,dom-json}]
+build_settings_ui_fixture.py: error: Choose a new absolute output outside the worktree
+EXIT_CODE=2
+NODE_VERSION=v24.22.3
+COMMAND=node tests/run_settings_ui_node.js <temp>\settings-ui-dom.json
+DOM MODEL ONLY (no browser/network)
+PASS: navigation and initial settings load
+PASS: key focus, mouse click and input events
+PASS: TTS draft is not reset by bubbled clicks
+PASS: pending and successful explicit check
+PASS: model save and explicit navigation
+PASS: error statuses preserve draft and do not invent success
+PASS: replace/delete/re-add and navigation clears typed key
+PASS: chat and schedule regressions
+PASS: paid probe explicit consent and live partial output
+PASS: global prompt save and reload without model call
+PASS: real dialog submit stream cost and isolation
+PASS: turn error and durable history, no automatic paid replay
+PASS: actual KEY_MISSING error: guidance, persisted history, no replay
+PASS: actual LLM_INVALID_KEY error: guidance, persisted history, no replay
+PASS: booking proposal ID, explicit confirmation and authoritative restored reservation
+EXIT_CODE=0
+CORRECTION: initial repeat attempted already-existing fixture paths and script rejected them (exit 2); rerun with new absolute paths.
+COMMAND=D:\Programming\lessons\Codex\lesson08-test-runtime\.venv\Scripts\python.exe -B tests/build_settings_ui_fixture.py --output <temp>\settings-ui-final.html
+Fixture prepared: html
+EXIT_CODE=0
+COMMAND=D:\Programming\lessons\Codex\lesson08-test-runtime\.venv\Scripts\python.exe -B tests/build_settings_ui_fixture.py --format dom-json --output <temp>\settings-ui-final-dom.json
+Fixture prepared: dom-json
+EXIT_CODE=0
+NODE_VERSION=v24.22.3
+COMMAND=node tests/run_settings_ui_node.js <temp>\settings-ui-final-dom.json
+DOM MODEL ONLY (no browser/network)
+PASS: navigation and initial settings load
+PASS: key focus, mouse click and input events
+PASS: TTS draft is not reset by bubbled clicks
+PASS: pending and successful explicit check
+PASS: model save and explicit navigation
+PASS: error statuses preserve draft and do not invent success
+PASS: replace/delete/re-add and navigation clears typed key
+PASS: chat and schedule regressions
+PASS: paid probe explicit consent and live partial output
+PASS: global prompt save and reload without model call
+PASS: real dialog submit stream cost and isolation
+PASS: turn error and durable history, no automatic paid replay
+PASS: actual KEY_MISSING error: guidance, persisted history, no replay
+PASS: actual LLM_INVALID_KEY error: guidance, persisted history, no replay
+PASS: booking proposal ID, explicit confirmation and authoritative restored reservation
+EXIT_CODE=0

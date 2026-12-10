@@ -1,0 +1,29 @@
+HEAD=082d02fc19287782c82125aba79f813d20ab6936
+EXPECTED=082d02fc19287782c82125aba79f813d20ab6936
+FINAL_STATUS_BEFORE_SUBMISSION:
+?? .bridge/tasks/task-19/result.md
+?? .bridge/tasks/task-19/test-results/attempt-01/01-environment-preflight.log
+?? .bridge/tasks/task-19/test-results/attempt-01/02-runner-probe.log
+?? .bridge/tasks/task-19/test-results/attempt-01/03-dialog-target.log
+?? .bridge/tasks/task-19/test-results/attempt-01/04-mcp-target.log
+?? .bridge/tasks/task-19/test-results/attempt-01/05-full-runner.log
+?? .bridge/tasks/task-19/test-results/attempt-01/06-unittest-discovery.log
+?? .bridge/tasks/task-19/test-results/attempt-01/07-node-ui-tests.log
+?? .bridge/tasks/task-19/test-results/attempt-01/08-live-http.log
+?? .bridge/tasks/task-19/test-results/attempt-01/09-browser-attempt.log
+?? .bridge/tasks/task-19/test-results/attempt-01/10-git-run-contract.log
+TRACKED_DIFF_COUNT=0
+CACHED_DIFF_COUNT=0
+OTHER_STATUS_ENTRIES=0
+OWN_TEMP_REMOVED=True
+ARTIFACT_FILES=10
+ARTIFACT=01-environment-preflight.log BYTES=1436
+ARTIFACT=02-runner-probe.log BYTES=347
+ARTIFACT=03-dialog-target.log BYTES=4035
+ARTIFACT=04-mcp-target.log BYTES=2395
+ARTIFACT=05-full-runner.log BYTES=15831
+ARTIFACT=06-unittest-discovery.log BYTES=15753
+ARTIFACT=07-node-ui-tests.log BYTES=3375
+ARTIFACT=08-live-http.log BYTES=1183
+ARTIFACT=09-browser-attempt.log BYTES=765
+ARTIFACT=10-git-run-contract.log BYTES=1853
