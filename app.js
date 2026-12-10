@@ -1,47 +1,80 @@
 "use strict";
 (() => {
- const byId = id => document.getElementById(id);
- const node = (tag, text, cls) => {const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
+ const byId=id=>document.getElementById(id);
+ const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
  const fields=["Имя","Гостей","День","Начало","Длительность","Окончание","Стол"];
- const empty=()=>({title:"Новый диалог",messages:[],facts:[],status:"Нет бронирования",cost:"0,00 ₽",day:"",guests:null,table:null});
- const chats=[
- {title:"Столик на среду",messages:[["agent","Здравствуйте! Когда вы хотели бы посетить ресторан?"],["user","В среду, на четверых, с 18:00 до 20:00. Андрей."],["agent","Учебный пример: параметры визита указаны. Актуальное расписание загружается справа."]],facts:["Андрей","4","Среда","18:00","2 часа","20:00","—"],status:"Учебный пример · без брони",cost:"0,02 ₽",day:"Среда",guests:4,table:null,start:18,end:20},
- {title:"Ужин на выходных",messages:[["agent","Ваше бронирование отменено. Хотите выбрать другой день?"]],facts:["Мария"],status:"Отменено",cost:"0,01 ₽",day:"",guests:null,table:null},
- {title:"Большая компания",messages:[["user","Нас восемь человек, хотим в пятницу."],["agent","Уточните, пожалуйста, время и длительность визита."]],facts:["—","8","Пятница"],status:"Уточнение параметров",cost:"0,04 ₽",day:"Пятница",guests:8,table:null}
- ];
- let active=0, view="chat", session=false, state="ready", scheduleRequest=0;
+ const weekdays=["Понедельник","Вторник","Среда","Четверг","Пятница","Суббота","Воскресенье"];
+ let dialogs=[],activeDialog=null,view="chat",chatBusy=false,promptBusy=false,promptLoaded=false,scheduleRequest=0;
  const input=byId("message"),send=byId("send");
  const navigationButtons=document.querySelectorAll(".pages button[data-view]");
+ const dialogPaths={list:"/api/dialogs",create:"/api/dialogs",get:"/api/dialogs/get",prompt:"/api/prompt"};
  function notice(text){byId("notice").textContent=text;}
+ function busy(){return chatBusy||settingsBusy||promptBusy;}
+ function chatControls(){
+  const blocked=busy();
+  input.disabled=blocked||!activeDialog;
+  send.disabled=blocked||!activeDialog||!input.value.trim();
+  byId("new-chat").disabled=blocked;
+  navigationButtons.forEach(b=>b.disabled=blocked);
+  for(const b of byId("chat-list").children)b.disabled=blocked;
+  byId("prompt-text").disabled=blocked||!promptLoaded;
+  byId("save-prompt").disabled=blocked||!promptLoaded||!byId("prompt-text").value.trim();
+ }
+ async function dialogRequest(action,method="GET",body){
+  const options={method,cache:"no-store"};
+  if(body!==undefined){options.headers={"Content-Type":"application/json"};options.body=JSON.stringify(body);}
+  const response=await fetch(dialogPaths[action],options);
+  const payload=await response.json();
+  if(!response.ok||!payload.ok)throw Error(payload.error?.message||"Сервер отклонил запрос.");
+  return payload.data;
+ }
  function openView(name){
- const entering=view!==name;
- view=name;["chat","prompt","settings"].forEach(x=>byId(x).hidden=x!==name);
- byId("app-shell").dataset.view=name;
- byId("context-panel").hidden=name!=="chat";
- navigationButtons.forEach(b=>b.setAttribute("aria-current",String(b.dataset.view===name)));
- if(name==="settings"){if(entering||!settingsData)loadSettings();}else byId("api-key").value="";
- renderList();const heading=byId(name+"-title");if(heading)heading.focus();
+  if(busy())return;
+  const entering=view!==name;
+  view=name;["chat","prompt","settings"].forEach(x=>byId(x).hidden=x!==name);
+  byId("app-shell").dataset.view=name;byId("context-panel").hidden=name!=="chat";
+  navigationButtons.forEach(b=>b.setAttribute("aria-current",String(b.dataset.view===name)));
+  if(name==="settings"){if(entering||!settingsData)loadSettings();}else byId("api-key").value="";
+  if(name==="prompt"&&(entering||!promptLoaded))loadPrompt();
+  renderList();const heading=byId(name+"-title");if(heading)heading.focus();
  }
  function renderList(){
- const list=byId("chat-list"),history=list.closest(".history"),scrollTop=history.scrollTop;list.replaceChildren();
- chats.forEach((c,i)=>{const b=node("button",c.title);b.type="button";b.setAttribute("aria-current",String(view==="chat"&&i===active));b.addEventListener("click",()=>selectChat(i));list.append(b);});
- history.scrollTop=scrollTop;
+  const list=byId("chat-list"),history=list.closest(".history"),scrollTop=history.scrollTop;list.replaceChildren();
+  for(const d of dialogs){
+   const b=node("button",d.title);b.type="button";b.setAttribute("aria-current",String(view==="chat"&&d.id===activeDialog?.id));
+   b.disabled=busy();b.addEventListener("click",()=>selectChat(d.id));list.append(b);
+  }
+  history.scrollTop=scrollTop;
  }
  function renderMessages(){
- const list=byId("messages");list.replaceChildren();
- if(!chats[active].messages.length)list.append(node("p","Новый диалог. Напишите сообщение или начните голосовой сеанс.","muted"));
- for(const [role,text] of chats[active].messages){const m=node("article",undefined,"message "+role);m.append(node("strong",role==="user"?"Вы":"Агент"),node("p",text));list.append(m);}
- const labels={recording:"Записываю…",stt:"Распознаю речь…",llm:"Обрабатываю запрос…",mcp:"Проверяю расписание…",reply:"Подготавливаю ответ…",tts:"Озвучиваю ответ…",ended:"Разговор завершён",error:"Ошибка LLM: не удалось получить ответ модели. Проверьте подключение и API-ключ в разделе «Настройки»."};
- if(state!=="ready"){const m=node("article",undefined,"message "+(state==="error"?"error":"agent"));m.append(node("strong","Пример статуса"),node("span",labels[state]));if(["stt","llm","mcp","reply","tts"].includes(state)){const dots=node("span",undefined,"dots");dots.setAttribute("aria-hidden","true");for(let i=0;i<3;i++)dots.append(node("i"));m.append(dots);}list.append(m);}
+  const list=byId("messages");list.replaceChildren();
+  if(!activeDialog||!activeDialog.turns.length)list.append(node("p",activeDialog?"Новый диалог. Напишите сообщение.":"Создайте новый диалог или откройте сохранённый.","muted"));
+  for(const t of activeDialog?.turns||[]){
+   const u=node("article",undefined,"message user");u.append(node("strong","Вы"),node("p",t.user_text));list.append(u);
+   if(t.state==="completed"){
+    const a=node("article",undefined,"message agent");a.append(node("strong","Агент"),node("p",t.reply_text));list.append(a);
+   }else{
+    const a=node("article",undefined,"message error");a.append(node("strong",t.state==="pending"?"Обработка ещё не подтверждена":"Ошибка обработки"),node("p",t.error_code||"Откройте диалог повторно, чтобы проверить результат."));list.append(a);
+   }
+  }
+  list.scrollTop=list.scrollHeight||0;
  }
- const weekdays=["Понедельник","Вторник","Среда","Четверг","Пятница","Суббота","Воскресенье"];
+ function chatView(){
+  const d=activeDialog,s=d?.slots||{};
+  return {id:d?.id, status:d?.reservation?"Активная бронь":d?.availability_checked?"Доступность проверена · бронь не создана":"Нет новой брони",
+    cost:costLabel(d?.costs),day:s.weekday==null?"":weekdays[s.weekday],guests:s.guests??null,
+    start:s.start_hour??null,end:s.end_hour??null,checked:!!d?.availability_checked,
+    facts:[s.name,s.guests==null?null:String(s.guests),s.weekday==null?null:weekdays[s.weekday],
+      s.start_hour==null?null:s.start_hour+":00",s.duration_hours==null?null:s.duration_hours+" ч",
+      s.end_hour==null?null:s.end_hour+":00",null]};
+ }
  function renderFacts(c, selected=null){
  const facts=byId("booking");facts.replaceChildren();
  fields.forEach((f,i)=>{const d=node("div");d.append(node("dt",f),node("dd",i===6?(selected?"№ "+selected.number+" · "+selected.capacity+" места":"—"):c.facts[i]||"—"));facts.append(d);});
  }
  function interval(start,end){return start+":00–"+end+":00";}
  async function renderContext(){
- const c=chats[active],requestId=++scheduleRequest;
+ const c=chatView(),requestId=++scheduleRequest;
  byId("booking-status").textContent=c.status;byId("cost").textContent=c.cost;
  renderFacts(c);
  byId("schedule-day").textContent=c.day||"День не указан";
@@ -51,16 +84,16 @@
  const weekday=weekdays.indexOf(c.day);
  const params=new URLSearchParams({weekday:String(weekday)});
  if(c.guests!==null)params.set("guests",String(c.guests));
- if(c.start!==undefined&&c.end!==undefined){params.set("start_hour",String(c.start));params.set("end_hour",String(c.end));}
+ if(c.checked&&c.start!==null&&c.end!==null){params.set("start_hour",String(c.start));params.set("end_hour",String(c.end));}
  try{
  const response=await fetch("/api/schedule?"+params.toString(),{cache:"no-store"});
  if(!response.ok)throw new Error("Schedule HTTP error");
  const payload=await response.json();
  if(!payload.ok||payload.data.weekday!==weekday||!Array.isArray(payload.data.tables))throw new Error("Schedule response error");
- if(requestId!==scheduleRequest||chats[active]!==c)return;
+ if(requestId!==scheduleRequest||activeDialog?.id!==c.id)return;
  const data=payload.data,selected=data.tables.find(t=>t.table_id===data.selected_table_id);
  renderFacts(c,selected);
- caption.textContent="12:00–24:00 · расписание из SQLite. Диалог — пример.";
+ caption.textContent="12:00–24:00 · расписание из SQLite. ";
  if(!data.tables.length){s.append(node("p","Нет подходящих по вместимости столиков.","muted"));return;}
  for(const t of data.tables){
  const card=node("article",undefined,"table"),head=node("header");
@@ -75,33 +108,155 @@
  if(t.available!==null)card.append(node("small",(t.available?"Свободен: ":"Недоступен: ")+interval(data.start_hour,data.end_hour)));
  s.append(card);
  }
- if(data.start_hour!==null&&data.selected_table_id===null&&c.guests!==null)s.append(node("p","Нет свободного подходящего столика на весь интервал.","muted"));
+ if(c.checked&&data.start_hour!==null&&data.selected_table_id===null&&c.guests!==null)s.append(node("p","Нет свободного подходящего столика на весь интервал.","muted"));
  }catch(error){
- if(requestId!==scheduleRequest||chats[active]!==c)return;
+ if(requestId!==scheduleRequest||activeDialog?.id!==c.id)return;
  s.replaceChildren();renderFacts(c);
  caption.textContent="Не удалось загрузить расписание. Откройте диалог повторно. Доступность не подтверждена.";
  }
  }
- function resetSession(){session=false;state="ready";byId("preview-state").value=state;byId("session-state").textContent="Голосовой сеанс не начат";byId("start-session").disabled=false;byId("end-session").disabled=true;input.value="";send.disabled=true;notice("Макет: реальные запросы и запись звука отключены.");}
- function selectChat(i){active=i;resetSession();byId("chat-title").textContent=chats[i].title;renderContext();renderMessages();openView("chat");}
- byId("new-chat").addEventListener("click",()=>{chats.unshift(empty());selectChat(0);byId("chat-list").closest(".history").scrollTop=0;input.focus();});
+
+ function showDialog(d){
+  activeDialog=d;
+  byId("chat-title").textContent=d?.title||"Диалоги";
+  byId("connection").textContent="DeepSeek · текст";
+  renderMessages();renderContext();renderList();chatControls();
+ }
+ async function loadDialogs(){
+  if(busy())return;
+  chatBusy=true;chatControls();
+  try{
+   dialogs=await dialogRequest("list");
+   if(dialogs.length)showDialog(await dialogRequest("get","POST",{dialog_id:dialogs[0].id}));
+   else showDialog(null);
+   notice(dialogs.length?"Готов к вводу. Отправка текста вызывает платный API.":"Создайте новый диалог.");
+  }catch(error){notice(error.message||"Не удалось загрузить диалоги.");}
+  finally{chatBusy=false;chatControls();}
+ }
+ async function selectChat(id){
+  if(busy())return;
+  chatBusy=true;chatControls();
+  try{
+   const data=await dialogRequest("get","POST",{dialog_id:id});
+   input.value="";
+   // Switch only once the selected server snapshot is available.
+   showDialog(data);
+   notice("Готов к вводу. Отправка текста вызывает платный API.");
+  }catch(error){notice(error.message);}
+  finally{chatBusy=false;openView("chat");chatControls();}
+ }
+ async function createDialog(){
+  if(busy())return;
+  chatBusy=true;chatControls();
+  try{
+   const data=await dialogRequest("create","POST",{});
+   dialogs.unshift(data);input.value="";showDialog(data);notice("Готов к вводу.");
+  }catch(error){notice(error.message);}
+  finally{chatBusy=false;openView("chat");chatControls();input.focus();}
+ }
+ async function loadPrompt(){
+  if(busy())return;
+  promptBusy=true;promptLoaded=false;chatControls();
+  setStatus("prompt-status","pending","Загружаю промпт…");
+  try{
+   const data=await dialogRequest("prompt");byId("prompt-text").value=data.text;promptLoaded=true;
+   setStatus("prompt-status","idle","Промпт загружен.");
+  }catch(error){setStatus("prompt-status","error",error.message);}
+  finally{promptBusy=false;chatControls();}
+ }
+ byId("save-prompt").addEventListener("click",async()=>{
+  if(busy()||!promptLoaded)return;
+  promptBusy=true;chatControls();setStatus("prompt-status","pending","Сохраняю промпт…");
+  try{
+   const data=await dialogRequest("prompt","PUT",{text:byId("prompt-text").value});
+   byId("prompt-text").value=data.text;setStatus("prompt-status","success","Промпт сохранён для всех диалогов.");
+  }catch(error){setStatus("prompt-status","error",error.message);}
+  finally{promptBusy=false;chatControls();}
+ });
+ byId("prompt-text").addEventListener("input",chatControls);
+ async function submitTurn(){
+  if(busy()||!activeDialog||!input.value.trim())return;
+  const text=input.value.trim(),ident=activeDialog.id,turn_id=crypto.randomUUID().replaceAll("-","");
+  chatBusy=true;chatControls();notice("Обрабатываю запрос…");
+  let accepted=false,terminal=false,reportedError=null;
+  const list=byId("messages"),bubble=node("article",undefined,"message agent"),body=node("p","");
+  const user=node("article",undefined,"message user");user.append(node("strong","Вы"),node("p",text));
+  bubble.append(node("strong","Агент"),body);
+  const dots=node("span",undefined,"dots");dots.setAttribute("aria-hidden","true");for(let i=0;i<3;i++)dots.append(node("i"));bubble.append(dots);
+  list.append(user,bubble);
+  try{
+   const response=await fetch("/api/dialogs/turn",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({dialog_id:ident,turn_id,text})});
+   if(!response.ok){const payload=await response.json();throw Error(payload.error?.message||"Реплика отклонена.");}
+   if(!response.body||!response.headers.get("content-type")?.startsWith("application/x-ndjson"))throw Error("Сервер не вернул поток диалога.");
+   const reader=response.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});let buffer="";
+   const eventLine=line=>{
+    if(!line)return;
+    if(terminal)throw Error("Лишнее событие после завершения.");
+    const event=JSON.parse(line);
+    if(activeDialog?.id!==ident)throw Error("Диалог изменился.");
+    if(event.type==="accepted"){
+     if(event.turn_id!==turn_id||accepted)throw Error("Некорректное подтверждение реплики.");
+     accepted=true;input.value="";
+    }else if(event.type==="status"||event.type==="reset"){
+     if(event.type==="reset")body.textContent="";
+     notice(event.message);
+    }else if(event.type==="text"){
+     body.textContent=event.text;list.scrollTop=list.scrollHeight||0;
+    }else if(event.type==="cost"){
+     activeDialog.costs=event.dialog_cost;byId("cost").textContent=costLabel(event.dialog_cost);
+     settingsData=null; // refresh aggregate after opening settings
+    }else if(event.type==="result"){
+     if(event.dialog.id!==ident||!accepted)throw Error("Ответ относится к другой реплике.");
+     terminal=true;showDialog(event.dialog);notice("Готов к вводу.");
+    }else if(event.type==="error"){
+     terminal=true;reportedError=event.code+": "+event.message;body.textContent="";
+    }else throw Error("Неизвестный тип события диалога.");
+   };
+   try{
+    while(true){
+     const {value,done}=await reader.read();
+     if(done){buffer+=decoder.decode();break;}
+     buffer+=decoder.decode(value,{stream:true});
+     if(buffer.length>2000000)throw Error("Слишком большой ответ диалога.");
+     const parts=buffer.split("\n");buffer=parts.pop();
+     for(const line of parts)eventLine(line);
+    }
+    if(buffer.trim())eventLine(buffer);
+    if(!terminal)throw Error("Поток прерван. Повторно запрос автоматически не отправляется.");
+   }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+  }catch(error){reportedError=error.message||"Неизвестный результат реплики.";}
+  finally{
+   // Reload durable server state, including costs after failures/disconnect.
+   // Never retry the paid POST automatically or apply a late result elsewhere.
+   try{
+    const data=await dialogRequest("get","POST",{dialog_id:ident});
+    if(activeDialog?.id===ident){
+     if(data.turns.some(t=>t.turn_id===turn_id))input.value="";
+     showDialog(data);
+    }
+    dialogs=await dialogRequest("list");renderList();
+   }catch(error){reportedError=(reportedError?reportedError+" ":"")+"Не удалось сверить сохранённую историю. Откройте диалог заново.";}
+   if(reportedError)notice(reportedError);
+   chatBusy=false;chatControls();input.focus();
+  }
+ }
+ byId("new-chat").addEventListener("click",createDialog);
  navigationButtons.forEach(b=>b.addEventListener("click",()=>openView(b.dataset.view)));
- input.addEventListener("input",()=>{send.disabled=!input.value.trim();});
- byId("composer").addEventListener("submit",e=>{e.preventDefault();notice("Макет: текст не отправлен в модель. Введённый текст сохранён в поле.");});
- byId("mic").addEventListener("click",()=>notice("Макет: микрофон не запрашивается. STT подключается на этапе 9."));
- byId("start-session").addEventListener("click",()=>{session=true;state="ready";byId("preview-state").value=state;byId("session-state").textContent="Сеанс начат (демо)";byId("start-session").disabled=true;byId("end-session").disabled=false;renderMessages();});
- byId("end-session").addEventListener("click",()=>{if(!session)return;resetSession();state="ended";byId("preview-state").value=state;byId("session-state").textContent="Разговор завершён (демо)";renderMessages();});
- byId("preview-state").addEventListener("change",e=>{state=e.target.value;renderMessages();});
+ input.addEventListener("input",chatControls);
+ byId("composer").addEventListener("submit",e=>{e.preventDefault();submitTurn();});
  let settingsData=null,settingsBusy=false;
  const settingsPaths={read:"/api/settings",key:"/api/settings/key",models:"/api/settings/models",check:"/api/settings/check"};
  const statusText={"absent":"Ключ не настроен.","configured":"Ключ сохранён защищённо: ••••••••","unavailable":"Сохранённый ключ недоступен. Проверьте защищённое хранилище."};
  function controls(){
-  const blocked=settingsBusy||settingsData===null;
+  const blocked=settingsBusy||chatBusy||settingsData===null;
   byId("api-key").disabled=blocked;
   byId("save-key").disabled=blocked||!byId("api-key").value.trim();
   byId("delete-key").disabled=blocked||settingsData.key_state==="absent";
   byId("check-key").disabled=blocked||settingsData.key_state!=="configured";
+  byId("llm-probe").disabled=blocked||settingsData.key_state!=="configured";
   for(const id of ["stt","llm","tts","save-models"])byId(id).disabled=blocked;
+  chatControls();
  }
  function voiceState(){
   byId("voice").replaceChildren(node("option",byId("tts").value==="off"?"Озвучивание отключено":"Голоса будут проверены на этапе TTS"));
@@ -128,7 +283,7 @@
  function checkedTime(value){return value.replace("T"," ")+" (время Екатеринбурга)";}
  function renderConnection(data){
   if(data.key_state==="configured"&&data.checked_at){
-   setStatus("connection-status","success","API-ключ действителен по последней успешной проверке: "+checkedTime(data.checked_at)+". Модели ещё не проверялись.");
+   setStatus("connection-status","success","API-ключ действителен по последней успешной проверке: "+checkedTime(data.checked_at)+". Проверка ключа не подтверждает совместимость моделей.");
   }else if(data.key_state==="unavailable"){
    setStatus("connection-status","error","Проверка недоступна: не удалось прочитать защищённый ключ.");
   }else{
@@ -144,6 +299,7 @@
    voiceState();
   }
   if(action!=="models")renderConnection(data);
+  if(action==="key"){setStatus("probe-status","idle","После изменения ключа требуется новая проверка совместимости.");byId("probe-text").textContent="";byId("probe-cost").textContent="";}
   // A different action must not make an unsuccessful key check look fresh.
   if(action!=="models"||byId("connection-status").dataset.state!=="error"){
    byId("key-usage").textContent=rub(data.key_usage_rub);
@@ -157,7 +313,7 @@
   byId("usage-note").textContent="Проверка не подтверждена; прежняя сумма не считается актуальной.";
  }
  async function settingsRequest(action,method="GET",body=undefined){
-  if(settingsBusy)return false;
+  if(settingsBusy||chatBusy||promptBusy)return false;
   const statusId=action==="models"?"models-status":action==="check"?"connection-status":"settings-status";
   settingsBusy=true;controls();
   setStatus(statusId,"pending",action==="check"?"Проверяю подключение к Polza…":"Выполняется запрос…");
@@ -176,7 +332,7 @@
     if(payload.data.key_state!=="configured"||!payload.data.checked_at){
      checkFailed("Сервер не подтвердил действительность ключа.");return false;
     }
-    setStatus(statusId,"success","Подключение успешно. API-ключ действителен. Проверено: "+checkedTime(payload.data.checked_at)+". Модели ещё не проверялись.");
+    setStatus(statusId,"success","Подключение успешно. API-ключ действителен. Проверено: "+checkedTime(payload.data.checked_at)+". Проверка ключа не подтверждает совместимость моделей.");
    }else if(action==="models"){
     setStatus(statusId,"success","Назначения моделей сохранены.");
    }else if(action==="read"){
@@ -209,9 +365,70 @@
  byId("save-models").addEventListener("click",()=>settingsRequest("models","PUT",{
   stt:byId("stt").value,llm:byId("llm").value,tts:byId("tts").value,voice:null
  }));
+ async function runLLMProbe(){
+  if(busy()||!settingsData||settingsData.key_state!=="configured")return;
+  if(!window.confirm("Выполнить платную проверку DeepSeek? Два модельных запроса, при транспортной ошибке один повтор каждого. Расходы будут учтены в приложении."))return;
+  settingsBusy=true;controls();
+  setStatus("probe-status","pending","Подготавливаю проверку DeepSeek…");
+  byId("probe-text").textContent="";byId("probe-cost").textContent="";
+  let terminal=false;
+  try{
+   const probe_id=crypto.randomUUID().replaceAll("-","");
+   const response=await fetch("/api/settings/llm-probe",{method:"POST",cache:"no-store",
+    headers:{"Content-Type":"application/json"},body:JSON.stringify({confirm_paid:true,probe_id})});
+   if(!response.ok){
+    const body=await response.json();
+    throw Error(body.error?.message||"Сервер отклонил проверку.");
+   }
+   if(!response.body||!response.headers.get("content-type")?.startsWith("application/x-ndjson"))throw Error("Сервер не вернул поток проверки.");
+   const reader=response.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});
+   let buffer="";
+   const eventLine=line=>{
+    if(!line)return;
+    if(terminal)throw Error("Лишнее событие после завершения проверки.");
+    const event=JSON.parse(line);
+    if(event.type==="status"||event.type==="reset"){
+     if(event.type==="reset")byId("probe-text").textContent="";
+     setStatus("probe-status","pending",event.message);
+    }else if(event.type==="text"){
+     byId("probe-text").textContent=event.text;
+    }else if(event.type==="cost"){
+     settingsData.costs.llm=event.totals;
+     byId("llm-usage").textContent=costLabel(event.totals);
+     byId("probe-cost").textContent="Последняя попытка: "+(event.cost.cost_status==="actual"?rub(event.cost.cost_rub):"стоимость неизвестна")+
+      ". Всего по LLM в приложении: "+costLabel(event.totals)+". Общий расход по ключу обновляется отдельной проверкой подключения.";
+    }else if(event.type==="result"){
+     terminal=true;
+     byId("probe-text").textContent=event.text;
+     setStatus("probe-status",event.all_costs_actual?"success":"error",
+      "Tool Calling, MCP и JSON подтверждены; обновлений текста: "+event.text_updates+
+      ", модельных попыток: "+event.calls+". "+(event.all_costs_actual?"Стоимость подтверждена.":"Не все расходы подтверждены, финансовый Gate открыт."));
+    }else if(event.type==="error"){
+     terminal=true;byId("probe-text").textContent="";
+     setStatus("probe-status","error",event.code+": "+event.message);
+    }else throw Error("Неизвестный тип события проверки.");
+   };
+   try{
+    while(true){
+     const {value,done}=await reader.read();
+     if(done){buffer+=decoder.decode();break;}
+     buffer+=decoder.decode(value,{stream:true});
+     if(buffer.length>262144)throw Error("Слишком большой ответ проверки.");
+     const parts=buffer.split("\n");buffer=parts.pop();
+     for(const line of parts)eventLine(line);
+    }
+    if(buffer.trim())eventLine(buffer);
+    if(!terminal)throw Error("Поток завершился без результата. Не повторяйте автоматически.");
+   }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+  }catch(error){
+   byId("probe-text").textContent="";
+   setStatus("probe-status","error","Проверка не подтверждена. "+(error.message||"Неизвестная ошибка.")+" При неизвестном результате сначала проверьте расходы.");
+  }finally{settingsBusy=false;controls();}
+ }
+ byId("llm-probe").addEventListener("click",runLLMProbe);
  byId("tts").addEventListener("change",()=>{
   voiceState();
   setStatus("models-status","idle","Выбор изменён. Нажмите «Сохранить назначения».");
  });
- selectChat(0);
+ chatControls();loadDialogs();
 })();

@@ -88,7 +88,7 @@ class SettingsService:
                     "key_usage_rub":row["key_usage_rub"] if state=="configured" else None,
                     "checked_at":row["checked_at"] if state=="configured" else None,
                     "models":models,"catalog":CATALOG,"costs":costs,
-                    "model_calls_enabled":False}
+                    "model_calls_enabled":True}
 
     def save_key(self,context,value):
         with self.lock:
@@ -141,6 +141,46 @@ class SettingsService:
                     self.db.execute(conn,context,"UPDATE settings SET key_usage_rub=?,checked_at=? WHERE id=1",
                                     (result["usage_rub"],self._stamp()))
             return self.snapshot(context)
+
+    def llm_identity(self,context):
+        """Return only the configured identity and model for a trusted call."""
+        with self.lock:
+            row=self._row(context)
+            self._secret(row)
+            return row["key_id"],row["llm"]
+
+    def llm_key(self,context,identity,model):
+        with self.lock:
+            row=self._row(context)
+            if row["key_id"]!=identity or row["llm"]!=model:
+                raise SettingsError("KEY_CHANGED","Ключ или модель изменились; дальнейший вызов остановлен.",409)
+            return self._secret(row)
+
+    def finish_attempt(self,context,cost:Cost,status):
+        """Settle exactly the durable pending attempt; never double charge."""
+        if status not in {"ok","error","unknown"} or not context.call_id:
+            raise ValueError("Invalid attempt settlement")
+        data=cost.to_json()
+        if cost.cost_rub is not None:
+            money(cost.cost_rub)
+        fields=("status","cost_status","cost_rub","source","quantity","unit","tariff_reference")
+        values=(status,*(data[k] for k in fields[1:]))
+        with self.db.connection(context) as conn:
+            with self.db.transaction(conn,context):
+                rows=self.db.execute(conn,context,
+                    """SELECT status,cost_status,cost_rub,source,quantity,unit,tariff_reference
+                       FROM usage_events WHERE call_id=? AND operation_id=?""",(context.call_id,context.operation_id))
+                if not rows:
+                    raise ValueError("Unknown attempt")
+                row=rows[0]
+                if tuple(row.values())==values:
+                    return False
+                if row["status"]!="unknown" or row["source"]!="attempt_started":
+                    raise ValueError("Attempt already settled")
+                self.db.execute(conn,context,
+                    """UPDATE usage_events SET status=?,cost_status=?,cost_rub=?,source=?,quantity=?,unit=?,tariff_reference=?
+                       WHERE call_id=? AND operation_id=?""",(*values,context.call_id,context.operation_id))
+        return True
 
     def record_usage(self,context,*,key_id,role,model,cost:Cost,status):
         # Internal future model adapter boundary; never exposed as HTTP.
