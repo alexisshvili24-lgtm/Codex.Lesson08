@@ -7,3 +7,6 @@ logs/
 .env
 .env.*
 !.env.example
+
+# Runtime SQLite data (not repository assets)
+data/

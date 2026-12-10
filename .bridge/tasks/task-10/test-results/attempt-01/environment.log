@@ -1,0 +1,2 @@
+Python=3.14.10 SQLite=3.50.4 FastAPI=0.165.1 Uvicorn=0.55.0
+pip check: No broken requirements found.

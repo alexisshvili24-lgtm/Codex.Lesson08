@@ -1,0 +1,3 @@
+Closed ports after stop: 8768-8771 each refused connection (Windows 10061).
+Removed only verified attempt-owned directories beneath C:\Users\KisaHome\AppData\Local\Temp: task10 venv, task10 server DB/log, two invalid-DB probe roots, invalid-journal root, journal confirmation root.
+All temporary logs, databases, caches and venv were outside the worktree; no test processes remain. Other untracked sandbox temp roots were not enumerated or removed.

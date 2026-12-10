@@ -1,0 +1,3 @@
+task10_run_json=strict_utf8_json_ids_launch_stop_pass
+dangerous_commands=none (run.json defines only a local Python server entrypoint)
+previous_run_json_files_unchanged=task-1..task-8

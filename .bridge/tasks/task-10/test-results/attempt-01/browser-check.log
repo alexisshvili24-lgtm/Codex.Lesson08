@@ -1,0 +1,7 @@
+Browser checks on http://127.0.0.1:8768/; app build matched current local hashes and origin was loopback.
+1440x900: app loaded; weekly schedule UI matched HTTP pre-restart data (Wednesday table 2 busy 20:00-24:00/free 18:00-20:00; table 3 busy 13:00-16:00/free 18:00-20:00); booking status remained an example without a reservation. The task scenarios for company/weekend chats, prompt/settings context hiding, blank new chat, and switching between chats were exercised earlier in this same attempt.
+Synthetic input <b>task10-safe-output</b> remained in the textbox; no b element or injected markup appeared. After Send the page explicitly said text was not sent to a model and remained in the field. No real model was available or called.
+Keyboard: Tab from the textbox focused the microphone button. No microphone permission was requested.
+320x800: innerWidth=320, clientWidth=305, scrollWidth=305 (no horizontal overflow), document height=2189. Navigation, composer, context and schedule were reachable through ordinary vertical scrolling; schedule and menu were visually observed.
+Offline: stopped only the owned local server. Selecting the Wednesday chat displayed the explicit schedule-unavailable status, with no schedule entries or false free-time claim. Restart on the same isolated database and reopening the chat restored Wednesday intervals. Browser console error/warning list was empty.
+The preview-state control exposes static UI examples only; selecting its MCP/error options does not simulate or prove a real delayed model/API request.

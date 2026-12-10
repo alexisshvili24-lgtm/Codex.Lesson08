@@ -1,0 +1,69 @@
+"""Version 1 schema; DDL executed individually inside a single transaction."""
+
+SCHEMA_VERSION = 1
+
+SCHEMA = (
+    """CREATE TABLE restaurant_tables (
+        id TEXT PRIMARY KEY NOT NULL,
+        display_number INTEGER NOT NULL UNIQUE,
+        capacity INTEGER NOT NULL UNIQUE,
+        CHECK ((id='table_2' AND display_number=1 AND capacity=2)
+            OR (id='table_4' AND display_number=2 AND capacity=4)
+            OR (id='table_10' AND display_number=3 AND capacity=10))
+    ) STRICT""",
+    """CREATE TABLE dialogs (
+        id TEXT PRIMARY KEY NOT NULL CHECK (length(trim(id)) > 0),
+        title TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 200),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    ) STRICT""",
+    """CREATE TABLE reservations (
+        id INTEGER PRIMARY KEY,
+        table_id TEXT NOT NULL REFERENCES restaurant_tables(id) ON DELETE RESTRICT,
+        weekday INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+        start_hour INTEGER NOT NULL CHECK (start_hour BETWEEN 12 AND 23),
+        end_hour INTEGER NOT NULL CHECK (end_hour BETWEEN 13 AND 24 AND end_hour > start_hour),
+        name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 200),
+        guests INTEGER NOT NULL CHECK (guests BETWEEN 1 AND 10),
+        status TEXT NOT NULL CHECK (status IN ('active','cancelled')),
+        origin TEXT NOT NULL CHECK (origin IN ('seed','dialog')),
+        dialog_id TEXT REFERENCES dialogs(id) ON DELETE RESTRICT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        CHECK ((origin='seed' AND dialog_id IS NULL AND status='active')
+            OR (origin='dialog' AND dialog_id IS NOT NULL))
+    ) STRICT""",
+    """CREATE INDEX active_schedule ON reservations(weekday, table_id, start_hour, end_hour)
+       WHERE status='active'""",
+    """CREATE UNIQUE INDEX one_active_dialog ON reservations(dialog_id)
+       WHERE status='active' AND dialog_id IS NOT NULL""",
+    """CREATE TRIGGER reservation_insert_guard BEFORE INSERT ON reservations
+       BEGIN
+         SELECT RAISE(ABORT, 'CAPACITY_EXCEEDED')
+           WHERE NEW.guests > (SELECT capacity FROM restaurant_tables WHERE id=NEW.table_id);
+         SELECT RAISE(ABORT, 'TABLE_OVERLAP') WHERE NEW.status='active' AND EXISTS (
+           SELECT 1 FROM reservations r WHERE r.status='active' AND r.weekday=NEW.weekday
+             AND NEW.start_hour < r.end_hour AND NEW.end_hour > r.start_hour
+             AND (r.table_id=NEW.table_id OR (r.origin='seed' AND NEW.origin='seed')));
+       END""",
+    """CREATE TRIGGER reservation_update_guard BEFORE UPDATE ON reservations
+       BEGIN
+         SELECT RAISE(ABORT, 'SEED_IMMUTABLE') WHERE OLD.origin='seed' OR NEW.origin='seed';
+         SELECT RAISE(ABORT, 'CAPACITY_EXCEEDED')
+           WHERE NEW.guests > (SELECT capacity FROM restaurant_tables WHERE id=NEW.table_id);
+         SELECT RAISE(ABORT, 'TABLE_OVERLAP') WHERE NEW.status='active' AND EXISTS (
+           SELECT 1 FROM reservations r WHERE r.id<>OLD.id AND r.status='active'
+             AND r.weekday=NEW.weekday AND r.table_id=NEW.table_id
+             AND NEW.start_hour < r.end_hour AND NEW.end_hour > r.start_hour);
+       END""",
+    """CREATE TRIGGER seed_delete_guard BEFORE DELETE ON reservations
+       WHEN OLD.origin='seed' BEGIN SELECT RAISE(ABORT, 'SEED_IMMUTABLE'); END""",
+    """CREATE TRIGGER fixed_table_update BEFORE UPDATE ON restaurant_tables
+       BEGIN SELECT RAISE(ABORT, 'FIXED_TABLE'); END""",
+    """CREATE TRIGGER fixed_table_delete BEFORE DELETE ON restaurant_tables
+       BEGIN SELECT RAISE(ABORT, 'FIXED_TABLE'); END""",
+)
+TABLES = (("table_2", 1, 2), ("table_4", 2, 4), ("table_10", 3, 10))
+INSERT_RESERVATION = """INSERT INTO reservations
+    (table_id, weekday, start_hour, end_hour, name, guests, status, origin, dialog_id, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""

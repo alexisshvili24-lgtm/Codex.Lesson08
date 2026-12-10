@@ -1,0 +1,1 @@
+preflight_exit=0; all app/test temp paths isolated outside worktree in a fresh system-temp root; bytecode writing disabled.`n

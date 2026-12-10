@@ -11,14 +11,14 @@
 <a class="skip" href="#main">К содержимому</a>
 <div class="shell" id="app-shell" data-view="chat">
 <aside class="sidebar" aria-label="Навигация">
-<div class="brand"><span class="mark" aria-hidden="true">R</span><div><strong>Ресторан AI</strong><small>Учебный агент · макет</small></div></div>
+<div class="brand"><span class="mark" aria-hidden="true">R</span><div><strong>Ресторан AI</strong><small>Учебный агент · этап 2</small></div></div>
 <button type="button" class="primary" id="new-chat">＋ Новый диалог</button>
 <nav class="history" aria-label="История диалогов"><h2 class="overline">Диалоги</h2><div id="chat-list" class="chat-list"></div></nav>
 <nav class="pages" aria-label="Разделы"><button type="button" data-view="prompt">Промпт</button><button type="button" data-view="settings">Настройки</button></nav>
 </aside>
 <main id="main">
 <section id="chat" class="view chat" aria-labelledby="chat-title">
-<header class="header"><div><p class="overline">Диалог</p><h1 id="chat-title" tabindex="-1">Столик на среду</h1></div><span class="tag" id="connection">Нет подключения · макет</span></header>
+<header class="header"><div><p class="overline">Диалог</p><h1 id="chat-title" tabindex="-1">Столик на среду</h1></div><span class="tag" id="connection">Модели не подключены</span></header>
 <div class="session"><span id="session-state" role="status">Голосовой сеанс не начат</span><div class="actions"><button type="button" id="start-session">Начать сеанс</button><button type="button" id="end-session" disabled>Завершить сеанс</button></div></div>
 <div class="messages" id="messages" aria-live="polite"></div>
 <div class="composer-area">
@@ -61,8 +61,8 @@
 </main>
 <aside class="context" id="context-panel" aria-label="Контекст бронирования">
 <section class="context-block"><p class="overline">Текущий диалог</p><h2>Бронирование</h2><p id="booking-status" class="tag">Ожидает подтверждения</p><dl id="booking" class="facts"></dl></section>
-<section class="context-block cost"><span>Стоимость диалога</span><strong id="cost">0,02 ₽</strong></section>
-<section class="context-block"><p class="overline" id="schedule-day">Среда</p><h2>Расписание</h2><p class="muted" id="schedule-caption"></p><div id="schedule"></div></section>
+<section class="context-block cost"><span>Стоимость диалога · пример</span><strong id="cost">0,02 ₽</strong></section>
+<section class="context-block"><p class="overline" id="schedule-day">Среда</p><h2>Расписание</h2><p class="muted" id="schedule-caption" role="status"></p><div id="schedule"></div></section>
 <details class="context-block"><summary>Примеры состояний интерфейса</summary><label for="preview-state">Статус (только макет)</label><select id="preview-state">
 <option value="ready">Готов к вводу</option><option value="recording">Записываю…</option><option value="stt">Распознаю речь…</option><option value="llm">Обрабатываю запрос…</option><option value="mcp">Проверяю расписание…</option><option value="reply">Подготавливаю ответ…</option><option value="tts">Озвучиваю ответ…</option><option value="ended">Разговор завершён</option><option value="error">Ошибка LLM</option></select><p class="muted">Переключает только пример индикации, без вызова моделей.</p></details>
 </aside>

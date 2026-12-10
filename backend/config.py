@@ -12,6 +12,7 @@ APP_VERSION = "0.1.0"
 class Config:
     root: Path = ROOT
     log_path: Path = ROOT / "logs" / "events.jsonl"
+    db_path: Path = ROOT / "data" / "restaurant.sqlite3"
     max_json_bytes: int = 65536
     zone_name: str = "Asia/Yekaterinburg"
 
@@ -22,4 +23,6 @@ class Config:
     @classmethod
     def from_env(cls):
         path = os.environ.get("LESSON08_LOG_PATH")
-        return cls(log_path=Path(path).resolve() if path else ROOT / "logs" / "events.jsonl")
+        db = os.environ.get("LESSON08_DB_PATH")
+        return cls(log_path=Path(path).resolve() if path else ROOT / "logs" / "events.jsonl",
+                   db_path=Path(db).resolve() if db else ROOT / "data" / "restaurant.sqlite3")

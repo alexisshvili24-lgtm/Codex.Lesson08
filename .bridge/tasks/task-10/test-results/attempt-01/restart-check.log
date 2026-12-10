@@ -1,0 +1,7 @@
+health_ok=True status=ready stage=2 external_calls=False
+same_schedule_after_restart=True (all seven day data objects equal the pre-stop snapshot)
+days=7 tables_each_3=True
+seed_busy_intervals=20 occupied_hours=76
+DB read-only inspection: integrity=ok, foreign_key_check empty, tables=3, reservations=20
+SQL audit across persistent test-server log: reservation INSERT=20 total, restaurant_tables INSERT=3 total, schema_ready=3 startups; restart added no seed rows
+Server root=C:\Users\KisaHome\AppData\Local\Temp\t10-server-elevated-8f7aeecf; owned process stopped with Ctrl+C

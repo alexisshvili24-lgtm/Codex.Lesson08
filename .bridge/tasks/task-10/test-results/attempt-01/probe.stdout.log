@@ -1,0 +1,2 @@
+RUNNER Python 3.14.10, deadline 20s
+PROBE: before asyncio.run

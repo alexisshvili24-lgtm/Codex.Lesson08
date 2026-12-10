@@ -1,0 +1,1 @@
+preflight_exit=0; dedicated system-temp root outside worktree; database, JSONL, temporary files, and bytecode-cache paths are isolated; dont_write_bytecode=True.`n

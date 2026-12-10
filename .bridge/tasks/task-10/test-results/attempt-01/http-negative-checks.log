@@ -1,0 +1,16 @@
+weekday_7=422
+sql_injection=422
+guests_0=422
+missing_end=422
+reversed_interval=422
+post_schedule=405
+_data_restaurant.sqlite3=404
+_logs_events.jsonl=404
+_.git_config=404
+_docs_TZ.md=404
+_backend_main.py=404
+diagnostics_valid=200
+diagnostics_malformed=400
+diagnostics_wrong_type=415
+diagnostics_invalid_schema=422
+diagnostics_too_large=413

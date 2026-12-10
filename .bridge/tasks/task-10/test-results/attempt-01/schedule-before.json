@@ -1,0 +1,447 @@
+{
+  "health": {
+    "ok": true,
+    "operation_id": "1ebd4e54436c4445a8dcf3385942c778",
+    "data": {
+      "status": "ready",
+      "version": "0.1.0",
+      "stage": 2,
+      "external_calls": false
+    }
+  },
+  "days": [
+    {
+      "ok": true,
+      "operation_id": "dd5b809fcc8349be806b59df476b6f33",
+      "data": {
+        "weekday": 0,
+        "open_hour": 12,
+        "close_hour": 24,
+        "guests": null,
+        "start_hour": null,
+        "end_hour": null,
+        "tables": [
+          {
+            "table_id": "table_2",
+            "number": 1,
+            "capacity": 2,
+            "busy": [
+              {
+                "start_hour": 12,
+                "end_hour": 24
+              }
+            ],
+            "available": null
+          },
+          {
+            "table_id": "table_4",
+            "number": 2,
+            "capacity": 4,
+            "busy": [],
+            "available": null
+          },
+          {
+            "table_id": "table_10",
+            "number": 3,
+            "capacity": 10,
+            "busy": [],
+            "available": null
+          }
+        ],
+        "selected_table_id": null
+      }
+    },
+    {
+      "ok": true,
+      "operation_id": "c352de3b0d3b491684ecdec75d519cfe",
+      "data": {
+        "weekday": 1,
+        "open_hour": 12,
+        "close_hour": 24,
+        "guests": null,
+        "start_hour": null,
+        "end_hour": null,
+        "tables": [
+          {
+            "table_id": "table_2",
+            "number": 1,
+            "capacity": 2,
+            "busy": [
+              {
+                "start_hour": 20,
+                "end_hour": 23
+              }
+            ],
+            "available": null
+          },
+          {
+            "table_id": "table_4",
+            "number": 2,
+            "capacity": 4,
+            "busy": [
+              {
+                "start_hour": 12,
+                "end_hour": 16
+              }
+            ],
+            "available": null
+          },
+          {
+            "table_id": "table_10",
+            "number": 3,
+            "capacity": 10,
+            "busy": [
+              {
+                "start_hour": 16,
+                "end_hour": 20
+              }
+            ],
+            "available": null
+          }
+        ],
+        "selected_table_id": null
+      }
+    },
+    {
+      "ok": true,
+      "operation_id": "487c5e7486784d25bd16c050612e3da5",
+      "data": {
+        "weekday": 2,
+        "open_hour": 12,
+        "close_hour": 24,
+        "guests": null,
+        "start_hour": null,
+        "end_hour": null,
+        "tables": [
+          {
+            "table_id": "table_2",
+            "number": 1,
+            "capacity": 2,
+            "busy": [
+              {
+                "start_hour": 16,
+                "end_hour": 20
+              }
+            ],
+            "available": null
+          },
+          {
+            "table_id": "table_4",
+            "number": 2,
+            "capacity": 4,
+            "busy": [
+              {
+                "start_hour": 20,
+                "end_hour": 24
+              }
+            ],
+            "available": null
+          },
+          {
+            "table_id": "table_10",
+            "number": 3,
+            "capacity": 10,
+            "busy": [
+              {
+                "start_hour": 13,
+                "end_hour": 16
+              }
+            ],
+            "available": null
+          }
+        ],
+        "selected_table_id": null
+      }
+    },
+    {
+      "ok": true,
+      "operation_id": "5f87cf3cad284bb3bacd1b9fbd6fb59b",
+      "data": {
+        "weekday": 3,
+        "open_hour": 12,
+        "close_hour": 24,
+        "guests": null,
+        "start_hour": null,
+        "end_hour": null,
+        "tables": [
+          {
+            "table_id": "table_2",
+            "number": 1,
+            "capacity": 2,
+            "busy": [
+              {
+                "start_hour": 12,
+                "end_hour": 17
+              }
+            ],
+            "available": null
+          },
+          {
+            "table_id": "table_4",
+            "number": 2,
+            "capacity": 4,
+            "busy": [
+              {
+                "start_hour": 17,
+                "end_hour": 20
+              }
+            ],
+            "available": null
+          },
+          {
+            "table_id": "table_10",
+            "number": 3,
+            "capacity": 10,
+            "busy": [
+              {
+                "start_hour": 20,
+                "end_hour": 23
+              }
+            ],
+            "available": null
+          }
+        ],
+        "selected_table_id": null
+      }
+    },
+    {
+      "ok": true,
+      "operation_id": "75b03088a6114ec98e5eae1fe8e30a0b",
+      "data": {
+        "weekday": 4,
+        "open_hour": 12,
+        "close_hour": 24,
+        "guests": null,
+        "start_hour": null,
+        "end_hour": null,
+        "tables": [
+          {
+            "table_id": "table_2",
+            "number": 1,
+            "capacity": 2,
+            "busy": [
+              {
+                "start_hour": 20,
+                "end_hour": 24
+              }
+            ],
+            "available": null
+          },
+          {
+            "table_id": "table_4",
+            "number": 2,
+            "capacity": 4,
+            "busy": [
+              {
+                "start_hour": 13,
+                "end_hour": 15
+              }
+            ],
+            "available": null
+          },
+          {
+            "table_id": "table_10",
+            "number": 3,
+            "capacity": 10,
+            "busy": [
+              {
+                "start_hour": 15,
+                "end_hour": 20
+              }
+            ],
+            "available": null
+          }
+        ],
+        "selected_table_id": null
+      }
+    },
+    {
+      "ok": true,
+      "operation_id": "50fd8f70dd914be9b2dd715fea49a7ce",
+      "data": {
+        "weekday": 5,
+        "open_hour": 12,
+        "close_hour": 24,
+        "guests": null,
+        "start_hour": null,
+        "end_hour": null,
+        "tables": [
+          {
+            "table_id": "table_2",
+            "number": 1,
+            "capacity": 2,
+            "busy": [
+              {
+                "start_hour": 16,
+                "end_hour": 18
+              }
+            ],
+            "available": null
+          },
+          {
+            "table_id": "table_4",
+            "number": 2,
+            "capacity": 4,
+            "busy": [
+              {
+                "start_hour": 18,
+                "end_hour": 23
+              }
+            ],
+            "available": null
+          },
+          {
+            "table_id": "table_10",
+            "number": 3,
+            "capacity": 10,
+            "busy": [
+              {
+                "start_hour": 12,
+                "end_hour": 16
+              }
+            ],
+            "available": null
+          }
+        ],
+        "selected_table_id": null
+      }
+    },
+    {
+      "ok": true,
+      "operation_id": "2b236741fba14f778310a143a792c219",
+      "data": {
+        "weekday": 6,
+        "open_hour": 12,
+        "close_hour": 24,
+        "guests": null,
+        "start_hour": null,
+        "end_hour": null,
+        "tables": [
+          {
+            "table_id": "table_2",
+            "number": 1,
+            "capacity": 2,
+            "busy": [
+              {
+                "start_hour": 15,
+                "end_hour": 18
+              },
+              {
+                "start_hour": 23,
+                "end_hour": 24
+              }
+            ],
+            "available": null
+          },
+          {
+            "table_id": "table_4",
+            "number": 2,
+            "capacity": 4,
+            "busy": [
+              {
+                "start_hour": 18,
+                "end_hour": 21
+              }
+            ],
+            "available": null
+          },
+          {
+            "table_id": "table_10",
+            "number": 3,
+            "capacity": 10,
+            "busy": [
+              {
+                "start_hour": 21,
+                "end_hour": 23
+              }
+            ],
+            "available": null
+          }
+        ],
+        "selected_table_id": null
+      }
+    }
+  ],
+  "monday_18_20_guests2": {
+    "ok": true,
+    "operation_id": "ac997ad8582148049432c7299061e1cf",
+    "data": {
+      "weekday": 0,
+      "open_hour": 12,
+      "close_hour": 24,
+      "guests": 2,
+      "start_hour": 18,
+      "end_hour": 20,
+      "tables": [
+        {
+          "table_id": "table_2",
+          "number": 1,
+          "capacity": 2,
+          "busy": [
+            {
+              "start_hour": 12,
+              "end_hour": 24
+            }
+          ],
+          "available": false
+        },
+        {
+          "table_id": "table_4",
+          "number": 2,
+          "capacity": 4,
+          "busy": [],
+          "available": true
+        },
+        {
+          "table_id": "table_10",
+          "number": 3,
+          "capacity": 10,
+          "busy": [],
+          "available": true
+        }
+      ],
+      "selected_table_id": "table_4"
+    }
+  },
+  "friday_guests8": {
+    "ok": true,
+    "operation_id": "f0ca8e85a5a84fb3b2c8909ab68bfdd1",
+    "data": {
+      "weekday": 4,
+      "open_hour": 12,
+      "close_hour": 24,
+      "guests": 8,
+      "start_hour": null,
+      "end_hour": null,
+      "tables": [
+        {
+          "table_id": "table_10",
+          "number": 3,
+          "capacity": 10,
+          "busy": [
+            {
+              "start_hour": 15,
+              "end_hour": 20
+            }
+          ],
+          "available": null
+        }
+      ],
+      "selected_table_id": null
+    }
+  },
+  "friday_guests11": {
+    "ok": true,
+    "operation_id": "a7acf49e6492481696fd8603641aeac2",
+    "data": {
+      "weekday": 4,
+      "open_hour": 12,
+      "close_hour": 24,
+      "guests": 11,
+      "start_hour": null,
+      "end_hour": null,
+      "tables": [],
+      "selected_table_id": null
+    }
+  }
+}

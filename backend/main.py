@@ -1,10 +1,11 @@
 """Stage 1: serve the accepted mockup, a bounded JSON API and audit lifecycle."""
 from contextlib import asynccontextmanager
 import json
+import sqlite3
 import time
 from urllib.parse import parse_qs
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -12,9 +13,11 @@ from starlette.exceptions import HTTPException
 
 from .config import APP_VERSION, Config
 from .contracts import Operation
+from .database import Database, DatabaseError
+from .schedule import ScheduleInputError
 from .journal import Journal, JournalUnavailable, error_location
 
-ROUTES = {"/api/health", "/api/diagnostics/check"}
+ROUTES = {"/api/health", "/api/diagnostics/check", "/api/schedule"}
 
 
 def failure(context, code, message, source="backend"):
@@ -128,6 +131,9 @@ class AuditAPI:
             status = response_start["status"]
             response_bytes = b"".join(m.get("body", b"") for m in messages if m["type"] == "http.response.body")
             response = json_body(response_bytes)
+        except JournalUnavailable:
+            await self.unavailable(ctx, scope, receive, send)
+            return
         except Exception as exc:
             # Buffer is still private; do not propagate raw exceptions to ASGI server.
             diagnostic = error_location(exc)
@@ -176,11 +182,13 @@ class CheckInput(BaseModel):
 def create_app(config=None, known_secrets=()):
     config = config or Config.from_env()
     journal = Journal(config, known_secrets)
+    database = Database(config, journal)
 
     @asynccontextmanager
     async def lifespan(app):
         context = Operation.new()
         started = time.monotonic()
+        database.initialize(context)
         journal.write(level="INFO", component="lifecycle", operation="server", step="startup",
                       context=context, result="ok", duration_ms=duration(started),
                       response={"status": "ready", "version": APP_VERSION}, next_action="serve")
@@ -199,6 +207,7 @@ def create_app(config=None, known_secrets=()):
                   telemetry={"tracing": False, "metrics": False, "logs": False,
                              "operation_spans": False, "auto_configure": False})
     app.state.journal = journal
+    app.state.database = database
     app.add_middleware(AuditAPI, journal=journal, config=config)
 
     @app.exception_handler(RequestValidationError)
@@ -221,13 +230,28 @@ def create_app(config=None, known_secrets=()):
     @app.get("/api/health")
     async def health(request: Request):
         return success(request.state.operation, {"status": "ready", "version": APP_VERSION,
-                                                  "stage": 1, "external_calls": False})
+                                                  "stage": 2, "external_calls": False})
 
     @app.post("/api/diagnostics/check")
     async def check(data: CheckInput, request: Request):
         return success(request.state.operation, {"checked": True, "length": len(data.message)})
 
-    # Serve exactly the accepted UI, not the repository or the log directory.
+    @app.get("/api/schedule")
+    def schedule(request: Request, weekday: int = Query(ge=0, le=6),
+                 guests: int | None = Query(default=None, ge=1),
+                 start_hour: int | None = Query(default=None, ge=12, le=23),
+                 end_hour: int | None = Query(default=None, ge=13, le=24)):
+        ctx = request.state.operation
+        try:
+            data = database.day_schedule(ctx, weekday, guests, start_hour, end_hour)
+        except ScheduleInputError as exc:
+            return JSONResponse(failure(ctx, "INVALID_SCHEDULE", str(exc), "validation"), status_code=422)
+        except (DatabaseError, sqlite3.Error):
+            return JSONResponse(failure(ctx, "DB_UNAVAILABLE", "Не удалось получить расписание. Повторите проверку позже.",
+                                        "sqlite"), status_code=503)
+        return success(ctx, data)
+
+    # Serve exactly the allowed UI, not the repository, database or log directory.
     def asset(name, media):
         return FileResponse(config.root / name, media_type=media,
                             headers={"Cache-Control": "no-store, max-age=0"})
