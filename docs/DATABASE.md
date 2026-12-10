@@ -19,3 +19,7 @@ processed_operations: стабильный доверенный operation_id (PK
 ## Этап 4: настройки и учёт расходов (v3)
 
 Добавочная миграция v2→v3 в одной транзакции: settings (ровно одна строка, устойчивый instance_id, BLOB Fernet key_cipher, HMAC key_id, фиксированные назначения, metadata расхода по ключу); usage_events (PK call_id, FK dialog_id при наличии, provider/role/model, точная decimal строка или NULL согласно cost_status, источник и единицы). Не сбрасывать существующие брони, диалоги или processed_operations. Ключ шифрования отдельно в Windows Credential Manager; ciphertext не передаётся в браузер и не логируется как текст. Смена/удаление ключа не удаляет расходы. Сохранение прежней истории при повторном вводе того же ключа. Подробнее [SETTINGS.md](SETTINGS.md). Проверки TESTER и ручная проверка ещё предстоят.
+
+## Schema v4 (task-17)
+
+Аддитивно добавлены agent_prompt (singleton), dialog_context, dialog_turns и индексы. Сохраняются существующие v3 данные и все прежние миграции, FK/STRICT/DELETE/FULL/busy_timeout. История user_text/reply_text или error, pending перед моделью, завершение и слоты в одной короткой транзакции, без сетевого ожидания. Pending после рестарта маркируется TURN_INTERRUPTED без повторного вызова. usage_events остаётся источником точного расхода, индекс dialog_id. [CHAT.md](CHAT.md).

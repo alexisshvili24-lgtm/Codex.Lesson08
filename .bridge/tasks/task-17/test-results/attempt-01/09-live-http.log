@@ -1,0 +1,5 @@
+PASS health: stage 5; external_calls=false; text_chat_available=true; llm_probe_available=true; no key; settings model_calls_enabled=true; weekday schedule queried
+PASS new DB has no dialogs; explicit create/list/get; empty turns; all slots null; no reservation; total_rub=0; invalid turn body=422; prompt update retained
+PASS assets hashes and no-store: /=200 sha256=536DDE4D87FD6606908C4994EA48FF923215FA54AA28D8D60AEE16B19B50C0ED no-store=no-store, max-age=0; /styles.css=200 sha256=36ACD5717A39C9C7B0A49C58E12BDA6A7B0BFA8B8DBBC9F88FF1393F47B46077 no-store=no-store, max-age=0; /app.js=200 sha256=B2ED4BB3604DA92204ED503A3D937D69A85922E86E4CF8055ECA282FC38E4DE1 no-store=no-store, max-age=0
+PASS private/unavailable paths=404: {"/data/restaurant.sqlite3":404,"/api/reservations":404,"/.bridge/project_context.json":404,"/api/mcp":404}; foreign Host=403; foreign Origin=403 and no prompt mutation
+PASS own server restarted: prompt and dialog persisted; no key or paid/provider request was sent

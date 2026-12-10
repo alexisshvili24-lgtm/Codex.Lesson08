@@ -1,0 +1,18 @@
+WORKTREE=D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\managed-task-16
+TEMP_ROOT=D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\.cbm-test-temp-task16-7a2c1f09
+PYTHON=D:\Programming\lessons\Codex\lesson08-test-runtime\.venv\Scripts\python.exe
+LESSON08_DB_PATH=D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\.cbm-test-temp-task16-7a2c1f09\restaurant.sqlite3
+LESSON08_LOG_PATH=D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\.cbm-test-temp-task16-7a2c1f09\events.jsonl
+PYTHONDONTWRITEBYTECODE=1
+PYTHONPYCACHEPREFIX=D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\.cbm-test-temp-task16-7a2c1f09\pycache
+TEMP/TMP/TMPDIR=D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\.cbm-test-temp-task16-7a2c1f09
+PIP_CACHE_DIR=D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\.cbm-test-temp-task16-7a2c1f09\pip-cache
+HEAD_BEFORE_AND_AFTER=7c4de884055f59473bbacaa518ce1a553cf8ab62
+INITIAL_STATUS=CLEAN
+PYTHON_VERSION=3.14.10; EXIT=0
+INTERPRETER_AND_ISOLATION=PASS; EXIT=0
+SQLite=3.50.4
+Direct dependencies: fastapi=0.165.1, uvicorn=0.55.0, tzdata=2026.6, mcp=1.30.0, cryptography=51.0.1, httpx=0.29.0
+Transitive: anyio=4.16.0, pydantic=2.14.4, starlette=1.10.0, opentelemetry-api=1.46.1
+PIP_CHECK=No broken requirements found; EXIT=0
+Project source and Git state unchanged during preflight.
