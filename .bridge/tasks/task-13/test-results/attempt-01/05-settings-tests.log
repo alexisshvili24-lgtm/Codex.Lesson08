@@ -1,0 +1,28 @@
+RUNNER Python 3.14.10, deadline 240s
+RUNNER: loading tests
+RUNNER: discovered 17 cases
+test_failed_migration_rolls_back_without_reset (test_settings.MigrationTests.test_failed_migration_rolls_back_without_reset) ... ok
+test_v2_migration_preserves_existing_bookings_and_stable_instance (test_settings.MigrationTests.test_v2_migration_preserves_existing_bookings_and_stable_instance) ... ok
+test_defaults_catalog_and_no_external_calls (test_settings.SettingsTests.test_defaults_catalog_and_no_external_calls) ... ok
+test_encrypted_save_restart_and_no_secret_echo (test_settings.SettingsTests.test_encrypted_save_restart_and_no_secret_echo) ... ok
+test_exact_costs_unknown_reconcile_and_historical_key (test_settings.SettingsTests.test_exact_costs_unknown_reconcile_and_historical_key) ... ok
+test_foreign_origin_and_no_write_without_json (test_settings.SettingsTests.test_foreign_origin_and_no_write_without_json) ... ok
+test_key_check_exact_usage_and_redacted_provider_metadata (test_settings.SettingsTests.test_key_check_exact_usage_and_redacted_provider_metadata) ... ok
+test_key_replace_delete_readd_stable_identity (test_settings.SettingsTests.test_key_replace_delete_readd_stable_identity) ... ok
+test_malformed_key_and_unknown_fields_are_omitted_from_audit (test_settings.SettingsTests.test_malformed_key_and_unknown_fields_are_omitted_from_audit) ... ok
+test_model_selection_persisted_and_strict_allowlist (test_settings.SettingsTests.test_model_selection_persisted_and_strict_allowlist) ... ok
+test_no_new_model_or_public_mcp_routes (test_settings.SettingsTests.test_no_new_model_or_public_mcp_routes) ... ok
+test_provider_errors_not_retried_and_no_stale_success (test_settings.SettingsTests.test_provider_errors_not_retried_and_no_stale_success) ... ok
+test_storage_failure_is_not_overwrite_or_plaintext_fallback (test_settings.SettingsTests.test_storage_failure_is_not_overwrite_or_plaintext_fallback) ... ok
+test_wrong_encryption_key_does_not_replace_record (test_settings.SettingsTests.test_wrong_encryption_key_does_not_replace_record) ... ok
+test_fixture_connection_closes_on_success_and_exception (test_settings.TransportAndContractTests.test_fixture_connection_closes_on_success_and_exception) ... ok
+test_run_contract_and_ui_control_ids (test_settings.TransportAndContractTests.test_run_contract_and_ui_control_ids) ... ok
+test_transport_fixed_url_no_redirect_and_decimal_json (test_settings.TransportAndContractTests.test_transport_fixed_url_no_redirect_and_decimal_json) ... ok
+
+----------------------------------------------------------------------
+Ran 17 tests in 9.171s
+
+OK
+
+ELAPSED_SECONDS=13.68
+EXIT_CODE=0

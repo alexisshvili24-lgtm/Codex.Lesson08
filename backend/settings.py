@@ -1,0 +1,215 @@
+"""Settings application service; provider-specific IO stays in adapters."""
+from datetime import datetime
+from decimal import Decimal, localcontext
+import threading
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from .contracts import Cost
+from .polza import PolzaAdapter, ProviderError, money
+from .secret_store import EncryptedKeyStore, SecretUnavailable
+
+STT = "ai-sage/gigaam-v3"
+LLM = "deepseek/deepseek-v4.1-flash"
+TTS = {"off":None, "flash":"google/gemini-3.8-flash-tts",
+       "lite":"google/gemini-3.8-flash-lite-tts", "mai":"microsoft/mai-voice-2-flash"}
+CATALOG = {"stt":[{"id":STT,"label":"GigaAM-v3","provider":"polza"}],
+           "llm":[{"id":LLM,"label":"DeepSeek V4.1 Flash","provider":"polza"}],
+           "tts":[{"id":k,"model":v,"provider":"polza" if v else None,"voices":[]} for k,v in TTS.items()]}
+
+
+class SettingsError(RuntimeError):
+    def __init__(self, code, message, status=422):
+        super().__init__(message)
+        self.code,self.status=code,status
+
+
+class EmptyInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class KeyInput(EmptyInput):
+    api_key: str = Field(min_length=8,max_length=512,repr=False)
+
+    @field_validator("api_key")
+    @classmethod
+    def validate_key(cls, value):
+        if not value.isascii() or any(not 33 <= ord(c) <= 126 for c in value):
+            raise ValueError("Invalid API key format")
+        return value
+
+
+class ModelInput(EmptyInput):
+    stt: Literal["ai-sage/gigaam-v3"]
+    llm: Literal["deepseek/deepseek-v4.1-flash"]
+    tts: Literal["off","flash","lite","mai"]
+    # Real compatible voices are not invented at stage 4.
+    voice: None = None
+
+
+class SettingsService:
+    def __init__(self, database, secret_source=None, provider_transport=None):
+        self.db=database
+        self.vault=EncryptedKeyStore(secret_source)
+        self.provider=PolzaAdapter(database.journal,provider_transport)
+        self.lock=threading.RLock()
+
+    def _row(self, context, conn=None):
+        sql="SELECT instance_id,key_id,key_cipher,stt,llm,tts,voice,key_usage_rub,checked_at FROM settings WHERE id=1"
+        if conn is not None:
+            return self.db.execute(conn,context,sql)[0]
+        with self.db.connection(context) as c:
+            return self.db.execute(c,context,sql)[0]
+
+    def _secret(self,row):
+        if row["key_cipher"] is None:
+            raise SettingsError("KEY_MISSING","API-ключ не настроен.",409)
+        return self.vault.decrypt(row["instance_id"],row["key_cipher"])
+
+    def _stamp(self):
+        return datetime.now(self.db.config.zone).isoformat(timespec="seconds")
+
+    def snapshot(self,context):
+        with self.lock:
+            row=self._row(context)
+            state="absent"
+            if row["key_cipher"] is not None:
+                try:
+                    self._secret(row)
+                    state="configured"
+                except SecretUnavailable:
+                    state="unavailable"
+            models={"stt":row["stt"],"llm":row["llm"],"tts":row["tts"],"voice":row["voice"]}
+            costs={}
+            for role,model in (("stt",row["stt"]),("llm",row["llm"]),("tts",TTS[row["tts"]])):
+                costs[role]=self.totals(context,row["key_id"],role,model)
+            return {"provider":"polza","key_state":state,"key_mask":"••••••••" if state!="absent" else None,
+                    "key_usage_rub":row["key_usage_rub"] if state=="configured" else None,
+                    "checked_at":row["checked_at"] if state=="configured" else None,
+                    "models":models,"catalog":CATALOG,"costs":costs,
+                    "model_calls_enabled":False}
+
+    def save_key(self,context,value):
+        with self.lock:
+            row=self._row(context)
+            # If a stored key is unreadable, do not overwrite it silently.
+            if row["key_cipher"] is not None:
+                self._secret(row)
+            cipher,identity=self.vault.encrypt_and_identify(row["instance_id"],value,create=row["key_cipher"] is None)
+            with self.db.connection(context) as conn:
+                with self.db.transaction(conn,context):
+                    self.db.execute(conn,context,
+                        "UPDATE settings SET key_id=?,key_cipher=?,key_usage_rub=NULL,checked_at=NULL WHERE id=1",
+                        (identity,cipher))
+            return self.snapshot(context)
+
+    def delete_key(self,context):
+        with self.lock:
+            with self.db.connection(context) as conn:
+                with self.db.transaction(conn,context):
+                    self.db.execute(conn,context,
+                        "UPDATE settings SET key_id=NULL,key_cipher=NULL,key_usage_rub=NULL,checked_at=NULL WHERE id=1")
+            # No decrypted cache exists. Financial rows keep historical
+            # opaque key IDs; encryption key stays in the OS vault.
+            return self.snapshot(context)
+
+    def save_models(self,context,model):
+        with self.lock:
+            with self.db.connection(context) as conn:
+                with self.db.transaction(conn,context):
+                    self.db.execute(conn,context,"UPDATE settings SET stt=?,llm=?,tts=?,voice=NULL WHERE id=1",
+                                    (model.stt,model.llm,model.tts))
+            return self.snapshot(context)
+
+    def check_key(self,context):
+        # Serialize key lifecycle with checks; never hold SQL transaction
+        # during network IO. A concurrent delete/replace waits for this
+        # bounded call, not the other way round.
+        with self.lock:
+            row=self._row(context)
+            value=self._secret(row)
+            try:
+                result=self.provider.check_key(context,value)
+            except ProviderError:
+                with self.db.connection(context) as conn:
+                    with self.db.transaction(conn,context):
+                        self.db.execute(conn,context,"UPDATE settings SET key_usage_rub=NULL,checked_at=NULL WHERE id=1")
+                raise
+            with self.db.connection(context) as conn:
+                with self.db.transaction(conn,context):
+                    self.db.execute(conn,context,"UPDATE settings SET key_usage_rub=?,checked_at=? WHERE id=1",
+                                    (result["usage_rub"],self._stamp()))
+            return self.snapshot(context)
+
+    def record_usage(self,context,*,key_id,role,model,cost:Cost,status):
+        # Internal future model adapter boundary; never exposed as HTTP.
+        if role not in {"stt","llm","tts"} or not key_id or not model or not context.call_id:
+            raise ValueError("Missing usage identity")
+        if status not in {"ok","error","unknown"}:
+            raise ValueError("Invalid usage status")
+        data=cost.to_json()
+        if data["cost_rub"] is not None:
+            money(cost.cost_rub)
+        values=(context.call_id,context.operation_id,context.dialog_id,key_id,"polza",role,model,
+                status,data["cost_status"],data["cost_rub"],data["source"],data["quantity"],
+                data["unit"],data["tariff_reference"])
+        with self.db.connection(context) as conn:
+            with self.db.transaction(conn,context):
+                previous=self.db.execute(conn,context,
+                    """SELECT call_id,operation_id,dialog_id,key_id,provider,role,model,status,cost_status,
+                       cost_rub,source,quantity,unit,tariff_reference FROM usage_events WHERE call_id=?""",
+                    (context.call_id,))
+                if previous:
+                    if tuple(previous[0].values())!=values:
+                        raise ValueError("Usage call ID conflict")
+                    return False
+                self.db.execute(conn,context,
+                    """INSERT INTO usage_events(call_id,operation_id,dialog_id,key_id,provider,role,model,status,
+                       cost_status,cost_rub,source,quantity,unit,tariff_reference,created_at)
+                       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",(*values,self._stamp()))
+        return True
+
+    def reconcile_usage(self,context,call_id,cost:Cost):
+        """Refine a recorded attempt, without inserting a second charge."""
+        if cost.cost_status!="actual":
+            raise ValueError("Reconciliation requires confirmed actual cost")
+        money(cost.cost_rub)
+        data=cost.to_json()
+        fields=("cost_status","cost_rub","source","quantity","unit","tariff_reference")
+        values=tuple(data[k] for k in fields)
+        with self.db.connection(context) as conn:
+            with self.db.transaction(conn,context):
+                rows=self.db.execute(conn,context,
+                    """SELECT cost_status,cost_rub,source,quantity,unit,tariff_reference
+                       FROM usage_events WHERE call_id=?""",(call_id,))
+                if not rows:
+                    raise ValueError("Unknown usage call ID")
+                row=rows[0]
+                if tuple(row.values())==values:
+                    return False
+                if row["cost_status"]=="actual":
+                    raise ValueError("Actual cost conflict")
+                self.db.execute(conn,context,
+                    """UPDATE usage_events SET cost_status=?,cost_rub=?,source=?,quantity=?,unit=?,tariff_reference=?
+                       WHERE call_id=?""",(*values,call_id))
+        return True
+
+    def totals(self,context,key_id,role,model):
+        if model is None:
+            return {"actual_rub":"0","estimated_rub":"0","total_rub":"0","unknown_count":0,"count":0}
+        if key_id is None:
+            return {"actual_rub":None,"estimated_rub":None,"total_rub":None,"unknown_count":0,"count":0}
+        with self.db.connection(context) as conn:
+            rows=self.db.execute(conn,context,
+                "SELECT cost_status,cost_rub FROM usage_events WHERE key_id=? AND role=? AND model=?",
+                (key_id,role,model))
+        # Decimal exact sums for bounded decimal records, ample precision
+        # for the maximum exponent/length accepted by money().
+        with localcontext() as ctx:
+            ctx.prec=128
+            actual=sum((Decimal(r["cost_rub"]) for r in rows if r["cost_status"]=="actual"),Decimal(0))
+            estimated=sum((Decimal(r["cost_rub"]) for r in rows if r["cost_status"]=="estimated"),Decimal(0))
+            return {"actual_rub":format(actual,"f"),"estimated_rub":format(estimated,"f"),
+                    "total_rub":format(actual+estimated,"f"),
+                    "unknown_count":sum(r["cost_status"]=="unknown" for r in rows),"count":len(rows)}

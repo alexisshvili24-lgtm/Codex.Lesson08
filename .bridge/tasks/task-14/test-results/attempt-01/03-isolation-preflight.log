@@ -1,0 +1,1 @@
+Isolation preflight PASS. LESSON08_DB_PATH and LESSON08_LOG_PATH resolve under the owned temporary root; tempfile.gettempdir() resolves to that same temporary root; all are outside the assigned worktree. PYTHONDONTWRITEBYTECODE is active.

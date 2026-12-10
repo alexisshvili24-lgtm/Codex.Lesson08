@@ -1,6 +1,7 @@
-"""Stage 3: accepted HTTP UI and private internal MCP service."""
+"""Stage 4: private MCP, provider settings and audited HTTP."""
 from contextlib import asynccontextmanager
 import json
+import re
 import sqlite3
 import time
 from urllib.parse import parse_qs
@@ -17,8 +18,11 @@ from .database import Database, DatabaseError
 from .schedule import ScheduleInputError
 from .restaurant_mcp import RestaurantMCP
 from .journal import Journal, JournalUnavailable, error_location
+from .settings import SettingsService, SettingsError, KeyInput, ModelInput, EmptyInput
+from .secret_store import SecretUnavailable
+from .polza import ProviderError
 
-ROUTES = {"/api/health", "/api/diagnostics/check", "/api/schedule"}
+ROUTES = {"/api/health", "/api/diagnostics/check", "/api/schedule", "/api/settings", "/api/settings/key", "/api/settings/models", "/api/settings/check"}
 
 
 def failure(context, code, message, source="backend"):
@@ -91,6 +95,22 @@ class AuditAPI:
             "content_type": "application/json" if media_type == b"application/json" else "other_or_absent",
             "body": {"omitted": problem[1], "size_bytes": size} if problem else decoded,
         }
+        # Even invalid or extra fields at the credential boundary may
+        # contain secrets. Never log their values, including query strings.
+        if path.startswith("/api/settings"):
+            logged_request["query"] = {"omitted": "settings_query"}
+            if body:
+                logged_request["body"] = {"omitted": "sensitive_settings_input", "size_bytes": size}
+            origin = headers.get(b"origin")
+            host = headers.get(b"host")
+            # Until the explicitly planned VPS deployment this endpoint
+            # is local only. Reject DNS-rebinding Host values as well.
+            if host is not None and not re.fullmatch(rb"(?:127\.0\.0\.1|localhost)(?::[0-9]{1,5})?", host.lower()):
+                problem = (403, "HOST_REJECTED", "Настройки доступны только на локальном экземпляре.")
+            if method not in ("GET", "HEAD") and origin is not None:
+                expected = scope.get("scheme", "http").encode("ascii") + b"://" + (host or b"")
+                if origin != expected:
+                    problem = (403, "ORIGIN_REJECTED", "Запрос из другого источника отклонён.")
         try:
             self.journal.write(level="INFO", component="http", operation=route, step="request",
                                context=ctx, result="received", request=logged_request, next_action="validate")
@@ -180,7 +200,7 @@ class CheckInput(BaseModel):
     message: str = Field(min_length=1, max_length=1000)
 
 
-def create_app(config=None, known_secrets=()):
+def create_app(config=None, known_secrets=(), *, secret_source=None, provider_transport=None):
     config = config or Config.from_env()
     journal = Journal(config, known_secrets)
     database = Database(config, journal)
@@ -210,6 +230,8 @@ def create_app(config=None, known_secrets=()):
     app.state.journal = journal
     app.state.database = database
     app.state.restaurant_mcp = RestaurantMCP(database)
+    settings = SettingsService(database, secret_source, provider_transport)
+    app.state.settings_service = settings
     app.add_middleware(AuditAPI, journal=journal, config=config)
 
     @app.exception_handler(RequestValidationError)
@@ -232,7 +254,7 @@ def create_app(config=None, known_secrets=()):
     @app.get("/api/health")
     async def health(request: Request):
         return success(request.state.operation, {"status": "ready", "version": APP_VERSION,
-                                                  "stage": 3, "external_calls": False})
+                                                  "stage": 4, "external_calls": False, "provider_key_check_available": True})
 
     @app.post("/api/diagnostics/check")
     async def check(data: CheckInput, request: Request):
@@ -252,6 +274,37 @@ def create_app(config=None, known_secrets=()):
             return JSONResponse(failure(ctx, "DB_UNAVAILABLE", "Не удалось получить расписание. Повторите проверку позже.",
                                         "sqlite"), status_code=503)
         return success(ctx, data)
+
+    def settings_response(request, action):
+        ctx = request.state.operation
+        try:
+            return success(ctx, action(ctx))
+        except SecretUnavailable:
+            return JSONResponse(failure(ctx,"SECRET_UNAVAILABLE","Защищённое хранилище ключа недоступно.","secret_store"),status_code=503)
+        except (SettingsError, ProviderError) as exc:
+            return JSONResponse(failure(ctx,exc.code,str(exc),"settings"),status_code=exc.status)
+        except (DatabaseError, sqlite3.Error):
+            return JSONResponse(failure(ctx,"DB_UNAVAILABLE","Не удалось сохранить или прочитать настройки.","sqlite"),status_code=503)
+
+    @app.get("/api/settings")
+    def get_settings(request: Request):
+        return settings_response(request,settings.snapshot)
+
+    @app.put("/api/settings/key")
+    def save_key(data: KeyInput,request: Request):
+        return settings_response(request,lambda ctx:settings.save_key(ctx,data.api_key))
+
+    @app.delete("/api/settings/key")
+    def delete_key(request: Request):
+        return settings_response(request,settings.delete_key)
+
+    @app.put("/api/settings/models")
+    def save_models(data: ModelInput,request: Request):
+        return settings_response(request,lambda ctx:settings.save_models(ctx,data))
+
+    @app.post("/api/settings/check")
+    def check_key(data: EmptyInput,request: Request):
+        return settings_response(request,settings.check_key)
 
     # Serve exactly the allowed UI, not the repository, database or log directory.
     def asset(name, media):

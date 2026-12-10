@@ -1,0 +1,8 @@
+HTML_BUILD_EXIT=0
+Fixture prepared: html
+
+DOM_JSON_BUILD_EXIT=0
+Fixture prepared: dom-json
+
+FIXTURE_HTML_EXISTS=True
+DOM_JSON_EXISTS=True

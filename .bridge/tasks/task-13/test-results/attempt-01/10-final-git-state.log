@@ -1,0 +1,17 @@
+HEAD
+84654b0d95dd1744d2b21e350afd98919059504f
+STATUS
+?? .bridge/tasks/task-13/result.md
+?? .bridge/tasks/task-13/test-results/attempt-01/01-environment-versions.log
+?? .bridge/tasks/task-13/test-results/attempt-01/02-pip-check.log
+?? .bridge/tasks/task-13/test-results/attempt-01/03-isolation-preflight.log
+?? .bridge/tasks/task-13/test-results/attempt-01/04-runner-probe.log
+?? .bridge/tasks/task-13/test-results/attempt-01/05-settings-tests.log
+?? .bridge/tasks/task-13/test-results/attempt-01/06-full-runner.log
+?? .bridge/tasks/task-13/test-results/attempt-01/07-unittest-discovery.log
+?? .bridge/tasks/task-13/test-results/attempt-01/08-live-http.log
+?? .bridge/tasks/task-13/test-results/attempt-01/09-browser.log
+?? .bridge/tasks/task-13/test-results/attempt-01/10-final-git-state.log
+DIFF_NAME_STATUS_HEAD
+CACHED_DIFF
+DIFF_TASK12_PROTECTED

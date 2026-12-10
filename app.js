@@ -11,12 +11,15 @@
  ];
  let active=0, view="chat", session=false, state="ready", scheduleRequest=0;
  const input=byId("message"),send=byId("send");
+ const navigationButtons=document.querySelectorAll(".pages button[data-view]");
  function notice(text){byId("notice").textContent=text;}
  function openView(name){
+ const entering=view!==name;
  view=name;["chat","prompt","settings"].forEach(x=>byId(x).hidden=x!==name);
  byId("app-shell").dataset.view=name;
  byId("context-panel").hidden=name!=="chat";
- document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-current",String(b.dataset.view===name)));
+ navigationButtons.forEach(b=>b.setAttribute("aria-current",String(b.dataset.view===name)));
+ if(name==="settings"){if(entering||!settingsData)loadSettings();}else byId("api-key").value="";
  renderList();const heading=byId(name+"-title");if(heading)heading.focus();
  }
  function renderList(){
@@ -82,13 +85,133 @@
  function resetSession(){session=false;state="ready";byId("preview-state").value=state;byId("session-state").textContent="Голосовой сеанс не начат";byId("start-session").disabled=false;byId("end-session").disabled=true;input.value="";send.disabled=true;notice("Макет: реальные запросы и запись звука отключены.");}
  function selectChat(i){active=i;resetSession();byId("chat-title").textContent=chats[i].title;renderContext();renderMessages();openView("chat");}
  byId("new-chat").addEventListener("click",()=>{chats.unshift(empty());selectChat(0);byId("chat-list").closest(".history").scrollTop=0;input.focus();});
- document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>openView(b.dataset.view)));
+ navigationButtons.forEach(b=>b.addEventListener("click",()=>openView(b.dataset.view)));
  input.addEventListener("input",()=>{send.disabled=!input.value.trim();});
  byId("composer").addEventListener("submit",e=>{e.preventDefault();notice("Макет: текст не отправлен в модель. Введённый текст сохранён в поле.");});
  byId("mic").addEventListener("click",()=>notice("Макет: микрофон не запрашивается. STT подключается на этапе 9."));
  byId("start-session").addEventListener("click",()=>{session=true;state="ready";byId("preview-state").value=state;byId("session-state").textContent="Сеанс начат (демо)";byId("start-session").disabled=true;byId("end-session").disabled=false;renderMessages();});
  byId("end-session").addEventListener("click",()=>{if(!session)return;resetSession();state="ended";byId("preview-state").value=state;byId("session-state").textContent="Разговор завершён (демо)";renderMessages();});
  byId("preview-state").addEventListener("change",e=>{state=e.target.value;renderMessages();});
- byId("tts").addEventListener("change",e=>{byId("voice").replaceChildren(node("option",e.target.value==="off"?"Озвучивание отключено":"Голоса уточняются при интеграции"));});
+ let settingsData=null,settingsBusy=false;
+ const settingsPaths={read:"/api/settings",key:"/api/settings/key",models:"/api/settings/models",check:"/api/settings/check"};
+ const statusText={"absent":"Ключ не настроен.","configured":"Ключ сохранён защищённо: ••••••••","unavailable":"Сохранённый ключ недоступен. Проверьте защищённое хранилище."};
+ function controls(){
+  const blocked=settingsBusy||settingsData===null;
+  byId("api-key").disabled=blocked;
+  byId("save-key").disabled=blocked||!byId("api-key").value.trim();
+  byId("delete-key").disabled=blocked||settingsData.key_state==="absent";
+  byId("check-key").disabled=blocked||settingsData.key_state!=="configured";
+  for(const id of ["stt","llm","tts","save-models"])byId(id).disabled=blocked;
+ }
+ function voiceState(){
+  byId("voice").replaceChildren(node("option",byId("tts").value==="off"?"Озвучивание отключено":"Голоса будут проверены на этапе TTS"));
+ }
+ function rub(value){
+  if(typeof value!=="string"||!/^\d+(?:\.\d+)?$/.test(value))return "—";
+  const [whole,fraction=""]=value.split(".");
+  let cents=BigInt(whole)*100n+BigInt((fraction+"00").slice(0,2));
+  if((fraction+"000")[2]>="5")cents+=1n;
+  return (cents/100n).toString()+","+(cents%100n).toString().padStart(2,"0")+" ₽";
+ }
+ function costLabel(cost){
+  if(!cost)return "—";
+  const amount=rub(cost.total_rub);
+  if(cost.unknown_count)return (amount==="—"?"":amount+" · ")+"неполный итог";
+  if(cost.estimated_rub&&/[1-9]/.test(cost.estimated_rub))return "≈ "+amount;
+  return amount;
+ }
+ function setStatus(id,state,message){
+  const element=byId(id);
+  element.dataset.state=state;
+  element.textContent=message;
+ }
+ function checkedTime(value){return value.replace("T"," ")+" (время Екатеринбурга)";}
+ function renderConnection(data){
+  if(data.key_state==="configured"&&data.checked_at){
+   setStatus("connection-status","success","API-ключ действителен по последней успешной проверке: "+checkedTime(data.checked_at)+". Модели ещё не проверялись.");
+  }else if(data.key_state==="unavailable"){
+   setStatus("connection-status","error","Проверка недоступна: не удалось прочитать защищённый ключ.");
+  }else{
+   setStatus("connection-status","idle",data.key_state==="absent"?"Подключение не настроено.":"Подключение ещё не проверено.");
+  }
+ }
+ function renderSettings(data,action){
+  settingsData=data;
+  byId("key-state").textContent=statusText[data.key_state]||"Неизвестное состояние";
+  // A key action must not discard an unsaved model selection.
+  if(action==="read"||action==="models"){
+   for(const id of ["stt","llm","tts"])byId(id).value=data.models[id];
+   voiceState();
+  }
+  if(action!=="models")renderConnection(data);
+  // A different action must not make an unsuccessful key check look fresh.
+  if(action!=="models"||byId("connection-status").dataset.state!=="error"){
+   byId("key-usage").textContent=rub(data.key_usage_rub);
+   byId("usage-note").textContent=data.checked_at?"Сведения Polza на "+checkedTime(data.checked_at)+". Общий расход по ключу может включать другие приложения. Суммы по моделям относятся только к этому приложению и сохранённым назначениям.":"Расход по ключу ещё не подтверждён. Нажмите «Проверить подключение». Суммы по моделям относятся только к этому приложению.";
+  }
+  for(const id of ["stt","llm","tts"])byId(id+"-usage").textContent=costLabel(data.costs[id]);
+ }
+ function checkFailed(message){
+  setStatus("connection-status","error","Подключение не подтверждено: "+message);
+  byId("key-usage").textContent="—";
+  byId("usage-note").textContent="Проверка не подтверждена; прежняя сумма не считается актуальной.";
+ }
+ async function settingsRequest(action,method="GET",body=undefined){
+  if(settingsBusy)return false;
+  const statusId=action==="models"?"models-status":action==="check"?"connection-status":"settings-status";
+  settingsBusy=true;controls();
+  setStatus(statusId,"pending",action==="check"?"Проверяю подключение к Polza…":"Выполняется запрос…");
+  try{
+   const options={method,cache:"no-store"};
+   if(body!==undefined){options.headers={"Content-Type":"application/json"};options.body=JSON.stringify(body);}
+   const response=await fetch(settingsPaths[action],options);
+   const payload=await response.json();
+   if(!response.ok||!payload.ok){
+    const message=payload.error?.message||"Запрос не выполнен.";
+    if(action==="check")checkFailed(message);else setStatus(statusId,"error",message);
+    return false;
+   }
+   renderSettings(payload.data,action);
+   if(action==="check"){
+    if(payload.data.key_state!=="configured"||!payload.data.checked_at){
+     checkFailed("Сервер не подтвердил действительность ключа.");return false;
+    }
+    setStatus(statusId,"success","Подключение успешно. API-ключ действителен. Проверено: "+checkedTime(payload.data.checked_at)+". Модели ещё не проверялись.");
+   }else if(action==="models"){
+    setStatus(statusId,"success","Назначения моделей сохранены.");
+   }else if(action==="read"){
+    setStatus(statusId,"idle","Настройки загружены.");
+    setStatus("models-status","idle","Отображаются сохранённые назначения.");
+   }else{
+    setStatus(statusId,"success",method==="DELETE"?"API-ключ удалён.":"API-ключ сохранён. Для проверки нажмите «Проверить подключение».");
+   }
+   return true;
+  }catch(error){
+   const message="Не удалось получить подтверждение от сервера. Повторите проверку или откройте настройки заново.";
+   if(action==="check")checkFailed(message);else setStatus(statusId,"error",message);
+   return false;
+  }finally{settingsBusy=false;controls();}
+ }
+ function loadSettings(){settingsRequest("read");}
+ byId("api-key").addEventListener("input",controls);
+ byId("save-key").addEventListener("click",async()=>{
+  const value=byId("api-key").value;
+  if(!value)return;
+  byId("api-key").value="";
+  await settingsRequest("key","PUT",{api_key:value});
+ });
+ byId("delete-key").addEventListener("click",async()=>{
+  if(!window.confirm("Удалить сохранённый ключ Polza? История расходов приложения останется."))return;
+  byId("api-key").value="";
+  await settingsRequest("key","DELETE");
+ });
+ byId("check-key").addEventListener("click",()=>settingsRequest("check","POST",{}));
+ byId("save-models").addEventListener("click",()=>settingsRequest("models","PUT",{
+  stt:byId("stt").value,llm:byId("llm").value,tts:byId("tts").value,voice:null
+ }));
+ byId("tts").addEventListener("change",()=>{
+  voiceState();
+  setStatus("models-status","idle","Выбор изменён. Нажмите «Сохранить назначения».");
+ });
  selectChat(0);
 })();

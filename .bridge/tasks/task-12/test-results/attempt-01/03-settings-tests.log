@@ -1,0 +1,285 @@
+RUNNER Python 3.14.10, deadline 240s
+RUNNER: loading tests
+RUNNER: discovered 16 cases
+test_failed_migration_rolls_back_without_reset (test_settings.MigrationTests.test_failed_migration_rolls_back_without_reset) ... ERROR
+test_v2_migration_preserves_existing_bookings_and_stable_instance (test_settings.MigrationTests.test_v2_migration_preserves_existing_bookings_and_stable_instance) ... ERROR
+test_defaults_catalog_and_no_external_calls (test_settings.SettingsTests.test_defaults_catalog_and_no_external_calls) ... ERROR
+test_encrypted_save_restart_and_no_secret_echo (test_settings.SettingsTests.test_encrypted_save_restart_and_no_secret_echo) ... ERROR
+test_exact_costs_unknown_reconcile_and_historical_key (test_settings.SettingsTests.test_exact_costs_unknown_reconcile_and_historical_key) ... ERROR
+test_foreign_origin_and_no_write_without_json (test_settings.SettingsTests.test_foreign_origin_and_no_write_without_json) ... ok
+test_key_check_exact_usage_and_redacted_provider_metadata (test_settings.SettingsTests.test_key_check_exact_usage_and_redacted_provider_metadata) ... ok
+test_key_replace_delete_readd_stable_identity (test_settings.SettingsTests.test_key_replace_delete_readd_stable_identity) ... ERROR
+test_malformed_key_and_unknown_fields_are_omitted_from_audit (test_settings.SettingsTests.test_malformed_key_and_unknown_fields_are_omitted_from_audit) ... ERROR
+test_model_selection_persisted_and_strict_allowlist (test_settings.SettingsTests.test_model_selection_persisted_and_strict_allowlist) ... ok
+test_no_new_model_or_public_mcp_routes (test_settings.SettingsTests.test_no_new_model_or_public_mcp_routes) ... ok
+test_provider_errors_not_retried_and_no_stale_success (test_settings.SettingsTests.test_provider_errors_not_retried_and_no_stale_success) ... ok
+test_storage_failure_is_not_overwrite_or_plaintext_fallback (test_settings.SettingsTests.test_storage_failure_is_not_overwrite_or_plaintext_fallback) ... ERROR
+test_wrong_encryption_key_does_not_replace_record (test_settings.SettingsTests.test_wrong_encryption_key_does_not_replace_record) ... ERROR
+test_run_contract_and_ui_control_ids (test_settings.TransportAndContractTests.test_run_contract_and_ui_control_ids) ... ok
+test_transport_fixed_url_no_redirect_and_decimal_json (test_settings.TransportAndContractTests.test_transport_fixed_url_no_redirect_and_decimal_json) ... ok
+
+======================================================================
+ERROR: test_failed_migration_rolls_back_without_reset (test_settings.MigrationTests.test_failed_migration_rolls_back_without_reset)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 701, in _rmtree_unsafe
+    os.unlink(fullname)
+    ~~~~~~~~~^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmpf4j4grsz\\data.sqlite3'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1055, in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1035, in _rmtree
+    _shutil.rmtree(name, onexc=onexc, dir_fd=dir_fd, _onexc_kwargs=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 859, in rmtree
+    _rmtree_impl(path, dir_fd, onexc)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 705, in _rmtree_unsafe
+    onexc(os.unlink, fullname, err)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1002, in onexc
+    _os.unlink(base, dir_fd=dir_fd)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmpf4j4grsz\\data.sqlite3'
+
+======================================================================
+ERROR: test_v2_migration_preserves_existing_bookings_and_stable_instance (test_settings.MigrationTests.test_v2_migration_preserves_existing_bookings_and_stable_instance)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 701, in _rmtree_unsafe
+    os.unlink(fullname)
+    ~~~~~~~~~^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmpt8iawuox\\data.sqlite3'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1055, in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1035, in _rmtree
+    _shutil.rmtree(name, onexc=onexc, dir_fd=dir_fd, _onexc_kwargs=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 859, in rmtree
+    _rmtree_impl(path, dir_fd, onexc)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 705, in _rmtree_unsafe
+    onexc(os.unlink, fullname, err)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1002, in onexc
+    _os.unlink(base, dir_fd=dir_fd)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmpt8iawuox\\data.sqlite3'
+
+======================================================================
+ERROR: test_defaults_catalog_and_no_external_calls (test_settings.SettingsTests.test_defaults_catalog_and_no_external_calls)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 701, in _rmtree_unsafe
+    os.unlink(fullname)
+    ~~~~~~~~~^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmp6hlt61md\\data.sqlite3'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1055, in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1035, in _rmtree
+    _shutil.rmtree(name, onexc=onexc, dir_fd=dir_fd, _onexc_kwargs=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 859, in rmtree
+    _rmtree_impl(path, dir_fd, onexc)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 705, in _rmtree_unsafe
+    onexc(os.unlink, fullname, err)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1002, in onexc
+    _os.unlink(base, dir_fd=dir_fd)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmp6hlt61md\\data.sqlite3'
+
+======================================================================
+ERROR: test_encrypted_save_restart_and_no_secret_echo (test_settings.SettingsTests.test_encrypted_save_restart_and_no_secret_echo)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 701, in _rmtree_unsafe
+    os.unlink(fullname)
+    ~~~~~~~~~^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmpy2xpo__r\\data.sqlite3'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1055, in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1035, in _rmtree
+    _shutil.rmtree(name, onexc=onexc, dir_fd=dir_fd, _onexc_kwargs=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 859, in rmtree
+    _rmtree_impl(path, dir_fd, onexc)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 705, in _rmtree_unsafe
+    onexc(os.unlink, fullname, err)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1002, in onexc
+    _os.unlink(base, dir_fd=dir_fd)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmpy2xpo__r\\data.sqlite3'
+
+======================================================================
+ERROR: test_exact_costs_unknown_reconcile_and_historical_key (test_settings.SettingsTests.test_exact_costs_unknown_reconcile_and_historical_key)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 701, in _rmtree_unsafe
+    os.unlink(fullname)
+    ~~~~~~~~~^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmpdw3n9f20\\data.sqlite3'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1055, in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1035, in _rmtree
+    _shutil.rmtree(name, onexc=onexc, dir_fd=dir_fd, _onexc_kwargs=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 859, in rmtree
+    _rmtree_impl(path, dir_fd, onexc)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 705, in _rmtree_unsafe
+    onexc(os.unlink, fullname, err)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1002, in onexc
+    _os.unlink(base, dir_fd=dir_fd)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmpdw3n9f20\\data.sqlite3'
+
+======================================================================
+ERROR: test_key_replace_delete_readd_stable_identity (test_settings.SettingsTests.test_key_replace_delete_readd_stable_identity)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 701, in _rmtree_unsafe
+    os.unlink(fullname)
+    ~~~~~~~~~^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmp71_ysei_\\data.sqlite3'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1055, in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1035, in _rmtree
+    _shutil.rmtree(name, onexc=onexc, dir_fd=dir_fd, _onexc_kwargs=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 859, in rmtree
+    _rmtree_impl(path, dir_fd, onexc)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 705, in _rmtree_unsafe
+    onexc(os.unlink, fullname, err)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1002, in onexc
+    _os.unlink(base, dir_fd=dir_fd)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmp71_ysei_\\data.sqlite3'
+
+======================================================================
+ERROR: test_malformed_key_and_unknown_fields_are_omitted_from_audit (test_settings.SettingsTests.test_malformed_key_and_unknown_fields_are_omitted_from_audit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 701, in _rmtree_unsafe
+    os.unlink(fullname)
+    ~~~~~~~~~^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmp51u1izkk\\data.sqlite3'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1055, in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1035, in _rmtree
+    _shutil.rmtree(name, onexc=onexc, dir_fd=dir_fd, _onexc_kwargs=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 859, in rmtree
+    _rmtree_impl(path, dir_fd, onexc)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 705, in _rmtree_unsafe
+    onexc(os.unlink, fullname, err)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1002, in onexc
+    _os.unlink(base, dir_fd=dir_fd)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmp51u1izkk\\data.sqlite3'
+
+======================================================================
+ERROR: test_storage_failure_is_not_overwrite_or_plaintext_fallback (test_settings.SettingsTests.test_storage_failure_is_not_overwrite_or_plaintext_fallback)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 701, in _rmtree_unsafe
+    os.unlink(fullname)
+    ~~~~~~~~~^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmpomdirf3m\\data.sqlite3'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1055, in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1035, in _rmtree
+    _shutil.rmtree(name, onexc=onexc, dir_fd=dir_fd, _onexc_kwargs=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 859, in rmtree
+    _rmtree_impl(path, dir_fd, onexc)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 705, in _rmtree_unsafe
+    onexc(os.unlink, fullname, err)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1002, in onexc
+    _os.unlink(base, dir_fd=dir_fd)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmpomdirf3m\\data.sqlite3'
+
+======================================================================
+ERROR: test_wrong_encryption_key_does_not_replace_record (test_settings.SettingsTests.test_wrong_encryption_key_does_not_replace_record)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 701, in _rmtree_unsafe
+    os.unlink(fullname)
+    ~~~~~~~~~^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmpu7r0ztz4\\data.sqlite3'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1055, in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1035, in _rmtree
+    _shutil.rmtree(name, onexc=onexc, dir_fd=dir_fd, _onexc_kwargs=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 859, in rmtree
+    _rmtree_impl(path, dir_fd, onexc)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\shutil.py", line 705, in _rmtree_unsafe
+    onexc(os.unlink, fullname, err)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\tempfile.py", line 1002, in onexc
+    _os.unlink(base, dir_fd=dir_fd)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [WinError 32] ������� �� ����� �������� ������ � �����, ��� ��� ���� ���� ����� ������ ���������: 'D:\\Programming\\lessons\\Codex\\lesson08\\.task12-test-d6e730f2216c423ea515fb18724166b4\\tmpu7r0ztz4\\data.sqlite3'
+
+----------------------------------------------------------------------
+Ran 16 tests in 10.081s
+
+FAILED (errors=9)

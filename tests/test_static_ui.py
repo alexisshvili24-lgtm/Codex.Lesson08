@@ -37,7 +37,9 @@ class StaticContract(unittest.TestCase):
         for x in ("chat", "prompt", "settings", "new-chat", "booking", "schedule", "cost", "mic", "send", "start-session", "end-session", "tts", "voice"):
             self.assertIn(x, p.ids)
     def test_scope_and_tokens(self):
-        self.assertEqual(self.js.count("fetch("), 1)
+        self.assertEqual(self.js.count("fetch("), 2)
+        self.assertIn("fetch(settingsPaths[action],options)", self.js)
+        self.assertIn('const settingsPaths={read:"/api/settings",key:"/api/settings/key",models:"/api/settings/models",check:"/api/settings/check"}', self.js)
         self.assertIn('fetch("/api/schedule?"', self.js)
         for x in ("XMLHttpRequest", "WebSocket", "getUserMedia", "localStorage"):
             self.assertNotIn(x, self.js)
@@ -45,6 +47,43 @@ class StaticContract(unittest.TestCase):
             self.assertIn(x, self.css)
         for x in ("Отключить озвучивание агента", "GigaAM-v3", "DeepSeek Flash", "Gemini Flash Lite TTS", "Microsoft MAI-Voice-2-Flash"):
             self.assertIn(x, self.html)
+    def test_settings_navigation_scope(self):
+        self.assertIn('id="app-shell" data-view="chat"',self.html)
+        self.assertIn('const navigationButtons=document.querySelectorAll(".pages button[data-view]")',self.js)
+        self.assertNotIn('querySelectorAll("[data-view]")',self.js)
+        self.assertIn('navigationButtons.forEach(b=>b.addEventListener("click"',self.js)
+        self.assertIn('if(entering||!settingsData)loadSettings()',self.js)
+        self.assertIn('if(action==="read"||action==="models")',self.js)
+
+    def test_settings_status_near_actions_and_cost_labels(self):
+        connection=self.html[self.html.index("<h2>Подключение</h2>"):self.html.index("<h2>Назначения моделей</h2>")]
+        models=self.html[self.html.index("<h2>Назначения моделей</h2>"):self.html.index("<h2>Расходы</h2>")]
+        for id in ("settings-status","connection-status"):
+            self.assertIn('id="'+id+'"',connection)
+        self.assertIn('id="models-status"',models)
+        self.assertIn('aria-describedby="connection-status"',connection)
+        self.assertIn('aria-describedby="models-status"',models)
+        self.assertIn("Накопленные расходы по ключу · Polza",self.html)
+        self.assertIn("Общий расход по ключу может включать другие приложения",self.js)
+        self.assertIn('data-state="success"',self.css)
+        self.assertIn('var(--success)',self.css)
+
+    def test_offline_ui_fixture_contract(self):
+        from build_settings_ui_fixture import build_document, build_tree
+        doc=build_document()
+        self.assertIn("connect-src 'none'",doc)
+        self.assertIn(self.js,doc)
+        self.assertIn(self.css,doc)
+        self.assertNotIn('<script src="app.js"',doc)
+        self.assertNotIn('<link rel="stylesheet" href="styles.css">',doc)
+        self.assertIn("window.runSettingsUIRegression();",doc)
+        tree=json.loads(build_tree())
+        self.assertEqual(tree["tag"],"document")
+        self.assertTrue((ROOT/"tests/run_settings_ui_node.js").is_file())
+        previous=json.loads((ROOT/".bridge/tasks/task-13/run.json").read_text(encoding="utf-8"))
+        current=json.loads((ROOT/".bridge/tasks/task-14/run.json").read_text(encoding="utf-8"))
+        self.assertEqual(current,{**previous,"task":14,"branch":"bridge/task-14","worktree":"task-14"})
+
     def test_run_contract(self):
         p = ROOT / ".bridge/tasks/task-1/run.json"
         data = json.loads(p.read_text(encoding="utf-8"))

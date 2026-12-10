@@ -5,7 +5,7 @@ import sqlite3
 import time
 
 from .journal import JournalUnavailable, error_location
-from .schema import SCHEMA, SCHEMA_V2, SCHEMA_VERSION, TABLES, INSERT_RESERVATION
+from .schema import SCHEMA, SCHEMA_V2, SCHEMA_V3, SCHEMA_VERSION, TABLES, INSERT_RESERVATION
 from .schedule import make_seed, group_day, validate_query
 
 
@@ -141,10 +141,18 @@ class Database:
                         self.execute(conn, context, sql)
                     self.execute(conn, context, "PRAGMA user_version=2")
                     version = 2
+                if version == 2:
+                    for sql in SCHEMA_V3:
+                        self.execute(conn, context, sql)
+                    self.execute(conn, context, "PRAGMA user_version=3")
+                    version = 3
                 if version != SCHEMA_VERSION:
                     raise DatabaseError("Неподдерживаемая версия схемы; данные не изменены.")
                 self.execute(conn, context,
                     "SELECT operation_id,kind,dialog_id,reservation_id,payload_json,result_json,created_at FROM processed_operations LIMIT 0")
+                if len(self.execute(conn, context, "SELECT instance_id,key_cipher,stt,llm,tts FROM settings WHERE id=1")) != 1:
+                    raise DatabaseError("Строка настроек отсутствует; сброс запрещён.")
+                self.execute(conn, context, "SELECT call_id,cost_rub FROM usage_events LIMIT 0")
                 expected = [{"id": t[0], "display_number": t[1], "capacity": t[2]} for t in TABLES]
                 actual = self.execute(conn, context,
                     "SELECT id,display_number,capacity FROM restaurant_tables ORDER BY capacity")

@@ -1,0 +1,4 @@
+Python 3.14.10 (tags/v3.14.10:b703b2c, Oct 25 2026, 17:36:52) [MSC v.1944 64 bit (AMD64)]
+SQLite 3.50.4
+{'mcp': '1.30.0', 'fastapi': '0.165.1', 'uvicorn': '0.55.0', 'tzdata': '2026.6', 'cryptography': '51.0.1', 'anyio': '4.16.0', 'pydantic': '2.14.4', 'starlette': '1.10.0'}
+

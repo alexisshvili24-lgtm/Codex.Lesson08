@@ -1,0 +1,9 @@
+IAB createBrowserTab for http://127.0.0.1:8768/: net::ERR_CONNECTION_TIMED_OUT.
+Playwright availability in temporary venv: None (not installed).
+Installed Chrome headless --dump-dom attempt exited with code 0 but produced empty stdout and stderr; no browser output or UI assertion was observed.
+Installed Edge headless --dump-dom attempt exited with code 0; captured browser diagnostic follows:
+[1210/182025.433:ERROR:sandbox\win\src\app_container_base.cc:59] CreateAppContainerProfile failed for AppContainer profile 201922 with HRESULT 0x80070057 (Параметр задан неверно. (0x57))
+[15928:23032:1210/182025.823:ERROR:chrome\browser\component_updater\edge_optimization_guide_models_manifest_installer.cc:263] Edge LLM: catalog update failed: 5
+[15928:23032:1210/182025.835:ERROR:chrome\browser\component_updater\edge_language_detection_model_installer.cc:97] Edge Language Detection Model: On-demand update failed with error: 5
+[15928:23032:1210/182026.287:ERROR:chrome\browser\task_manager\providers\fallback_task_provider.cc:126] Every renderer should have at least one task provided by a primary task provider. If a "Renderer" fallback task is shown, it is a bug. If you have repro steps, please file a new bug and tag it as a dependency of crbug.com/40528867.
+[15928:23032:1210/182027.122:ERROR:components\headless\command_handler\headless_command_handler.cc:403] Page load failed: net::ERR_CONNECTION_TIMED_OUT

@@ -1,0 +1,1 @@
+Initial venv creation with ensurepip in the long sandbox Temp path failed (WinError 5, exit 1). No global packages were changed; the successful no-pip venv and isolated target install are recorded separately.

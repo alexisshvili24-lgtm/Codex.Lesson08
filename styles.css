@@ -1,7 +1,7 @@
 :root {
  --bg:#f4f6fa; --surface:#fff; --subtle:#f7f9fc; --text:#192436; --muted:#526177;
  --border:#d5dde7; --accent:#304fc5; --accent-hover:#233c9e; --on-accent:#fff; --accent-soft:#eaf0ff;
- --warning:#815411; --warning-bg:#fff3d4; --error:#a52229; --error-bg:#fceced; --free:#d8eae1; --busy:#66768b; --focus:#173ac0;
+ --success:#176044; --success-bg:#e8f4ec; --warning:#815411; --warning-bg:#fff3d4; --error:#a52229; --error-bg:#fceced; --free:#d8eae1; --busy:#66768b; --focus:#173ac0;
  --font:system-ui,-apple-system,"Segoe UI",sans-serif; --base:1rem; --small:.875rem; --label:.75rem;
  --s1:.25rem; --s2:.5rem; --s3:.75rem; --s4:1rem; --s5:1.25rem; --s6:1.5rem; --s8:2rem;
  --radius:.7rem; --round:999px; --line:1px; --control:2.75rem; --icon-size:1.35rem; --left:15.5rem; --right:21rem;
@@ -40,6 +40,11 @@ button:disabled,input:disabled,select:disabled{cursor:not-allowed;background:var
 .tag{display:inline-block;max-width:100%;padding:var(--s1) var(--s2);border-radius:var(--radius);background:var(--subtle);color:var(--muted);font-size:var(--small);overflow-wrap:anywhere}
 .session{background:var(--subtle);font-size:var(--small)}
 .actions{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.operation-status{margin:0;padding:var(--s2) var(--s3);border-radius:var(--radius);background:var(--subtle);color:var(--muted);font-size:var(--small);overflow-wrap:anywhere;min-width:0}
+.operation-status:empty{display:none}
+.operation-status[data-state="success"]{background:var(--success-bg);color:var(--success)}
+.operation-status[data-state="error"]{background:var(--error-bg);color:var(--error)}
+.operation-status[data-state="pending"]{background:var(--accent-soft);color:var(--accent)}
 .messages{flex:1;min-height:20rem;padding:var(--s6);display:flex;flex-direction:column;gap:var(--s4);background:var(--subtle)}
 .message{max-width:85%;min-width:0;align-self:flex-start;border:var(--line) solid var(--border);background:var(--surface);border-radius:var(--radius);padding:var(--s3) var(--s4);overflow-wrap:anywhere;white-space:pre-wrap}
 .message strong{display:block;font-size:var(--small);margin-bottom:var(--s1)}

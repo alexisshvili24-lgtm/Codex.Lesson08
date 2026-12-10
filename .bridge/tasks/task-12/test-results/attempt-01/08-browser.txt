@@ -1,0 +1,4 @@
+Isolated IAB browser request: createBrowserTab("iab", "http://127.0.0.1:8768/", {visible:true}).
+Observed result: Browser reported net::ERR_CONNECTION_TIMED_OUT.
+The owned Uvicorn process was then stopped with Ctrl+C; the shell session exited (code 1, expected interrupt termination).
+No alternate browser or static analysis was treated as browser coverage.
