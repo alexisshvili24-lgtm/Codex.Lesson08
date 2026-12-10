@@ -1,0 +1,3 @@
+/ status=200 hash_match=True cache=no-store, max-age=0
+/styles.css status=200 hash_match=True cache=no-store, max-age=0
+/app.js status=200 hash_match=True cache=no-store, max-age=0

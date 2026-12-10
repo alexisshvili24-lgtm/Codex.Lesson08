@@ -1,0 +1,6 @@
+health_ok=True status=ready stage=2 external_calls=False
+days=7 tables_each_3=True
+seed_busy_intervals=20 occupied_hours=76
+monday_selected=table_4
+friday_8_tables=1 first_id=table_10
+friday_11_tables=0

@@ -1,0 +1,36 @@
+test_concurrent_writers (test_database.DatabaseTests.test_concurrent_writers) ... ok
+test_constraints_and_rollback (test_database.DatabaseTests.test_constraints_and_rollback) ... ok
+test_failed_transaction_not_persisted (test_database.DatabaseTests.test_failed_transaction_not_persisted) ... ok
+test_journal_failure_prevents_write (test_database.DatabaseTests.test_journal_failure_prevents_write) ... {"level": "CRITICAL", "code": "JOURNAL_UNAVAILABLE", "reason_type": "PermissionError"}
+ok
+test_parallel_tables_adjacent_and_cancelled (test_database.DatabaseTests.test_parallel_tables_adjacent_and_cancelled) ... ok
+test_persistence_and_schema (test_database.DatabaseTests.test_persistence_and_schema) ... ok
+test_read_all_days_and_capacity (test_database.DatabaseTests.test_read_all_days_and_capacity) ... ok
+test_sql_log_correlation_and_parameterization (test_database.DatabaseTests.test_sql_log_correlation_and_parameterization) ... ok
+test_unknown_version_no_reset (test_database.DatabaseTests.test_unknown_version_no_reset) ... ok
+test_unversioned_nonempty_database_preserved (test_database.DatabaseTests.test_unversioned_nonempty_database_preserved) ... ok
+test_clock_and_interval (test_database.RulesTests.test_clock_and_interval) ... ok
+test_seed_profile (test_database.RulesTests.test_seed_profile) ... ok
+test_database_unavailable_is_not_empty_schedule (test_database.ScheduleAPITests.test_database_unavailable_is_not_empty_schedule) ... Timeout (0:03:00)!
+Thread 0x00007974 (most recent call first):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\socket.py", line 298 in accept
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\socket.py", line 633 in _fallback_socketpair
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\proactor_events.py", line 813 in _make_self_pipe
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\proactor_events.py", line 667 in __init__
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\windows_events.py", line 316 in __init__
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\events.py", line 735 in new_event_loop
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\events.py", line 847 in new_event_loop
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\runners.py", line 147 in _lazy_init
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\runners.py", line 60 in __enter__
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\asyncio\runners.py", line 204 in run
+  File "D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\managed-task-10\tests\test_backend.py", line 27 in run
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\case.py", line 615 in _callTestMethod
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\case.py", line 669 in run
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\case.py", line 725 in __call__
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\suite.py", line 122 in run
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\suite.py", line 84 in __call__
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\suite.py", line 122 in run
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\suite.py", line 84 in __call__
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\runner.py", line 257 in run
+  File "D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\managed-task-10\tests\run_suite.py", line 49 in main
+  File "D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\managed-task-10\tests\run_suite.py", line 56 in <module>

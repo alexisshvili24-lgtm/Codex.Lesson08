@@ -1,0 +1,22 @@
+test_concurrent_writers (test_database.DatabaseTests.test_concurrent_writers) ... ok
+test_constraints_and_rollback (test_database.DatabaseTests.test_constraints_and_rollback) ... ok
+test_failed_transaction_not_persisted (test_database.DatabaseTests.test_failed_transaction_not_persisted) ... ok
+test_journal_failure_prevents_write (test_database.DatabaseTests.test_journal_failure_prevents_write) ... {"level": "CRITICAL", "code": "JOURNAL_UNAVAILABLE", "reason_type": "PermissionError"}
+ok
+test_parallel_tables_adjacent_and_cancelled (test_database.DatabaseTests.test_parallel_tables_adjacent_and_cancelled) ... ok
+test_persistence_and_schema (test_database.DatabaseTests.test_persistence_and_schema) ... ok
+test_read_all_days_and_capacity (test_database.DatabaseTests.test_read_all_days_and_capacity) ... ok
+test_sql_log_correlation_and_parameterization (test_database.DatabaseTests.test_sql_log_correlation_and_parameterization) ... ok
+test_unknown_version_no_reset (test_database.DatabaseTests.test_unknown_version_no_reset) ... ok
+test_unversioned_nonempty_database_preserved (test_database.DatabaseTests.test_unversioned_nonempty_database_preserved) ... ok
+test_clock_and_interval (test_database.RulesTests.test_clock_and_interval) ... ok
+test_seed_profile (test_database.RulesTests.test_seed_profile) ... ok
+test_database_unavailable_is_not_empty_schedule (test_database.ScheduleAPITests.test_database_unavailable_is_not_empty_schedule) ... ok
+test_invalid_queries_and_no_write_or_file_route (test_database.ScheduleAPITests.test_invalid_queries_and_no_write_or_file_route) ... ok
+test_schedule_api_and_sql_audit (test_database.ScheduleAPITests.test_schedule_api_and_sql_audit) ... ok
+test_inherits_launch_and_stop (test_database.Task10Contract.test_inherits_launch_and_stop) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 10.817s
+
+OK

@@ -1,0 +1,27 @@
+HEAD=e0b33a0184f69fc5fa4b92a483c87f3c649a11f3
+EXPECTED=e0b33a0184f69fc5fa4b92a483c87f3c649a11f3
+ANCESTOR_BASE_EXIT=0
+ANCESTOR_TASK8_EXIT=0
+PROTECTED_DIFF_EXIT=0
+PROTECTED_DIFF:
+FULL_DIFF:
+M	.bridge/project_memory.md
+A	.bridge/tasks/task-10/run.json
+A	.bridge/tasks/task-10/task.md
+M	.gitignore
+M	README.md
+M	app.js
+M	backend/config.py
+A	backend/database.py
+M	backend/main.py
+A	backend/schedule.py
+A	backend/schema.py
+A	docs/DATABASE.md
+M	docs/LOGGING.md
+M	docs/PLAN.md
+M	index.html
+M	tests/test_backend.py
+A	tests/test_database.py
+M	tests/test_static_ui.py
+PREVIOUS_RUN_JSON_TASK1_TO_8_EXIT=0
+TASK9_RUN_JSON=absent from pinned task-8 main; no equality claim made

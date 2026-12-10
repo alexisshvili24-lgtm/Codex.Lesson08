@@ -1,0 +1,1 @@
+preflight_exit=0; server DB/log/TEMP/cache paths confined to a fresh system-temp root outside worktree.`n

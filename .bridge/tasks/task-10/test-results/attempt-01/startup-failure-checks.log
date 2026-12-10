@@ -1,0 +1,4 @@
+invalid_db_initial_fixture: a path under a nonexistent parent caused the app to create the parent; the bounded 20-second probe was terminated with no listener and was not used as a pass.
+invalid_db_directory: database path set to an existing isolated temp directory; backend exited 3; no listener; SQL audit recorded SQLITE_CANTOPEN_ISDIR with sanitized source/location and no absolute path.
+invalid_journal_directory: log path set to an existing isolated directory; backend exited 3; no listener; stderr code JOURNAL_UNAVAILABLE, exception JournalUnavailable; DB was not created.
+All subprocesses used unique external temp roots and Python -B; only owned processes were started/stopped.
