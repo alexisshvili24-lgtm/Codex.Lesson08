@@ -101,6 +101,7 @@
   byId("save-key").disabled=blocked||!byId("api-key").value.trim();
   byId("delete-key").disabled=blocked||settingsData.key_state==="absent";
   byId("check-key").disabled=blocked||settingsData.key_state!=="configured";
+  byId("llm-probe").disabled=blocked||settingsData.key_state!=="configured";
   for(const id of ["stt","llm","tts","save-models"])byId(id).disabled=blocked;
  }
  function voiceState(){
@@ -128,7 +129,7 @@
  function checkedTime(value){return value.replace("T"," ")+" (время Екатеринбурга)";}
  function renderConnection(data){
   if(data.key_state==="configured"&&data.checked_at){
-   setStatus("connection-status","success","API-ключ действителен по последней успешной проверке: "+checkedTime(data.checked_at)+". Модели ещё не проверялись.");
+   setStatus("connection-status","success","API-ключ действителен по последней успешной проверке: "+checkedTime(data.checked_at)+". Проверка ключа не подтверждает совместимость моделей.");
   }else if(data.key_state==="unavailable"){
    setStatus("connection-status","error","Проверка недоступна: не удалось прочитать защищённый ключ.");
   }else{
@@ -144,6 +145,7 @@
    voiceState();
   }
   if(action!=="models")renderConnection(data);
+  if(action==="key"){setStatus("probe-status","idle","После изменения ключа требуется новая проверка совместимости.");byId("probe-text").textContent="";byId("probe-cost").textContent="";}
   // A different action must not make an unsuccessful key check look fresh.
   if(action!=="models"||byId("connection-status").dataset.state!=="error"){
    byId("key-usage").textContent=rub(data.key_usage_rub);
@@ -176,7 +178,7 @@
     if(payload.data.key_state!=="configured"||!payload.data.checked_at){
      checkFailed("Сервер не подтвердил действительность ключа.");return false;
     }
-    setStatus(statusId,"success","Подключение успешно. API-ключ действителен. Проверено: "+checkedTime(payload.data.checked_at)+". Модели ещё не проверялись.");
+    setStatus(statusId,"success","Подключение успешно. API-ключ действителен. Проверено: "+checkedTime(payload.data.checked_at)+". Проверка ключа не подтверждает совместимость моделей.");
    }else if(action==="models"){
     setStatus(statusId,"success","Назначения моделей сохранены.");
    }else if(action==="read"){
@@ -209,6 +211,67 @@
  byId("save-models").addEventListener("click",()=>settingsRequest("models","PUT",{
   stt:byId("stt").value,llm:byId("llm").value,tts:byId("tts").value,voice:null
  }));
+ async function runLLMProbe(){
+  if(settingsBusy||!settingsData||settingsData.key_state!=="configured")return;
+  if(!window.confirm("Выполнить платную проверку DeepSeek? Два модельных запроса, при транспортной ошибке один повтор каждого. Расходы будут учтены в приложении."))return;
+  settingsBusy=true;controls();
+  setStatus("probe-status","pending","Подготавливаю проверку DeepSeek…");
+  byId("probe-text").textContent="";byId("probe-cost").textContent="";
+  let terminal=false;
+  try{
+   const probe_id=crypto.randomUUID().replaceAll("-","");
+   const response=await fetch("/api/settings/llm-probe",{method:"POST",cache:"no-store",
+    headers:{"Content-Type":"application/json"},body:JSON.stringify({confirm_paid:true,probe_id})});
+   if(!response.ok){
+    const body=await response.json();
+    throw Error(body.error?.message||"Сервер отклонил проверку.");
+   }
+   if(!response.body||!response.headers.get("content-type")?.startsWith("application/x-ndjson"))throw Error("Сервер не вернул поток проверки.");
+   const reader=response.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});
+   let buffer="";
+   const eventLine=line=>{
+    if(!line)return;
+    if(terminal)throw Error("Лишнее событие после завершения проверки.");
+    const event=JSON.parse(line);
+    if(event.type==="status"||event.type==="reset"){
+     if(event.type==="reset")byId("probe-text").textContent="";
+     setStatus("probe-status","pending",event.message);
+    }else if(event.type==="text"){
+     byId("probe-text").textContent=event.text;
+    }else if(event.type==="cost"){
+     settingsData.costs.llm=event.totals;
+     byId("llm-usage").textContent=costLabel(event.totals);
+     byId("probe-cost").textContent="Последняя попытка: "+(event.cost.cost_status==="actual"?rub(event.cost.cost_rub):"стоимость неизвестна")+
+      ". Всего по LLM в приложении: "+costLabel(event.totals)+". Общий расход по ключу обновляется отдельной проверкой подключения.";
+    }else if(event.type==="result"){
+     terminal=true;
+     byId("probe-text").textContent=event.text;
+     setStatus("probe-status",event.all_costs_actual?"success":"error",
+      "Tool Calling, MCP и JSON подтверждены; обновлений текста: "+event.text_updates+
+      ", модельных попыток: "+event.calls+". "+(event.all_costs_actual?"Стоимость подтверждена.":"Не все расходы подтверждены, финансовый Gate открыт."));
+    }else if(event.type==="error"){
+     terminal=true;byId("probe-text").textContent="";
+     setStatus("probe-status","error",event.code+": "+event.message);
+    }else throw Error("Неизвестный тип события проверки.");
+   };
+   try{
+    while(true){
+     const {value,done}=await reader.read();
+     if(done){buffer+=decoder.decode();break;}
+     buffer+=decoder.decode(value,{stream:true});
+     if(buffer.length>262144)throw Error("Слишком большой ответ проверки.");
+     const parts=buffer.split("\n");buffer=parts.pop();
+     for(const line of parts)eventLine(line);
+    }
+    if(buffer.trim())eventLine(buffer);
+    if(!terminal)throw Error("Поток завершился без результата. Не повторяйте автоматически.");
+   }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+  }catch(error){
+   byId("probe-text").textContent="";
+   setStatus("probe-status","error","Проверка не подтверждена. "+(error.message||"Неизвестная ошибка.")+" При неизвестном результате сначала проверьте расходы.");
+  }finally{settingsBusy=false;controls();}
+ }
+ byId("llm-probe").addEventListener("click",runLLMProbe);
  byId("tts").addEventListener("change",()=>{
   voiceState();
   setStatus("models-status","idle","Выбор изменён. Нажмите «Сохранить назначения».");

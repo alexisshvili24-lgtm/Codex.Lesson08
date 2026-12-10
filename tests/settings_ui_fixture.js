@@ -13,7 +13,7 @@
   model_calls_enabled:false
  });
  const server=initial(), calls=[];
- let failCheck=false, failTransport=false, pending=null, holdCheck=false, failModels=false;
+ let failCheck=false, failTransport=false, pending=null, holdCheck=false, failModels=false, consent=true, releaseProbe=null;
  const copy=v=>JSON.parse(JSON.stringify(v));
  const reply=(ok,data)=>({ok,json:async()=>ok?{ok:true,data:copy(data)}:{ok:false,error:{message:data}}});
  window.fetch=async (url,options={})=>{
@@ -51,9 +51,25 @@
    for(const role of ["stt","llm","tts"])server.costs[role].total_rub="0";
    return reply(true,server);
   }
+  if(url==="/api/settings/llm-probe"&&method==="POST"){
+   const input=JSON.parse(options.body);
+   if(input.confirm_paid!==true||!/^[a-f0-9]{32}$/.test(input.probe_id))throw Error("Invalid consent or probe ID");
+   let index=0;
+   const packet=event=>({done:false,value:new TextEncoder().encode(JSON.stringify(event)+"\n")});
+   return {ok:true,headers:{get:()=>"application/x-ndjson"},body:{getReader:()=>({
+    async read(){
+     switch(index++){
+      case 0:return packet({type:"text",text:"Ресторан открыт"});
+      case 1:await new Promise(resolve=>{releaseProbe=resolve;});return packet({type:"cost",cost:{cost_status:"actual",cost_rub:"0.02"},totals:{total_rub:"0.03",unknown_count:0,estimated_rub:"0"}});
+      case 2:return packet({type:"result",text:"Ресторан открыт с 12:00 до 24:00.",all_costs_actual:true,text_updates:2,calls:2});
+      default:return {done:true};
+     }
+    },cancel:async()=>{},releaseLock:()=>{}
+   })}};
+  }
   throw Error("Unexpected fixture route");
  };
- window.confirm=()=>true;
+ window.confirm=()=>consent;
  const el=id=>document.getElementById(id);
  const nav=name=>document.querySelector('.pages button[data-view="'+name+'"]');
  const reads=()=>calls.filter(x=>x.url==="/api/settings"&&x.method==="GET").length;
@@ -165,6 +181,22 @@
    el("new-chat").click();await idle();
    assert(el("chat-title").textContent==="Новый диалог","new chat broken");
    assert(checks()===6,"unexpected number of provider check calls");
+  });
+  await step("paid probe explicit consent and live partial output",async()=>{
+   nav("settings").click();await idle();
+   assert(count("/api/settings/llm-probe","POST")===0,"implicit paid request");
+   assert(!el("llm-probe").disabled,"configured key did not enable probe");
+   consent=false;el("llm-probe").click();await idle();
+   assert(count("/api/settings/llm-probe","POST")===0,"declined payment still called provider");
+   consent=true;const checkBefore=checks(),draft=el("tts").value;
+   el("llm-probe").click();await idle();status("probe-status","pending");
+   assert(el("llm-probe").disabled&&el("delete-key").disabled,"pending probe permits duplicate or key change");
+   visibleText("probe-text","Ресторан открыт");
+   assert(typeof releaseProbe==="function","partial output did not arrive before final");
+   releaseProbe();releaseProbe=null;await idle();
+   status("probe-status","success");visibleText("probe-text","24:00");visibleText("llm-usage","0,03 ₽");
+   assert(count("/api/settings/llm-probe","POST")===1&&checks()===checkBefore,"unexpected duplicate or key check");
+   assert(el("tts").value===draft&&!el("llm-probe").disabled,"draft lost or controls blocked");
   });
   return named;
  }

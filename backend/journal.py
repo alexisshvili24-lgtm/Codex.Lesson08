@@ -28,6 +28,7 @@ CREDENTIAL_TEXT = re.compile(
     r"(?i)\b(?:bearer|basic)\s+[A-Za-z0-9._~+/\-=]+"
     r"|\b(?:api[_ -]?key|password|token|secret|encryption[_ -]?key)\s*[:=]\s*[^\s,;\"']+"
     r"|\bsk-[A-Za-z0-9_-]{8,}"
+    r"|\bpza_[A-Za-z0-9._~+/\-=]{8,}"
     r"|-----BEGIN [^-]+PRIVATE KEY-----[\s\S]*?-----END [^-]+PRIVATE KEY-----"
 )
 
