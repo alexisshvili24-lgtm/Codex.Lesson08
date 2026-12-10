@@ -1,0 +1,22 @@
+RUNNER Python 3.14.10, deadline 240s
+RUNNER: loading tests
+RUNNER: discovered 1 cases
+test_llm_probe (unittest.loader._FailedTest.test_llm_probe) ... ERROR
+
+======================================================================
+ERROR: test_llm_probe (unittest.loader._FailedTest.test_llm_probe)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_llm_probe
+Traceback (most recent call last):
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\loader.py", line 141, in loadTestsFromName
+    module = __import__(module_name)
+  File "D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\managed-task-15\tests\test_llm_probe.py", line 15, in <module>
+    import httpx
+ModuleNotFoundError: No module named 'httpx'
+
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (errors=1)
+EXIT_CODE=1
