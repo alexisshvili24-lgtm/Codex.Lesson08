@@ -1,0 +1,19 @@
+TEMP_ROOT=<external-temp-root>
+SERVER_PID=15532
+BIND=127.0.0.1:8768
+HEALTH=200 stage=6 external_calls=False
+SETTINGS=200 key_state=absent
+DIALOGS_BEFORE=200 count=0
+DIALOG_CREATE=200 id_present=True proposal_present=False reservation_present=False costs=0
+DIALOG_GET=200 same_id=True proposal_present=False reservation_present=False
+PROMPT=200 body_bytes=999
+SCHEDULE=200
+PRIVATE=/api/reservations status=404
+PRIVATE=/api/mcp status=404
+PRIVATE=/data/restaurant.sqlite3 status=404
+PRIVATE=/.bridge/project_context.json status=404
+ASSET=/ status=200 cache=no-store, max-age=0 sha_match=True
+ASSET=/styles.css status=200 cache=no-store, max-age=0 sha_match=True
+ASSET=/app.js status=200 cache=no-store, max-age=0 sha_match=True
+NO_VALID_TURN_SUBMITTED; NO_PROVIDER_REQUESTS
+INITIAL_ATTEMPT=ordinary PowerShell session to independently started loopback server timed out; no live response inferred. A single elevated loopback request to that separately launched process also timed out. The task-permitted elevated verification then started its own server and issued the local requests within the same session; all listed checks passed. No external host was contacted.

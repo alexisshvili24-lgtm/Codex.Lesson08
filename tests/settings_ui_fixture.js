@@ -10,10 +10,15 @@
   provider:"polza",key_state:"absent",key_mask:null,key_usage_rub:null,checked_at:null,
   models:{stt:"ai-sage/gigaam-v3",llm:"deepseek/deepseek-v4.1-flash",tts:"off",voice:null},
   costs:Object.fromEntries(["stt","llm","tts"].map(role=>[role,{total_rub:role==="tts"?"0":null,unknown_count:0,estimated_rub:"0"}])),
-  model_calls_enabled:false
+  model_calls_enabled:true
  });
  const server=initial(), calls=[];
- let failCheck=false, failTransport=false, pending=null, holdCheck=false, failModels=false;
+ const zero=()=>({actual_rub:"0",estimated_rub:"0",total_rub:"0",unknown_count:0,count:0});
+ const emptySlots=()=>({name:null,guests:null,weekday:null,day_offset:null,start_hour:null,end_hour:null,duration_hours:null});
+ const dialogs=[{id:"a".repeat(32),title:"Столик на среду",slots:{...emptySlots(),weekday:2,day_offset:1,guests:4,start_hour:18,end_hour:20,duration_hours:2},
+  availability_checked:true,reservation:null,costs:zero(),turns:[{turn_id:"b".repeat(32),user_text:"Столик на среду",reply_text:"Учебная синтетическая реплика",state:"completed",error_code:null}]}];
+ let prompt="Первоначальный учебный промпт",releaseTurn=null,failTurn=false,turnKeyError=null,bookingFlow=false;
+ let failCheck=false, failTransport=false, pending=null, holdCheck=false, failModels=false, consent=true, releaseProbe=null;
  const copy=v=>JSON.parse(JSON.stringify(v));
  const reply=(ok,data)=>({ok,json:async()=>ok?{ok:true,data:copy(data)}:{ok:false,error:{message:data}}});
  window.fetch=async (url,options={})=>{
@@ -22,6 +27,79 @@
   if(url.startsWith("/api/schedule?")){
    const weekday=Number(new URLSearchParams(url.split("?")[1]).get("weekday"));
    return reply(true,{weekday,tables:[],start_hour:null,selected_table_id:null});
+  }
+  if(url==="/api/dialogs"&&method==="GET")return reply(true,dialogs.map(d=>({id:d.id,title:d.title})));
+  if(url==="/api/dialogs"&&method==="POST"){
+   const d={id:crypto.randomUUID().replaceAll("-",""),title:"Новый диалог",slots:emptySlots(),availability_checked:false,reservation:null,costs:zero(),turns:[]};
+   dialogs.unshift(d);return reply(true,d);
+  }
+  if(url==="/api/dialogs/get"&&method==="POST"){
+   const d=dialogs.find(x=>x.id===JSON.parse(options.body).dialog_id);
+   return d?reply(true,d):reply(false,"Диалог не найден.");
+  }
+  if(url==="/api/prompt"&&method==="GET")return reply(true,{text:prompt});
+  if(url==="/api/prompt"&&method==="PUT"){
+   prompt=JSON.parse(options.body).text;return reply(true,{text:prompt});
+  }
+  if(url==="/api/dialogs/turn"&&method==="POST"){
+   const data=JSON.parse(options.body),d=dialogs.find(x=>x.id===data.dialog_id);
+   if(!d||!data.text||!data.turn_id)throw Error("Invalid dialog POST");
+   const confirming=bookingFlow&&data.text==="Подтверждаю";
+   if(bookingFlow&&confirming&&(!d.proposal||data.proposal_id!==d.proposal.id))throw Error("Missing exact proposal ID");
+   if(bookingFlow&&!confirming&&data.proposal_id!==null)throw Error("New dialog reused an old proposal ID");
+   const t={turn_id:data.turn_id,user_text:data.text,reply_text:null,state:"pending",error_code:null};
+   d.turns.push(t);d.title=data.text.slice(0,80);
+   let index=0;
+   const packet=event=>({done:false,value:new TextEncoder().encode(JSON.stringify(event)+"\n")});
+   return {ok:true,headers:{get:()=>"application/x-ndjson"},body:{getReader:()=>({
+    async read(){
+     switch(index++){
+      case 0:return packet({type:"accepted",turn_id:data.turn_id});
+      case 1:
+       if(turnKeyError==="KEY_MISSING"){
+        t.state="error";t.error_code=turnKeyError;index=5;
+        return packet({type:"error",code:turnKeyError,message:"API-ключ не настроен."});
+       }
+       return packet({type:"status",message:"Проверяю расписание…"});
+      case 2:
+       if(turnKeyError==="LLM_INVALID_KEY"){
+        d.costs={...zero(),unknown_count:1,count:1};
+        return packet({type:"cost",dialog_cost:copy(d.costs),totals:copy(d.costs)});
+       }
+       const amount=confirming?"0.02":"0.01";
+       d.costs={...zero(),actual_rub:amount,total_rub:amount,count:confirming?2:1};
+       return packet({type:"cost",dialog_cost:copy(d.costs),totals:copy(d.costs)});
+      case 3:
+       if(turnKeyError==="LLM_INVALID_KEY"){
+        t.state="error";t.error_code=turnKeyError;index=5;
+        return packet({type:"error",code:turnKeyError,message:"Polza отклонила API-ключ."});
+       }
+       return packet({type:"text",text:"Уточните"});
+      case 4:await new Promise(resolve=>{releaseTurn=resolve;});
+       if(failTurn){t.state="error";t.error_code="LLM_FORMAT";return packet({type:"error",code:"LLM_FORMAT",message:"Синтетическая ошибка."});}
+       t.state="completed";
+       if(bookingFlow){
+        const args={name:"Анна",guests:4,weekday:4,day_offset:1,start_hour:21,end_hour:22,table_id:"table_4"};
+        if(confirming){
+         d.reservation={...args,reservation_id:21,status:"active"};d.proposal=null;
+         // Real UI must show authoritative reservation even if slots are stale.
+         d.slots=emptySlots();d.availability_checked=false;
+         t.reply_text="Бронь №21 создана.";
+        }else{
+         d.slots={...emptySlots(),name:args.name,guests:args.guests,weekday:args.weekday,day_offset:args.day_offset,
+          start_hour:args.start_hour,end_hour:args.end_hour,duration_hours:1};
+         d.proposal={id:"d".repeat(32),arguments:args,expires_at:"2026-12-10T10:15:00+05:00"};
+         d.availability_checked=true;
+         t.reply_text="Предлагаю бронь: Анна, пятница, 21:00–22:00. Бронь ещё не создана. Подтвердите словом «Подтверждаю».";
+        }
+       }else{
+        t.reply_text="Уточните время визита.";d.slots={...emptySlots(),weekday:4,day_offset:1,guests:4};
+       }
+       return packet({type:"result",dialog:copy(d),text_updates:2});
+      default:return {done:true};
+     }
+    },cancel:async()=>{},releaseLock:()=>{}
+   })}};
   }
   if(url==="/api/settings"&&method==="GET")return reply(true,server);
   if(url==="/api/settings/key"&&method==="PUT"){
@@ -51,9 +129,25 @@
    for(const role of ["stt","llm","tts"])server.costs[role].total_rub="0";
    return reply(true,server);
   }
+  if(url==="/api/settings/llm-probe"&&method==="POST"){
+   const input=JSON.parse(options.body);
+   if(input.confirm_paid!==true||!/^[a-f0-9]{32}$/.test(input.probe_id))throw Error("Invalid consent or probe ID");
+   let index=0;
+   const packet=event=>({done:false,value:new TextEncoder().encode(JSON.stringify(event)+"\n")});
+   return {ok:true,headers:{get:()=>"application/x-ndjson"},body:{getReader:()=>({
+    async read(){
+     switch(index++){
+      case 0:return packet({type:"text",text:"Ресторан открыт"});
+      case 1:await new Promise(resolve=>{releaseProbe=resolve;});return packet({type:"cost",cost:{cost_status:"actual",cost_rub:"0.02"},totals:{total_rub:"0.03",unknown_count:0,estimated_rub:"0"}});
+      case 2:return packet({type:"result",text:"Ресторан открыт с 12:00 до 24:00.",all_costs_actual:true,text_updates:2,calls:2});
+      default:return {done:true};
+     }
+    },cancel:async()=>{},releaseLock:()=>{}
+   })}};
+  }
   throw Error("Unexpected fixture route");
  };
- window.confirm=()=>true;
+ window.confirm=()=>consent;
  const el=id=>document.getElementById(id);
  const nav=name=>document.querySelector('.pages button[data-view="'+name+'"]');
  const reads=()=>calls.filter(x=>x.url==="/api/settings"&&x.method==="GET").length;
@@ -165,6 +259,123 @@
    el("new-chat").click();await idle();
    assert(el("chat-title").textContent==="Новый диалог","new chat broken");
    assert(checks()===6,"unexpected number of provider check calls");
+  });
+  await step("paid probe explicit consent and live partial output",async()=>{
+   nav("settings").click();await idle();
+   assert(count("/api/settings/llm-probe","POST")===0,"implicit paid request");
+   assert(!el("llm-probe").disabled,"configured key did not enable probe");
+   consent=false;el("llm-probe").click();await idle();
+   assert(count("/api/settings/llm-probe","POST")===0,"declined payment still called provider");
+   consent=true;const checkBefore=checks(),draft=el("tts").value;
+   el("llm-probe").click();await idle();status("probe-status","pending");
+   assert(el("llm-probe").disabled&&el("delete-key").disabled,"pending probe permits duplicate or key change");
+   visibleText("probe-text","Ресторан открыт");
+   assert(typeof releaseProbe==="function","partial output did not arrive before final");
+   releaseProbe();releaseProbe=null;await idle();
+   status("probe-status","success");visibleText("probe-text","24:00");visibleText("llm-usage","0,03 ₽");
+   assert(count("/api/settings/llm-probe","POST")===1&&checks()===checkBefore,"unexpected duplicate or key check");
+   assert(el("tts").value===draft&&!el("llm-probe").disabled,"draft lost or controls blocked");
+  });
+  await step("global prompt save and reload without model call",async()=>{
+   nav("prompt").click();await idle();
+   assert(el("prompt-text").value==="Первоначальный учебный промпт","prompt not loaded");
+   el("prompt-text").value="Изменённый учебный промпт";
+   el("prompt-text").dispatchEvent(new Event("input",{bubbles:true}));
+   el("save-prompt").click();await idle();status("prompt-status","success");
+   nav("settings").click();await idle();nav("prompt").click();await idle();
+   assert(el("prompt-text").value==="Изменённый учебный промпт","saved prompt not restored");
+   assert(count("/api/dialogs/turn","POST")===0,"prompt caused paid call");
+  });
+  await step("real dialog submit stream cost and isolation",async()=>{
+   el("chat-list").children[0].click();await idle();
+   const before=count("/api/dialogs/turn","POST");
+   el("message").value="Завтра на четверых";
+   el("message").dispatchEvent(new Event("input",{bubbles:true}));
+   assert(!el("send").disabled,"typed message not enabled");
+   el("composer").dispatchEvent(new Event("submit",{bubbles:true}));await idle();
+   assert(count("/api/dialogs/turn","POST")===before+1,"message not sent exactly once");
+   assert(el("message").value===""&&el("send").disabled&&el("new-chat").disabled,"pending turn not isolated");
+   visibleText("messages","Уточните");
+   visibleText("cost","0,01 ₽");
+   assert(typeof releaseTurn==="function","partial text not received before completion");
+   releaseTurn();releaseTurn=null;await idle();
+   visibleText("messages","Уточните время визита.");visibleText("booking","Пятница");
+   assert(!el("message").disabled,"composer not restored");
+   const title=el("chat-title").textContent;
+   el("new-chat").click();await idle();
+   assert(el("chat-title").textContent==="Новый диалог"&&!el("messages").textContent.includes("Уточните время"),"new dialog reused state");
+   assert(el("cost").textContent==="0,00 ₽","new dialog reused cost");
+   el("chat-list").children[1].click();await idle();
+   assert(el("chat-title").textContent===title,"old dialog not restored");
+   visibleText("messages","Уточните время визита.");
+   visibleText("cost","0,01 ₽");
+  });
+  await step("turn error and durable history, no automatic paid replay",async()=>{
+   failTurn=true;
+   const before=count("/api/dialogs/turn","POST");
+   el("message").value="Ошибочная реплика";
+   el("message").dispatchEvent(new Event("input",{bubbles:true}));
+   el("composer").dispatchEvent(new Event("submit",{bubbles:true}));await idle();
+   assert(typeof releaseTurn==="function","synthetic stream not dispatched");
+   releaseTurn();releaseTurn=null;await idle();
+   visibleText("notice","LLM_FORMAT");visibleText("messages","Ошибочная реплика");visibleText("messages","LLM_FORMAT");
+   assert(!el("notice").textContent.includes("Проверьте подключение и API-ключ"),"non-key error misdiagnosed as credential failure");
+   assert(count("/api/dialogs/turn","POST")===before+1&&!el("message").disabled,"error retried or controls stuck");
+   failTurn=false;
+  });
+  for(const [code,reason,cost] of [
+   ["KEY_MISSING","API-ключ не настроен.","0,00 ₽"],
+   ["LLM_INVALID_KEY","Polza отклонила API-ключ.","неполный итог"]
+  ]){
+   await step("actual "+code+" error: guidance, persisted history, no replay",async()=>{
+    el("new-chat").click();await idle();
+    const before=count("/api/dialogs/turn","POST"),checksBefore=checks();
+    turnKeyError=code;
+    el("message").value="Проверка "+code;
+    el("message").dispatchEvent(new Event("input",{bubbles:true}));
+    el("composer").dispatchEvent(new Event("submit",{bubbles:true}));await idle();
+    const guidance="Проверьте подключение и API-ключ в разделе «Настройки».";
+    for(const id of ["notice","messages"]){
+     visibleText(id,"Ошибка LLM");visibleText(id,code);visibleText(id,reason);visibleText(id,guidance);
+     assert(!el(id).textContent.includes("Повторите отправку."),"unsafe resend recommendation");
+    }
+    visibleText("messages","Проверка "+code);visibleText("cost",cost);
+    assert(el("message").value===""&&!el("message").disabled&&el("send").disabled,"error did not restore empty composer");
+    assert(count("/api/dialogs/turn","POST")===before+1&&checks()===checksBefore,"unexpected replay or automatic provider check");
+    nav("settings").click();await idle();
+    assert(!el("settings").hidden,"settings inaccessible after key error");
+    el("chat-list").children[0].click();await idle();
+    visibleText("messages",code);visibleText("messages",reason);visibleText("messages",guidance);
+    assert(count("/api/dialogs/turn","POST")===before+1&&checks()===checksBefore,"opening saved history repeated a paid request");
+    turnKeyError=null;
+   });
+  }
+  await step("booking proposal ID, explicit confirmation and authoritative restored reservation",async()=>{
+   el("new-chat").click();await idle();
+   bookingFlow=true;
+   const before=count("/api/dialogs/turn","POST");
+   async function submit(text){
+    el("message").value=text;
+    el("message").dispatchEvent(new Event("input",{bubbles:true}));
+    el("composer").dispatchEvent(new Event("submit",{bubbles:true}));await idle();
+    assert(typeof releaseTurn==="function","synthetic stream not dispatched");
+    releaseTurn();releaseTurn=null;await idle();
+   }
+   await submit("Анна, завтра на четверых с 21 до 22");
+   visibleText("booking-status","Ожидает подтверждения");visibleText("messages","Бронь ещё не создана");
+   visibleText("booking","№ 2");visibleText("booking","Анна");
+   nav("settings").click();await idle();el("chat-list").children[0].click();await idle();
+   visibleText("booking-status","Ожидает подтверждения");
+   await submit("Подтверждаю");
+   visibleText("booking-status","Активная бронь №21");visibleText("booking","№ 2");
+   visibleText("booking","Анна");visibleText("booking","21:00");visibleText("messages","Бронь №21 создана.");
+   visibleText("cost","0,02 ₽");
+   assert(count("/api/dialogs/turn","POST")===before+2,"duplicate or missing confirmation POST");
+   el("new-chat").click();await idle();
+   assert(!el("booking-status").textContent.includes("Активная бронь"),"new dialog reused confirmed reservation");
+   el("chat-list").children[1].click();await idle();
+   visibleText("booking-status","Активная бронь №21");visibleText("booking","№ 2");
+   bookingFlow=false;
   });
   return named;
  }

@@ -1,0 +1,1 @@
+Auto-review rejected the network install of requirements.txt into the isolated temporary venv twice. The review stated that accessible user instructions did not explicitly approve network package installation. The task requested this one-off install, but after the repeated rejection no alternate route was used. Required project packages remain absent from system Python.

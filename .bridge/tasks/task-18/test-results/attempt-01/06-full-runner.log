@@ -1,0 +1,5 @@
+TEMP_ROOT=<external-temp-root>
+PYTHON=D:\Programming\lessons\Codex\lesson08-test-runtime\.venv\Scripts\python.exe
+COMMAND=tests/run_suite.py --timeout 300
+ELAPSED_SECONDS=59.95
+EXIT_CODE=0

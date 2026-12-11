@@ -11,22 +11,22 @@
 <a class="skip" href="#main">К содержимому</a>
 <div class="shell" id="app-shell" data-view="chat">
 <aside class="sidebar" aria-label="Навигация">
-<div class="brand"><span class="mark" aria-hidden="true">R</span><div><strong>Ресторан AI</strong><small>Учебный агент · этап 2</small></div></div>
+<div class="brand"><span class="mark" aria-hidden="true">R</span><div><strong>Ресторан AI</strong><small>Учебный агент · этап 5</small></div></div>
 <button type="button" class="primary" id="new-chat">＋ Новый диалог</button>
 <nav class="history" aria-label="История диалогов"><h2 class="overline">Диалоги</h2><div id="chat-list" class="chat-list"></div></nav>
 <nav class="pages" aria-label="Разделы"><button type="button" data-view="prompt">Промпт</button><button type="button" data-view="settings">Настройки</button></nav>
 </aside>
 <main id="main">
 <section id="chat" class="view chat" aria-labelledby="chat-title">
-<header class="header"><div><p class="overline">Диалог</p><h1 id="chat-title" tabindex="-1">Столик на среду</h1></div><span class="tag" id="connection">Модели не подключены</span></header>
-<div class="session"><span id="session-state" role="status">Голосовой сеанс не начат</span><div class="actions"><button type="button" id="start-session">Начать сеанс</button><button type="button" id="end-session" disabled>Завершить сеанс</button></div></div>
+<header class="header"><div><p class="overline">Диалог</p><h1 id="chat-title" tabindex="-1">Диалоги</h1></div><span class="tag" id="connection">DeepSeek · текст</span></header>
+<div class="session"><span id="session-state" role="status">Голосовой режим будет подключён позже</span><div class="actions"><button type="button" id="start-session" disabled>Начать сеанс</button><button type="button" id="end-session" disabled>Завершить сеанс</button></div></div>
 <div class="messages" id="messages" aria-live="polite"></div>
 <div class="composer-area">
-<p id="notice" role="status" class="muted">Демонстрационные данные. Реальные запросы и запись звука отключены.</p>
+<p id="notice" role="status" class="muted">Загружаю сохранённые диалоги. Отправка текста вызывает платный API.</p>
 <form id="composer" class="composer">
 <label class="sr-only" for="message">Сообщение агенту</label>
-<textarea id="message" rows="2" placeholder="Напишите сообщение…"></textarea>
-<button type="button" class="icon-button" id="mic" aria-label="Микрофон" title="Микрофон (макет)">
+<textarea id="message" rows="2" maxlength="4000" disabled placeholder="Напишите сообщение…"></textarea>
+<button type="button" class="icon-button" id="mic" aria-label="Микрофон" title="Микрофон подключается на этапе 9" disabled>
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/></svg>
 </button>
 <button type="submit" class="primary icon-button" id="send" aria-label="Отправить" title="Отправить" disabled>
@@ -36,12 +36,12 @@
 </div>
 </section>
 <section id="prompt" class="view" aria-labelledby="prompt-title" hidden>
-<header class="header"><div><p class="overline">Настройки агента</p><h1 id="prompt-title" tabindex="-1">Системный промпт</h1></div><span class="tag">Макет</span></header>
-<div class="form-page"><p class="muted">Один глобальный промпт для всех диалогов. Сохранение пока не подключено.</p>
-<label for="prompt-text">Инструкция DeepSeek</label><textarea id="prompt-text" rows="15">Ты — администратор учебного ресторана. Уточняй параметры визита. Не подтверждай доступность и бронирование без результата MCP. Перед созданием брони получи явное подтверждение гостя.</textarea><button type="button" class="primary" disabled>Сохранить промпт</button></div>
+<header class="header"><div><p class="overline">Настройки агента</p><h1 id="prompt-title" tabindex="-1">Системный промпт</h1></div><span class="tag">Общий для всех диалогов</span></header>
+<div class="form-page"><p class="muted">Один глобальный промпт для всех диалогов. Следующие сообщения используют сохранённую версию. Не вводите секреты. Правила безопасности и подтверждённые факты MCP не изменяются промптом.</p>
+<label for="prompt-text">Инструкция DeepSeek</label><textarea id="prompt-text" rows="15" maxlength="12000" disabled></textarea><button id="save-prompt" type="button" class="primary" disabled>Сохранить промпт</button><p id="prompt-status" class="operation-status" data-state="idle" role="status" aria-live="polite"></p></div>
 </section>
 <section id="settings" class="view" aria-labelledby="settings-title" hidden>
-<header class="header"><div><p class="overline">Провайдер и модели</p><h1 id="settings-title" tabindex="-1">Настройки</h1></div><span class="tag">Этап 4</span></header>
+<header class="header"><div><p class="overline">Провайдер и модели</p><h1 id="settings-title" tabindex="-1">Настройки</h1></div><span class="tag">Этап 5 · проверка LLM</span></header>
 <div class="form-page"><p class="muted">Данные и настройки общие. Перед передачей публичного экземпляра удалите личный API-ключ. Любой посетитель публичного стенда сможет использовать установленный ключ после подключения моделей.</p>
 <section class="card"><h2>Подключение</h2>
 <label for="provider">Провайдер</label><select id="provider"><option value="polza">Polza.ai</option></select>
@@ -51,13 +51,20 @@
 <p id="settings-status" class="operation-status" data-state="idle" role="status" aria-live="polite" aria-atomic="true"></p>
 <p id="connection-status" class="operation-status" data-state="idle" role="status" aria-live="polite" aria-atomic="true">Подключение ещё не проверено.</p>
 <p class="muted">Проверка отправляет запрос сведений о ключе в Polza, без генерации модели. Сохранение и удаление сами по себе не обращаются к провайдеру.</p></section>
+<section class="card"><h2>Совместимость DeepSeek · этап 5</h2>
+<p class="muted">Отдельная платная проверка: два запроса к DeepSeek, реальный локальный MCP и потоковый JSON. При транспортном сбое допускается один повтор каждого запроса. Проверка не создаёт брони и не передаёт пользовательские данные. Обычная проверка API-ключа по-прежнему не вызывает модель.</p>
+<div class="actions"><button type="button" id="llm-probe" aria-describedby="probe-status" disabled>Проверить DeepSeek (платно)</button></div>
+<p id="probe-status" class="operation-status" data-state="idle" role="status" aria-live="polite" aria-atomic="true">Совместимость ещё не подтверждена.</p>
+<p id="probe-text" class="muted" aria-label="Потоковый ответ DeepSeek"></p>
+<p id="probe-cost" class="muted" aria-live="polite"></p>
+</section>
 <section class="card"><h2>Назначения моделей</h2>
 <label for="mode">Режим</label><select id="mode" disabled><option>Каскад STT → LLM → TTS</option><option>Realtime — будет добавлено позже</option></select>
 <label for="stt">STT</label><select id="stt" disabled><option value="ai-sage/gigaam-v3">GigaAM-v3</option></select>
 <label for="llm">LLM</label><select id="llm" disabled><option value="deepseek/deepseek-v4.1-flash">DeepSeek Flash (V4.1)</option></select>
 <label for="tts">TTS</label><select id="tts" disabled><option value="off">Отключить озвучивание агента</option><option value="flash">Gemini Flash TTS (3.8)</option><option value="lite">Gemini Flash Lite TTS (3.8)</option><option value="mai">Microsoft MAI-Voice-2-Flash</option></select>
 <label for="voice">Голос TTS</label><select id="voice" disabled><option>Озвучивание отключено</option></select>
-<p class="muted" id="model-note">Вызовы моделей пока отключены. Голоса появятся после проверки совместимости на этапе TTS.</p>
+<p class="muted" id="model-note">Текстовый диалог работает через DeepSeek. STT и TTS появятся на следующих этапах.</p>
 <div class="actions"><button id="save-models" aria-describedby="models-status" disabled type="button">Сохранить назначения</button></div>
 <p id="models-status" class="operation-status" data-state="idle" role="status" aria-live="polite" aria-atomic="true">Назначения ещё не загружены.</p></section>
 <section class="card"><h2>Расходы</h2><dl class="facts"><div><dt>Накопленные расходы по ключу · Polza</dt><dd id="key-usage">—</dd></div><div><dt>Выбранная STT · приложение</dt><dd id="stt-usage">—</dd></div><div><dt>Выбранная LLM · приложение</dt><dd id="llm-usage">—</dd></div><div><dt>Выбранная TTS · приложение</dt><dd id="tts-usage">—</dd></div></dl><p id="usage-note" class="muted">Сведения о расходе по ключу обновляются при проверке подключения и могут включать другие приложения.</p></section>
@@ -65,11 +72,10 @@
 </div></section>
 </main>
 <aside class="context" id="context-panel" aria-label="Контекст бронирования">
-<section class="context-block"><p class="overline">Текущий диалог</p><h2>Бронирование</h2><p id="booking-status" class="tag">Ожидает подтверждения</p><dl id="booking" class="facts"></dl></section>
-<section class="context-block cost"><span>Стоимость диалога · пример</span><strong id="cost">0,02 ₽</strong></section>
-<section class="context-block"><p class="overline" id="schedule-day">Среда</p><h2>Расписание</h2><p class="muted" id="schedule-caption" role="status"></p><div id="schedule"></div></section>
-<details class="context-block"><summary>Примеры состояний интерфейса</summary><label for="preview-state">Статус (только макет)</label><select id="preview-state">
-<option value="ready">Готов к вводу</option><option value="recording">Записываю…</option><option value="stt">Распознаю речь…</option><option value="llm">Обрабатываю запрос…</option><option value="mcp">Проверяю расписание…</option><option value="reply">Подготавливаю ответ…</option><option value="tts">Озвучиваю ответ…</option><option value="ended">Разговор завершён</option><option value="error">Ошибка LLM</option></select><p class="muted">Переключает только пример индикации, без вызова моделей.</p></details>
+<section class="context-block"><p class="overline">Текущий диалог</p><h2>Бронирование</h2><p id="booking-status" class="tag">Нет новой брони</p><dl id="booking" class="facts"></dl></section>
+<section class="context-block cost"><span>Стоимость диалога</span><strong id="cost">—</strong></section>
+<section class="context-block"><p class="overline" id="schedule-day">День не указан</p><h2>Расписание</h2><p class="muted" id="schedule-caption" role="status"></p><div id="schedule"></div></section>
+
 </aside>
 </div>
 </body></html>

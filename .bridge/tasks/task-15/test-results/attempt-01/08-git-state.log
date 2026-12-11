@@ -1,0 +1,49 @@
+HEAD=805408a691d56658608d9bcc958b664dcd94b7f2
+EXPECTED_HEAD=805408a691d56658608d9bcc958b664dcd94b7f2
+BASE_ANCESTRY_EXIT=0
+TASK14_REPORT_ANCESTRY_EXIT=0
+DIFF_FROM_BASE:
+M	.bridge/project_memory.md
+A	.bridge/tasks/task-15/run.json
+A	.bridge/tasks/task-15/task.md
+M	README.md
+M	app.js
+M	backend/journal.py
+A	backend/llm_probe.py
+A	backend/llm_stream.py
+M	backend/main.py
+M	backend/settings.py
+A	docs/LLM.md
+M	docs/LOGGING.md
+M	docs/PLAN.md
+M	index.html
+M	requirements.txt
+M	tests/run_settings_ui_node.js
+M	tests/settings_ui_fixture.js
+M	tests/test_backend.py
+A	tests/test_llm_probe.py
+M	tests/test_static_ui.py
+PROTECTED_DIFF_FROM_BASE:
+NONE
+PRIOR_TASKS_DIFF_FROM_BASE:
+NONE
+DB_SCHEMA_MCP_DIFF_FROM_BASE:
+NONE
+RUN_CONTRACT=True
+LAUNCH_STOP_MATCH_TASK14=True
+STATUS_AFTER_CHECKS:
+?? .bridge/tasks/task-15/test-results/attempt-01/01-fixture-html.log
+?? .bridge/tasks/task-15/test-results/attempt-01/02-fixture-dom.log
+?? .bridge/tasks/task-15/test-results/attempt-01/03-node-version.log
+?? .bridge/tasks/task-15/test-results/attempt-01/04-node-ui-tests.log
+?? .bridge/tasks/task-15/test-results/attempt-01/05-python-environment.log
+?? .bridge/tasks/task-15/test-results/attempt-01/06-runner-probe.log
+?? .bridge/tasks/task-15/test-results/attempt-01/07-static-ui-tests.log
+?? .bridge/tasks/task-15/test-results/attempt-01/08-git-state.log
+?? .bridge/tasks/task-15/test-results/attempt-01/09-llm-probe-tests.log
+?? .bridge/tasks/task-15/test-results/attempt-01/10-full-runner.log
+?? .bridge/tasks/task-15/test-results/attempt-01/11-unittest-discovery.log
+WORKTREE_DIFF:
+NONE
+CACHED_DIFF:
+NONE
