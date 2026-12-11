@@ -1,0 +1,10 @@
+HEAD=113ecfa82c1da7e39d898332c4d3e3b76119e3c4
+EXPECTED_HEAD=113ecfa82c1da7e39d898332c4d3e3b76119e3c4
+BASE_ANCESTOR_EXIT=0
+TASK19_ANCESTOR_EXIT=0
+DIFF_FROM_TASK19=M	.bridge/project_memory.md; A	.bridge/tasks/task-20/run.json; A	.bridge/tasks/task-20/task.md; M	README.md; M	app.js; M	backend/booking_tools.py; M	backend/database.py; M	backend/dialog_agent.py; M	backend/dialog_store.py; M	backend/main.py; M	backend/schema.py; M	docs/CHAT.md; M	docs/DATABASE.md; M	docs/LLM.md; M	docs/LOGGING.md; M	docs/MCP.md; M	docs/PLAN.md; M	tests/settings_ui_fixture.js; M	tests/test_backend.py; M	tests/test_dialog_agent.py
+PROTECTED_DIFF=
+RUN_JSON_task=20 branch=bridge/task-20 worktree=task-20 schema_version=1 launch_same_as_task19=True stop_same_as_task19=True
+STATUS_BEFORE_REPORT=?? .bridge/tasks/task-20/test-results/attempt-01/01-environment-preflight.log; ?? .bridge/tasks/task-20/test-results/attempt-01/02-runner-probe.log; ?? .bridge/tasks/task-20/test-results/attempt-01/03-dialog-target.log; ?? .bridge/tasks/task-20/test-results/attempt-01/04-mcp-target.log; ?? .bridge/tasks/task-20/test-results/attempt-01/05-full-runner.log; ?? .bridge/tasks/task-20/test-results/attempt-01/06-unittest-discovery.log; ?? .bridge/tasks/task-20/test-results/attempt-01/07-node-ui-tests.log; ?? .bridge/tasks/task-20/test-results/attempt-01/08-live-http.log; ?? .bridge/tasks/task-20/test-results/attempt-01/09-http-security.log; ?? .bridge/tasks/task-20/test-results/attempt-01/09b-http-security-corrected.log
+STAGED_DIFF=
+UNSTAGED_DIFF=

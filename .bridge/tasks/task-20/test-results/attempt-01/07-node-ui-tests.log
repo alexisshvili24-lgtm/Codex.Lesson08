@@ -1,0 +1,28 @@
+TEMP_ROOT=<external-temp-root>
+NODE=C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1208-852-0_26.1208.852.0_x64__3k8sg7r9htsxt\dependencies\node\bin\node.exe
+NODE_VERSION=v24.22.3
+COMMAND=D:\Programming\lessons\Codex\lesson08-test-runtime\.venv\Scripts\python.exe -B tests/build_settings_ui_fixture.py --output <unique-temp-html>
+Fixture prepared: html
+EXIT_CODE=0
+COMMAND=D:\Programming\lessons\Codex\lesson08-test-runtime\.venv\Scripts\python.exe -B tests/build_settings_ui_fixture.py --format dom-json --output <unique-temp-json>
+Fixture prepared: dom-json
+EXIT_CODE=0
+COMMAND=node tests/run_settings_ui_node.js <fixtureTree>
+DOM MODEL ONLY (no browser/network)
+PASS: navigation and initial settings load
+PASS: key focus, mouse click and input events
+PASS: TTS draft is not reset by bubbled clicks
+PASS: pending and successful explicit check
+PASS: model save and explicit navigation
+PASS: error statuses preserve draft and do not invent success
+PASS: replace/delete/re-add and navigation clears typed key
+PASS: chat and schedule regressions
+PASS: paid probe explicit consent and live partial output
+PASS: global prompt save and reload without model call
+PASS: real dialog submit stream cost and isolation
+PASS: turn error and durable history, no automatic paid replay
+PASS: actual KEY_MISSING error: guidance, persisted history, no replay
+PASS: actual LLM_INVALID_KEY error: guidance, persisted history, no replay
+PASS: booking proposal ID, explicit confirmation and authoritative restored reservation
+FAIL: booking-status missing expected message
+EXIT_CODE=1
