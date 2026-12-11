@@ -8,7 +8,7 @@ from urllib.parse import parse_qs
 
 from fastapi import FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException
 
@@ -21,8 +21,10 @@ from .journal import Journal, JournalUnavailable, error_location
 from .settings import SettingsService, SettingsError, KeyInput, ModelInput, EmptyInput
 from .secret_store import SecretUnavailable
 from .polza import ProviderError
+from .llm_probe import CompatibilityProbe, ProbeInput
+from .dialog_agent import DialogAgent, DialogInput, TurnInput, PromptInput
 
-ROUTES = {"/api/health", "/api/diagnostics/check", "/api/schedule", "/api/settings", "/api/settings/key", "/api/settings/models", "/api/settings/check"}
+ROUTES = {"/api/health", "/api/diagnostics/check", "/api/schedule", "/api/settings", "/api/settings/key", "/api/settings/models", "/api/settings/check", "/api/settings/llm-probe", "/api/dialogs", "/api/dialogs/get", "/api/dialogs/turn", "/api/prompt"}
 
 
 def failure(context, code, message, source="backend"):
@@ -49,7 +51,7 @@ def json_body(body):
 
 
 class AuditAPI:
-    """Bounded stage-1 JSON transport. SSE requires a separate streaming design."""
+    """Bounded JSON and explicitly allowed, audited NDJSON stream."""
     def __init__(self, app, journal, config):
         self.app, self.journal, self.config = app, journal, config
 
@@ -97,10 +99,10 @@ class AuditAPI:
         }
         # Even invalid or extra fields at the credential boundary may
         # contain secrets. Never log their values, including query strings.
-        if path.startswith("/api/settings"):
-            logged_request["query"] = {"omitted": "settings_query"}
+        if path.startswith(("/api/settings","/api/dialogs","/api/prompt")):
+            logged_request["query"] = {"omitted": "settings_query" if path.startswith("/api/settings") else "protected_query"}
             if body:
-                logged_request["body"] = {"omitted": "sensitive_settings_input", "size_bytes": size}
+                logged_request["body"] = {"omitted": "sensitive_settings_input" if path.startswith("/api/settings") else "unvalidated_dialog_input", "size_bytes": size}
             origin = headers.get(b"origin")
             host = headers.get(b"host")
             # Until the explicitly planned VPS deployment this endpoint
@@ -138,8 +140,65 @@ class AuditAPI:
                 return {"type": "http.request", "body": bytes(body), "more_body": False}
             return await receive()
 
+        # Only the explicitly declared integration probe may stream. The
+        # ordinary JSON API retains its fail-closed buffered response design.
+        stream_started = False
+        stream_terminal = None
+        stream_final_sent = False
+        stream_failed = False
         async def collect(msg):
+            nonlocal stream_started, stream_terminal, stream_failed, stream_final_sent
+            if msg["type"]=="http.response.start" and path in ("/api/settings/llm-probe","/api/dialogs/turn"):
+                content_type=dict(msg.get("headers",[])).get(b"content-type",b"")
+                if content_type.startswith(b"application/x-ndjson"):
+                    self.journal.write(level="INFO",component="http",operation=route,step="stream_start",
+                        context=ctx,result="started",response={"status":msg["status"]},next_action="stream")
+                    stream_started=True
+                    await send({**msg,"headers":[*msg.get("headers",[]),
+                        (b"x-operation-id",ctx.operation_id.encode("ascii")),(b"cache-control",b"no-store"),
+                        (b"x-accel-buffering",b"no")]})
+                    return
+            if stream_started:
+                if msg["type"]!="http.response.body":
+                    raise RuntimeError("Unexpected streaming response message")
+                chunk=msg.get("body",b"")
+                if chunk:
+                    event=json_body(chunk)
+                    if not isinstance(event,dict) or stream_terminal:
+                        raise RuntimeError("Invalid probe stream event")
+                    terminal=event.get("type") in ("result","error")
+                    self.journal.write(level="WARNING" if event.get("type")=="error" else "INFO",
+                        component="http",operation=route,step="stream_event",context=ctx,
+                        result="error" if event.get("type")=="error" else "prepared",response=event,
+                        next_action="forward")
+                    if terminal:
+                        # Commit terminal success only after final audit.
+                        stream_terminal=chunk
+                        stream_failed=event.get("type")=="error"
+                        if msg.get("more_body",False):
+                            return
+                if not msg.get("more_body",False):
+                    if not stream_terminal:
+                        raise RuntimeError("Stream did not finish")
+                    self.journal.write(level="WARNING" if stream_failed else "INFO",component="http",
+                        operation=route,step="response",context=ctx,
+                        result="error" if stream_failed else "ok",duration_ms=duration(start),
+                        response={"status":200,"stream":True},next_action="complete")
+                    msg={**msg,"body":stream_terminal}
+                    stream_final_sent=True
+                await send(msg)
+                return
             messages.append(msg)
+
+        async def stream_error(code,message):
+            # Headers are already committed. Never emit a second HTTP start.
+            if not stream_final_sent:
+                raw=(json.dumps({"type":"error","code":code,"message":message},
+                               ensure_ascii=False)+"\n").encode("utf-8")
+                try:
+                    await send({"type":"http.response.body","body":raw,"more_body":False})
+                except OSError:
+                    pass
 
         diagnostic = None
         try:
@@ -148,14 +207,28 @@ class AuditAPI:
                 await JSONResponse(failure(ctx, code, message, "request"), status_code=status)(scope, replay, collect)
             else:
                 await self.app(scope, replay, collect)
+            if stream_started:
+                return
             response_start = next(m for m in messages if m["type"] == "http.response.start")
             status = response_start["status"]
             response_bytes = b"".join(m.get("body", b"") for m in messages if m["type"] == "http.response.body")
             response = json_body(response_bytes)
         except JournalUnavailable:
-            await self.unavailable(ctx, scope, receive, send)
+            if stream_started:
+                await stream_error("JOURNAL_UNAVAILABLE","Журнал недоступен. Проверка не завершена.")
+            else:
+                await self.unavailable(ctx, scope, receive, send)
             return
         except Exception as exc:
+            if stream_started:
+                try:
+                    self.journal.write(level="ERROR",component="http",operation=route,step="stream_error",
+                        context=ctx,result="error",error={"code":"STREAM_INTERRUPTED","source":"transport",
+                        "location":error_location(exc)},next_action="stop")
+                    await stream_error("STREAM_INTERRUPTED","Поток проверки прерван.")
+                except (OSError,JournalUnavailable):
+                    pass
+                return
             # Buffer is still private; do not propagate raw exceptions to ASGI server.
             diagnostic = error_location(exc)
             status = 500
@@ -195,12 +268,21 @@ class AuditAPI:
         await response(scope, receive, send)
 
 
+class ProbeResponse(StreamingResponse):
+    """Close the owned async generator even on a failed downstream send."""
+    async def stream_response(self, send):
+        try:
+            await super().stream_response(send)
+        finally:
+            await self.body_iterator.aclose()
+
+
 class CheckInput(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     message: str = Field(min_length=1, max_length=1000)
 
 
-def create_app(config=None, known_secrets=(), *, secret_source=None, provider_transport=None):
+def create_app(config=None, known_secrets=(), *, secret_source=None, provider_transport=None, llm_transport=None):
     config = config or Config.from_env()
     journal = Journal(config, known_secrets)
     database = Database(config, journal)
@@ -232,6 +314,10 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
     app.state.restaurant_mcp = RestaurantMCP(database)
     settings = SettingsService(database, secret_source, provider_transport)
     app.state.settings_service = settings
+    probe = CompatibilityProbe(settings, app.state.restaurant_mcp, llm_transport)
+    app.state.llm_probe = probe
+    agent = DialogAgent(settings, app.state.restaurant_mcp, llm_transport, lock=probe.lock)
+    app.state.dialog_agent = agent
     app.add_middleware(AuditAPI, journal=journal, config=config)
 
     @app.exception_handler(RequestValidationError)
@@ -254,7 +340,8 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
     @app.get("/api/health")
     async def health(request: Request):
         return success(request.state.operation, {"status": "ready", "version": APP_VERSION,
-                                                  "stage": 4, "external_calls": False, "provider_key_check_available": True})
+                                                  "stage": 7, "external_calls": False, "provider_key_check_available": True,
+                                                  "llm_probe_available": True, "text_chat_available": True})
 
     @app.post("/api/diagnostics/check")
     async def check(data: CheckInput, request: Request):
@@ -305,6 +392,35 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
     @app.post("/api/settings/check")
     def check_key(data: EmptyInput,request: Request):
         return settings_response(request,settings.check_key)
+
+    @app.post("/api/settings/llm-probe")
+    async def check_llm(data: ProbeInput,request: Request):
+        return ProbeResponse(probe.run(request.state.operation,data.probe_id),
+                                 media_type="application/x-ndjson")
+
+    @app.get("/api/dialogs")
+    def list_dialogs(request: Request):
+        return settings_response(request,agent.store.list)
+
+    @app.post("/api/dialogs")
+    def new_dialog(data: EmptyInput,request: Request):
+        return settings_response(request,agent.store.create)
+
+    @app.post("/api/dialogs/get")
+    def get_dialog(data: DialogInput,request: Request):
+        return settings_response(request,lambda ctx:agent.store.get(ctx,agent.protect_text(ctx,data.dialog_id)))
+
+    @app.post("/api/dialogs/turn")
+    async def turn(data: TurnInput,request: Request):
+        return ProbeResponse(agent.run(request.state.operation,data),media_type="application/x-ndjson")
+
+    @app.get("/api/prompt")
+    def get_prompt(request: Request):
+        return settings_response(request,lambda ctx:{"text":agent.store.get_prompt(ctx)})
+
+    @app.put("/api/prompt")
+    def set_prompt(data: PromptInput,request: Request):
+        return settings_response(request,lambda ctx:agent.save_prompt(ctx,data.text))
 
     # Serve exactly the allowed UI, not the repository, database or log directory.
     def asset(name, media):

@@ -1,0 +1,11 @@
+Preflight: approved task15 test-runtime interpreter; Python 3.14.10; fresh SQLite/log paths under the external task16 temp directory; no key configured; no Polza requests.
+Server: own process, python -B -m backend --port 18768; ready and stopped before completion.
+GET /api/health: PASS; ready, stage=5, external_calls=false, llm_probe_available=true.
+GET /api/settings: PASS; HTTP 200, Cache-Control=no-store, key_state=absent, model_calls_enabled=false; configured defaults returned.
+GET /api/schedule?weekday=1: PASS; response ok=true.
+POST /api/settings/llm-probe with confirm_paid=false: PASS; HTTP 422 INVALID_INPUT.
+GET /, /styles.css, /app.js: PASS; all HTTP 200 with no-store cache headers.
+GET /.bridge/project_context.json: PASS; HTTP 404.
+GET /api/settings with Host: untrusted.invalid: PASS; HTTP 403 HOST_REJECTED.
+PUT /api/settings/key with Origin: https://untrusted.invalid and synthetic-only rejected payload: PASS; HTTP 403 ORIGIN_REJECTED; no credential persisted.
+Server processes created for this check were stopped; no provider transport or real credential was used.

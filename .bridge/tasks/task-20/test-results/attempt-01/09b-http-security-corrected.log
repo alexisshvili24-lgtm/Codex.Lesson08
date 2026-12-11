@@ -1,0 +1,6 @@
+The initial GET-Origin probe returned 200; policy guards Origin on protected non-GET/HEAD writes. This corrected POST probe is the applicable criterion.
+PASS closed /api/mcp status=404
+PASS closed /api/reservations status=404
+PASS closed /data/restaurant.sqlite3 status=404
+PASS reject mutating request from foreign Origin status=403
+PASS reject foreign Host status=403

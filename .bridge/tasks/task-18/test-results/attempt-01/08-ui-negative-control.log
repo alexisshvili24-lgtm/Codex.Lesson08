@@ -1,0 +1,19 @@
+COMMAND=read-only git show confirmed task-17 app.js to <external-temp-root>\task17-app.js
+EXTRACT_EXIT_CODE=0
+COMMAND=node tests/run_settings_ui_node.js <current-fixture> <task17-app.js>
+DOM MODEL ONLY (no browser/network)
+PASS: navigation and initial settings load
+PASS: key focus, mouse click and input events
+PASS: TTS draft is not reset by bubbled clicks
+PASS: pending and successful explicit check
+PASS: model save and explicit navigation
+PASS: error statuses preserve draft and do not invent success
+PASS: replace/delete/re-add and navigation clears typed key
+PASS: chat and schedule regressions
+PASS: paid probe explicit consent and live partial output
+PASS: global prompt save and reload without model call
+PASS: real dialog submit stream cost and isolation
+PASS: turn error and durable history, no automatic paid replay
+FAIL: notice missing expected message
+EXIT_CODE=1
+EXPECTED_NEGATIVE_CONTROL=PASS

@@ -5,7 +5,7 @@ import sqlite3
 import time
 
 from .journal import JournalUnavailable, error_location
-from .schema import SCHEMA, SCHEMA_V2, SCHEMA_V3, SCHEMA_VERSION, TABLES, INSERT_RESERVATION
+from .schema import SCHEMA, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, DEFAULT_PROMPT, BOOKING_PROMPT, CANCELLATION_PROMPT, SCHEMA_VERSION, TABLES, INSERT_RESERVATION
 from .schedule import make_seed, group_day, validate_query
 
 
@@ -146,6 +146,18 @@ class Database:
                         self.execute(conn, context, sql)
                     self.execute(conn, context, "PRAGMA user_version=3")
                     version = 3
+                if version == 3:
+                    for sql in SCHEMA_V4:
+                        self.execute(conn, context, sql)
+                    self.execute(conn, context, "INSERT INTO agent_prompt(id,text) VALUES(1,?)", (DEFAULT_PROMPT,))
+                    self.execute(conn, context, "PRAGMA user_version=4")
+                    version = 4
+                if version == 4:
+                    for sql in SCHEMA_V5:
+                        self.execute(conn, context, sql)
+                    self.execute(conn, context, "UPDATE agent_prompt SET text=? WHERE id=1 AND text=?", (BOOKING_PROMPT,DEFAULT_PROMPT))
+                    self.execute(conn, context, "PRAGMA user_version=5")
+                    version = 5
                 if version != SCHEMA_VERSION:
                     raise DatabaseError("Неподдерживаемая версия схемы; данные не изменены.")
                 self.execute(conn, context,
@@ -153,6 +165,18 @@ class Database:
                 if len(self.execute(conn, context, "SELECT instance_id,key_cipher,stt,llm,tts FROM settings WHERE id=1")) != 1:
                     raise DatabaseError("Строка настроек отсутствует; сброс запрещён.")
                 self.execute(conn, context, "SELECT call_id,cost_rub FROM usage_events LIMIT 0")
+                if len(self.execute(conn, context, "SELECT text FROM agent_prompt WHERE id=1")) != 1:
+                    raise DatabaseError("Глобальный промпт отсутствует; сброс запрещён.")
+                # Only the previous exact factory prompt changes; custom text survives.
+                self.execute(conn, context, "UPDATE agent_prompt SET text=? WHERE id=1 AND text=?", (CANCELLATION_PROMPT,BOOKING_PROMPT))
+                self.execute(conn, context, "SELECT dialog_id,slots_json,day_reference,availability_checked FROM dialog_context LIMIT 0")
+                self.execute(conn, context, "SELECT turn_id,dialog_id,user_text,reply_text,state,error_code FROM dialog_turns LIMIT 0")
+                self.execute(conn, context, "SELECT dialog_id,proposal_id,arguments_json,day_reference,expires_at FROM booking_proposals LIMIT 0")
+                # An interrupted confirmation must never automatically execute.
+                self.execute(conn, context, "DELETE FROM booking_proposals WHERE dialog_id IN (SELECT dialog_id FROM dialog_turns WHERE state='pending')")
+                # One application process. A prior interrupted HTTP turn is not
+                # resumed automatically; its user text and recorded costs survive.
+                self.execute(conn, context, "UPDATE dialog_turns SET state='error',error_code='TURN_INTERRUPTED' WHERE state='pending'")
                 expected = [{"id": t[0], "display_number": t[1], "capacity": t[2]} for t in TABLES]
                 actual = self.execute(conn, context,
                     "SELECT id,display_number,capacity FROM restaurant_tables ORDER BY capacity")

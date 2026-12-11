@@ -1,0 +1,21 @@
+TEMP_ROOT=<external-temp-root>
+PYTHON=D:\Programming\lessons\Codex\lesson08-test-runtime\.venv\Scripts\python.exe
+COMMAND=D:\Programming\lessons\Codex\lesson08-test-runtime\.venv\Scripts\python.exe -B tests/run_suite.py --case test_static_ui --timeout 60
+
+RUNNER Python 3.14.10, deadline 60s
+RUNNER: loading tests
+RUNNER: discovered 7 cases
+test_documents (test_static_ui.StaticContract.test_documents) ... ok
+test_markup_contract (test_static_ui.StaticContract.test_markup_contract) ... ok
+test_offline_ui_fixture_contract (test_static_ui.StaticContract.test_offline_ui_fixture_contract) ... ok
+test_run_contract (test_static_ui.StaticContract.test_run_contract) ... ok
+test_scope_and_tokens (test_static_ui.StaticContract.test_scope_and_tokens) ... ok
+test_settings_navigation_scope (test_static_ui.StaticContract.test_settings_navigation_scope) ... ok
+test_settings_status_near_actions_and_cost_labels (test_static_ui.StaticContract.test_settings_status_near_actions_and_cost_labels) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.076s
+
+OK
+ELAPSED_SECONDS=1.17
+EXIT_CODE=0

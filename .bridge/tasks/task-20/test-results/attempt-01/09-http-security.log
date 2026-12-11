@@ -1,0 +1,4 @@
+PASS closed /api/mcp status=404
+PASS closed /api/reservations status=404
+PASS closed /data/restaurant.sqlite3 status=404
+FAIL foreign Origin status=200

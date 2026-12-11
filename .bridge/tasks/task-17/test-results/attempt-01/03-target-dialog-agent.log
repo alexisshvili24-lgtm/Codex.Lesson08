@@ -1,0 +1,30 @@
+PYTHON=D:\Programming\lessons\Codex\lesson08-test-runtime\.venv\Scripts\python.exe
+TEMP_ROOT=<external-temp-root>
+COMMAND=D:\Programming\lessons\Codex\lesson08-test-runtime\.venv\Scripts\python.exe -B 
+tests/run_suite.py --case test_dialog_agent --timeout 240
+ELAPSED_SECONDS=73.04
+EXIT_CODE=0
+RUNNER Python 3.14.10, deadline 240s
+RUNNER: loading tests
+RUNNER: discovered 16 cases
+test_asgi_partial_before_finish_and_concurrent_turn_blocked (test_dialog_agent.DialogTests.test_asgi_partial_before_finish_and_concurrent_turn_blocked) ... ok
+test_availability_native_mcp_and_no_booking (test_dialog_agent.DialogTests.test_availability_native_mcp_and_no_booking) ... ok
+test_clarification_and_resume_updated_prompt (test_dialog_agent.DialogTests.test_clarification_and_resume_updated_prompt) ... ok
+test_info_native_tool_mcp_streaming_cost_and_history (test_dialog_agent.DialogTests.test_info_native_tool_mcp_streaming_cost_and_history) ... ok
+test_invalid_plan_and_unsupported_tool_stop_without_success (test_dialog_agent.DialogTests.test_invalid_plan_and_unsupported_tool_stop_without_success) ... ok
+test_missing_key_user_turn_saved_and_no_provider_call (test_dialog_agent.DialogTests.test_missing_key_user_turn_saved_and_no_provider_call) ... ok
+test_past_and_cancel_do_not_call_mcp_or_write (test_dialog_agent.DialogTests.test_past_and_cancel_do_not_call_mcp_or_write) ... ok
+test_pending_restart_keeps_message_and_does_not_retry (test_dialog_agent.DialogTests.test_pending_restart_keeps_message_and_does_not_retry) ... ok
+test_protected_text_origin_and_input_validation (test_dialog_agent.DialogTests.test_protected_text_origin_and_input_validation) ... ok
+test_replay_different_dialog_and_unknown_cost (test_dialog_agent.DialogTests.test_replay_different_dialog_and_unknown_cost) ... ok
+test_run_contract (test_dialog_agent.DialogTests.test_run_contract) ... ok
+test_schedule_and_oversize_group (test_dialog_agent.DialogTests.test_schedule_and_oversize_group) ... ok
+test_strict_slots_and_future_day_contract (test_dialog_agent.DialogTests.test_strict_slots_and_future_day_contract) ... ok
+test_v3_migration_failure_rolls_back (test_dialog_agent.DialogTests.test_v3_migration_failure_rolls_back) ... ok
+test_v3_migration_preserves_key_usage_and_rows (test_dialog_agent.DialogTests.test_v3_migration_preserves_key_usage_and_rows) ... ok
+test_wrong_facts_never_stream_or_persist_as_reply (test_dialog_agent.DialogTests.test_wrong_facts_never_stream_or_persist_as_reply) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 68.814s
+
+OK

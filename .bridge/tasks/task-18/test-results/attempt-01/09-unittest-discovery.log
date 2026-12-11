@@ -1,0 +1,6 @@
+TEMP_ROOT=<external-temp-root>
+PYTHON=D:\Programming\lessons\Codex\lesson08-test-runtime\.venv\Scripts\python.exe
+COMMAND=python -B -m unittest discover -s tests -p "test_*.py" -v
+TIMEOUT_SECONDS=300
+ELAPSED_SECONDS=61.12
+EXIT_CODE=0

@@ -1,0 +1,4 @@
+Live UI browser: NOT_EXECUTED.
+Offline fixture: not launched because the registered IAB previously rejected file:// as an unsupported URL scheme; task-18 attempt log documents that explicit policy outcome. No alternate file-serving bypass was used.
+Current live UI: attempted IAB navigation to the task-19 server at http://127.0.0.1:8768/ while its own local server was running; browser returned net::ERR_CONNECTION_TIMED_OUT. No alternate IP, port-forward, or browser surface was tried. HTTP route/assets were verified separately in 08-live-http.log. The owned server was stopped after the attempt.
+Visual criteria (1440/320, long text, focus, transitions/proposal/reservation) therefore remain unverified in a real browser; Node DOM model is not a browser PASS.

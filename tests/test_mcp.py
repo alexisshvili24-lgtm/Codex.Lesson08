@@ -353,7 +353,7 @@ class MigrationTests(unittest.TestCase):
         dialogs=self.query("SELECT * FROM dialogs")
         self.assertEqual(len(before),21)
         self.db.initialize(Operation.new())
-        self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":3}])
+        self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":5}])
         self.assertEqual(self.query("SELECT * FROM reservations ORDER BY id"),before)
         self.assertEqual(self.query("SELECT * FROM dialogs"),dialogs)
         self.assertEqual(self.query("SELECT * FROM processed_operations"),[])
