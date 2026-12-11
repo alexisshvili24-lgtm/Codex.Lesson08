@@ -124,6 +124,10 @@ SCHEMA_V3 = (
 )
 
 
+EMPTY_DIALOG_SLOTS = {"name":None,"guests":None,"weekday":None,"day_offset":None,
+                      "start_hour":None,"end_hour":None,"duration_hours":None}
+
+
 # Additive v4: persistent chat and a single global editable prompt.
 DEFAULT_PROMPT = """Ты — доброжелательный администратор учебного ресторана. Отвечай по-русски.
 Уточняй имя, день, число гостей, время начала и окончания либо длительность.
@@ -163,6 +167,11 @@ SCHEMA_V4 = (
 BOOKING_PROMPT = DEFAULT_PROMPT.replace(
     "На этом этапе создание и отмена брони не подключены.",
     "После проверки свободного столика предложи точные параметры. Создавай бронь только после явного подтверждения сохранённого предложения. Отмена подключается отдельно.")
+
+CANCELLATION_PROMPT = BOOKING_PROMPT.replace(
+    "Отмена подключается отдельно.",
+    "Отменяй только активную бронь текущего диалога по явной команде пользователя, без повторного подтверждения; сверяй явно названные день и время. После отмены сохрани только имя.")
+
 
 SCHEMA_V5 = (
     """CREATE TABLE booking_proposals (

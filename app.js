@@ -84,7 +84,7 @@
   const chosenId=actual?.table_id||offer?.arguments?.table_id;
   const knownTables={table_2:{number:1,capacity:2},table_4:{number:2,capacity:4},table_10:{number:3,capacity:10}};
   const fixedTable=knownTables[chosenId]||null;
-  return {id:d?.id,status:actual?"Активная бронь №"+actual.reservation_id:offer?"Ожидает подтверждения":d?.availability_checked?"Доступность проверена · бронь не создана":"Нет новой брони",
+  return {id:d?.id,status:actual?"Активная бронь №"+actual.reservation_id:offer?"Ожидает подтверждения":d?.availability_checked?"Доступность проверена · бронь не создана":d?.last_cancelled_reservation?"Бронь №"+d.last_cancelled_reservation.reservation_id+" отменена":"Нет новой брони",
     cost:costLabel(d?.costs),day:s.weekday==null?"":weekdays[s.weekday],guests:s.guests??null,
     start:s.start_hour??null,end:s.end_hour??null,checked:!actual&&!!d?.availability_checked,fixedTable,
     facts:[s.name,s.guests==null?null:String(s.guests),s.weekday==null?null:weekdays[s.weekday],

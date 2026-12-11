@@ -5,7 +5,7 @@ import sqlite3
 import time
 
 from .journal import JournalUnavailable, error_location
-from .schema import SCHEMA, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, DEFAULT_PROMPT, BOOKING_PROMPT, SCHEMA_VERSION, TABLES, INSERT_RESERVATION
+from .schema import SCHEMA, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, DEFAULT_PROMPT, BOOKING_PROMPT, CANCELLATION_PROMPT, SCHEMA_VERSION, TABLES, INSERT_RESERVATION
 from .schedule import make_seed, group_day, validate_query
 
 
@@ -167,6 +167,8 @@ class Database:
                 self.execute(conn, context, "SELECT call_id,cost_rub FROM usage_events LIMIT 0")
                 if len(self.execute(conn, context, "SELECT text FROM agent_prompt WHERE id=1")) != 1:
                     raise DatabaseError("Глобальный промпт отсутствует; сброс запрещён.")
+                # Only the previous exact factory prompt changes; custom text survives.
+                self.execute(conn, context, "UPDATE agent_prompt SET text=? WHERE id=1 AND text=?", (CANCELLATION_PROMPT,BOOKING_PROMPT))
                 self.execute(conn, context, "SELECT dialog_id,slots_json,day_reference,availability_checked FROM dialog_context LIMIT 0")
                 self.execute(conn, context, "SELECT turn_id,dialog_id,user_text,reply_text,state,error_code FROM dialog_turns LIMIT 0")
                 self.execute(conn, context, "SELECT dialog_id,proposal_id,arguments_json,day_reference,expires_at FROM booking_proposals LIMIT 0")

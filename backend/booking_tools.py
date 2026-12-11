@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from .database import DatabaseError
 from .journal import JournalUnavailable
 from .schedule import ScheduleInputError, ensure_future, validate_interval, relative_weekday
-from .schema import INSERT_RESERVATION
+from .schema import INSERT_RESERVATION, EMPTY_DIALOG_SLOTS
 
 
 class ToolFailure(ValueError):
@@ -266,7 +266,14 @@ class BookingTools:
         if updated != [{"status": "cancelled"}]:
             raise DatabaseError("Не удалось подтвердить отмену.")
         self.db.execute(conn, context, "UPDATE dialogs SET updated_at=? WHERE id=?", (stamp, context.dialog_id))
-        # Persist only the booking's status here. The future dialog-state layer
-        # clears slots except name at stage 7; no fictional dialog state yet.
+        # Reset the trusted dialog context and any proposal in the very same
+        # transaction as the booking status and processed_operations record.
+        # This remains true if the final LLM answer or client delivery fails.
+        slots={**EMPTY_DIALOG_SLOTS,"name":row["name"]}
+        self.db.execute(conn,context,"""INSERT INTO dialog_context(dialog_id,slots_json,day_reference,availability_checked)
+            VALUES(?,?,NULL,0) ON CONFLICT(dialog_id) DO UPDATE SET
+            slots_json=excluded.slots_json,day_reference=NULL,availability_checked=0""",
+            (context.dialog_id,canonical(slots)))
+        self.db.execute(conn,context,"DELETE FROM booking_proposals WHERE dialog_id=?",(context.dialog_id,))
         row["status"] = "cancelled"
         return {"reservation_id": row.pop("id"), **row}

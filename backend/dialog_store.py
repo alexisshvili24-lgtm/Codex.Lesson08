@@ -7,9 +7,7 @@ from uuid import uuid4
 from .settings import SettingsError
 from .schedule import ensure_future, ScheduleInputError
 from .booking_tools import canonical, parse_args
-
-EMPTY = {"name":None,"guests":None,"weekday":None,"day_offset":None,
-         "start_hour":None,"end_hour":None,"duration_hours":None}
+from .schema import EMPTY_DIALOG_SLOTS as EMPTY
 
 
 class DialogStore:
@@ -80,6 +78,7 @@ class DialogStore:
                     slots["weekday"]=slots["day_offset"]=None
             turns=self.db.execute(conn,ctx,"SELECT turn_id,user_text,reply_text,state,error_code FROM dialog_turns WHERE dialog_id=? ORDER BY created_at,rowid",(ident,))
             active=self.db.execute(conn,ctx,"SELECT id AS reservation_id,table_id,weekday,start_hour,end_hour,name,guests,status FROM reservations WHERE dialog_id=? AND status='active'",(ident,))
+            cancelled=self.db.execute(conn,ctx,"SELECT id AS reservation_id,status FROM reservations WHERE dialog_id=? AND origin='dialog' AND status='cancelled' ORDER BY id DESC LIMIT 1",(ident,))
             offers=self.db.execute(conn,ctx,"SELECT proposal_id,arguments_json,day_reference,expires_at FROM booking_proposals WHERE dialog_id=?",(ident,))
             proposal=None
             if offers and not active and not any(t["state"]=="pending" for t in turns):
@@ -94,7 +93,8 @@ class DialogStore:
                     else:
                         proposal={"id":offer["proposal_id"],"arguments":args,"expires_at":offer["expires_at"]}
         return {**dialog[0],"slots":slots,"availability_checked":checked,"turns":turns,
-                "reservation":active[0] if active else None,"proposal":proposal,"costs":self.costs(ctx,ident)}
+                "reservation":active[0] if active else None,"last_cancelled_reservation":cancelled[0] if cancelled else None,
+                "proposal":proposal,"costs":self.costs(ctx,ident)}
 
     def begin(self,ctx,text,keep_proposal=False):
         stamp=self.stamp()

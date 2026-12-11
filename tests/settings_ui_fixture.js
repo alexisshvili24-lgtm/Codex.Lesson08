@@ -45,6 +45,8 @@
    const data=JSON.parse(options.body),d=dialogs.find(x=>x.id===data.dialog_id);
    if(!d||!data.text||!data.turn_id)throw Error("Invalid dialog POST");
    const confirming=bookingFlow&&data.text==="Подтверждаю";
+   const cancelling=bookingFlow&&data.text==="Отмени бронь";
+   if(cancelling&&!d.reservation)throw Error("No active reservation to cancel");
    if(bookingFlow&&confirming&&(!d.proposal||data.proposal_id!==d.proposal.id))throw Error("Missing exact proposal ID");
    if(bookingFlow&&!confirming&&data.proposal_id!==null)throw Error("New dialog reused an old proposal ID");
    const t={turn_id:data.turn_id,user_text:data.text,reply_text:null,state:"pending",error_code:null};
@@ -66,8 +68,8 @@
         d.costs={...zero(),unknown_count:1,count:1};
         return packet({type:"cost",dialog_cost:copy(d.costs),totals:copy(d.costs)});
        }
-       const amount=confirming?"0.02":"0.01";
-       d.costs={...zero(),actual_rub:amount,total_rub:amount,count:confirming?2:1};
+       const amount=cancelling?"0.03":confirming?"0.02":"0.01";
+       d.costs={...zero(),actual_rub:amount,total_rub:amount,count:cancelling?3:confirming?2:1};
        return packet({type:"cost",dialog_cost:copy(d.costs),totals:copy(d.costs)});
       case 3:
        if(turnKeyError==="LLM_INVALID_KEY"){
@@ -80,7 +82,12 @@
        t.state="completed";
        if(bookingFlow){
         const args={name:"Анна",guests:4,weekday:4,day_offset:1,start_hour:21,end_hour:22,table_id:"table_4"};
-        if(confirming){
+        if(cancelling){
+         d.last_cancelled_reservation={reservation_id:d.reservation.reservation_id,status:"cancelled"};
+         d.slots={...emptySlots(),name:d.reservation.name};d.reservation=null;
+         d.proposal=null;d.availability_checked=false;
+         t.reply_text="Бронь №21 отменена.";
+        }else if(confirming){
          d.reservation={...args,reservation_id:21,status:"active"};d.proposal=null;
          // Real UI must show authoritative reservation even if slots are stale.
          d.slots=emptySlots();d.availability_checked=false;
@@ -375,6 +382,25 @@
    assert(!el("booking-status").textContent.includes("Активная бронь"),"new dialog reused confirmed reservation");
    el("chat-list").children[1].click();await idle();
    visibleText("booking-status","Активная бронь №21");visibleText("booking","№ 2");
+   bookingFlow=false;
+  });
+  await step("cancelled booking status and cleared slots restored without cross-dialog leakage",async()=>{
+   bookingFlow=true;
+   const before=count("/api/dialogs/turn","POST");
+   el("message").value="Отмени бронь";
+   el("message").dispatchEvent(new Event("input",{bubbles:true}));
+   el("composer").dispatchEvent(new Event("submit",{bubbles:true}));await idle();
+   assert(typeof releaseTurn==="function","cancel stream not dispatched");
+   releaseTurn();releaseTurn=null;await idle();
+   visibleText("booking-status","Бронь №21 отменена");visibleText("booking","Анна");
+   assert(!el("booking").textContent.includes("21:00")&&!el("booking").textContent.includes("№ 2"),"stale booking fields");
+   visibleText("schedule-day","День не указан");visibleText("messages","Бронь №21 отменена.");
+   visibleText("cost","0,03 ₽");
+   assert(count("/api/dialogs/turn","POST")===before+1,"unexpected cancel retry");
+   el("new-chat").click();await idle();
+   assert(!el("booking-status").textContent.includes("отменена"),"new dialog reused cancelled reservation");
+   el("chat-list").children[1].click();await idle();
+   visibleText("booking-status","Бронь №21 отменена");visibleText("booking","Анна");
    bookingFlow=false;
   });
   return named;
