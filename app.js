@@ -9,6 +9,7 @@
  const mic=byId("mic");
  const dictation={epoch:0,session:false,ended:false,capture:null,permission:null,pending:null};
  const MAX_AUDIO=8*1024*1024,MAX_RECORD_MS=120000;
+ const speech={pending:null,player:null};
  const recordTypes=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4","audio/webm","audio/ogg","audio/wav"];
  const allowedAudio=new Set(["audio/webm","audio/ogg","audio/mp4","audio/wav"]);
  const navigationButtons=document.querySelectorAll(".pages button[data-view]");
@@ -211,10 +212,11 @@
  });
  byId("prompt-text").addEventListener("input",chatControls);
  async function submitTurn(){
-  if(busy()||!activeDialog||dictation.capture||dictation.pending||!input.value.trim()||input.value.length>4000)return;
+  if(busy()||!activeDialog||dictation.capture||dictation.pending||speech.pending||speech.player||!input.value.trim()||input.value.length>4000)return;
   const text=input.value.trim(),ident=activeDialog.id,turn_id=crypto.randomUUID().replaceAll("-","");
   chatBusy=true;voiceMessage("idle","");chatControls();notice("Обрабатываю запрос…");
-  let accepted=false,terminal=false,reportedError=null;
+  let accepted=false,terminal=false,reportedError=null,ttsReady=false,ttsNotice=null;
+  const epoch=dictation.epoch;
   const list=byId("messages"),bubble=node("article",undefined,"message agent"),body=node("p","");
   const user=node("article",undefined,"message user");user.append(node("strong","Вы"),node("p",text));
   bubble.append(node("strong","Агент"),body);
@@ -244,7 +246,8 @@
      settingsData=null; // refresh aggregate after opening settings
     }else if(event.type==="result"){
      if(event.dialog.id!==ident||!accepted)throw Error("Ответ относится к другой реплике.");
-     terminal=true;showDialog(event.dialog);notice("Готов к вводу.");
+     terminal=true;ttsReady=event.tts_ready===true;ttsNotice=event.tts_notice;
+     showDialog(event.dialog);notice("Готов к вводу.");
     }else if(event.type==="error"){
      terminal=true;reportedError=turnErrorText(event.code,event.message);body.textContent="";
     }else throw Error("Неизвестный тип события диалога.");
@@ -274,7 +277,11 @@
     dialogs=await dialogRequest("list");renderList();
    }catch(error){reportedError=(reportedError?reportedError+" ":"")+"Не удалось сверить сохранённую историю. Откройте диалог заново.";}
    if(reportedError)notice(reportedError);
-   chatBusy=false;chatControls();input.focus();
+   chatBusy=false;
+   if(!reportedError&&ttsReady&&epoch===dictation.epoch&&activeDialog?.id===ident){
+    requestSpeech({epoch,dialogId:ident,turnId:turn_id});
+   }else if(!reportedError&&ttsNotice)voiceMessage("error","TTS: "+ttsNotice);
+   chatControls();input.focus();
   }
  }
  byId("new-chat").addEventListener("click",createDialog);
@@ -286,19 +293,108 @@
   return job.epoch===dictation.epoch&&view==="chat"&&activeDialog?.id===job.dialogId;
  }
  function voiceMessage(state,message){setStatus("voice-status",state,message);}
+ function isCurrentSpeech(){
+  return !!((speech.pending&&isCurrent(speech.pending))||(speech.player&&isCurrent(speech.player.job)));
+ }
+ function releaseSpeech(){
+  const p=speech.player;
+  if(!p)return;
+  speech.player=null;
+  clearTimeout(p.timer);
+  p.audio.onended=p.audio.onerror=null;
+  try{p.audio.pause();p.audio.removeAttribute("src");p.audio.load();}catch{}
+  window.URL.revokeObjectURL(p.url);
+ }
+ function finishSpeech(p,state,message){
+  if(speech.player!==p)return;
+  releaseSpeech();
+  if(isCurrent(p.job))voiceMessage(state,message);
+  chatControls();
+ }
+ async function playSpeech(p){
+  if(speech.player!==p||!isCurrent(p.job))return;
+  p.state="starting";chatControls();
+  try{
+   await p.audio.play();
+   if(speech.player!==p||!isCurrent(p.job))return;
+   p.state="playing";voiceMessage("pending","Озвучиваю ответ…");chatControls();
+  }catch(error){
+   if(speech.player!==p||!isCurrent(p.job))return;
+   if(error.name==="NotAllowedError"){
+    p.state="waiting";voiceMessage("idle","Браузер заблокировал автовоспроизведение. Нажмите «Воспроизвести ответ».");chatControls();
+   }else finishSpeech(p,"error","Ошибка TTS: браузер не смог воспроизвести аудио. Текст ответа сохранён.");
+  }
+ }
+ async function requestSpeech(job){
+  speech.pending=job;voiceMessage("pending","Озвучиваю ответ…");chatControls();
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),210000);
+  let audioBlob=null;
+  try{
+   const response=await fetch("/api/dialogs/tts",{method:"POST",cache:"no-store",
+    headers:{"Content-Type":"application/json"},body:JSON.stringify({dialog_id:job.dialogId,turn_id:job.turnId}),
+    signal:controller.signal});
+   if(!response.ok){
+    const payload=await response.json();
+    throw Error((payload.error?.code||"TTS_HTTP_ERROR")+": "+(payload.error?.message||"Синтез не выполнен."));
+   }
+   const mime=response.headers.get("content-type")?.split(";")[0];
+   if(!["audio/mpeg","audio/wav"].includes(mime)||response.headers.get("x-dialog-id")!==job.dialogId||
+      response.headers.get("x-turn-id")!==job.turnId)throw Error("Некорректный аудиоответ.");
+   const length=Number(response.headers.get("content-length"));
+   if(!Number.isSafeInteger(length)||length<16||length>MAX_AUDIO)throw Error("Недопустимый размер аудио.");
+   audioBlob=await response.blob();
+   if(audioBlob.size!==length||audioBlob.type!==mime)throw Error("Некорректное аудио.");
+   if(!isCurrent(job))return;
+   await refreshVoiceCost(job);
+   if(!isCurrent(job))return;
+   const audio=new window.Audio(),url=window.URL.createObjectURL(audioBlob);
+   const p={job,audio,url,state:"starting",timer:null};
+   speech.player=p;
+   audio.onended=()=>finishSpeech(p,"success","Ответ озвучен.");
+   audio.onerror=()=>finishSpeech(p,"error","Ошибка TTS: не удалось воспроизвести аудио. Текст сохранён.");
+   p.timer=setTimeout(()=>finishSpeech(p,"error","Ошибка TTS: срок хранения аудио в памяти истёк. Текст сохранён."),180000);
+   audio.src=url;
+   playSpeech(p);
+  }catch(error){
+   if(isCurrent(job)){
+    releaseSpeech();
+    voiceMessage("error","Ошибка TTS: "+(error.name==="AbortError"?"Время ожидания истекло; результат неизвестен.":error.message||"Синтез не подтверждён.")+" Текст сохранён; автоматически повторять запрос не будем.");
+    await refreshVoiceCost(job);
+   }
+  }finally{
+   clearTimeout(timeout);audioBlob=null;
+   if(speech.pending===job)speech.pending=null;
+   if(view==="chat")settingsData=null;
+   if(view==="settings"){if(!settingsBusy)setStatus("settings-status","idle","Озвучивание завершилось. Для актуальных расходов откройте настройки заново.");controls();}
+   else chatControls();
+  }
+ }
+ byId("speech-play").addEventListener("click",()=>{
+  if(!byId("speech-play").disabled&&speech.player?.state==="waiting")playSpeech(speech.player);
+ });
+ byId("speech-stop").addEventListener("click",()=>{
+  if(byId("speech-stop").disabled)return;
+  // Cancel display/playback, not a potentially billable provider request.
+  dictation.epoch++;releaseSpeech();voiceMessage("idle","Озвучивание остановлено. Текст сохранён.");chatControls();
+ });
  function dictationControls(blocked){
   const unavailable=blocked||!activeDialog||view!=="chat";
+  const speaking=!!speech.pending||!!speech.player;
   const c=dictation.capture,p=dictation.pending;
   const recording=c?.phase==="recording",stopping=c?.phase==="stopping";
   const pendingHere=p&&isCurrent(p);
-  mic.disabled=unavailable||!!dictation.permission||!!p||!!(c&&!recording);
+  mic.disabled=unavailable||speaking||!!dictation.permission||!!p||!!(c&&!recording);
   mic.setAttribute("aria-pressed",String(recording));
   mic.setAttribute("title",recording?"Остановить запись и распознать (платный STT)":"Записать фрагмент");
   const waiting=c?.phase==="permission"||(p&&!pendingHere);
   const queued=(stopping&&c.submit)||(pendingHere&&p.submit);
-  send.disabled=unavailable||!!waiting||!!queued||(!recording&&!stopping&&!pendingHere&&(!input.value.trim()||input.value.length>4000));
-  byId("start-session").disabled=unavailable||dictation.session||!!dictation.permission||!!p;
-  byId("end-session").disabled=unavailable||!dictation.session;
+  send.disabled=unavailable||speaking||!!waiting||!!queued||(!recording&&!stopping&&!pendingHere&&(!input.value.trim()||input.value.length>4000));
+  byId("start-session").disabled=unavailable||speaking||dictation.session||!!dictation.permission||!!p;
+  byId("end-session").disabled=unavailable||(!dictation.session&&!isCurrentSpeech());
+  byId("speech-play").hidden=speech.player?.state!=="waiting";
+  byId("speech-play").disabled=unavailable||speech.player?.state!=="waiting";
+  byId("speech-stop").hidden=!isCurrentSpeech();
+  byId("speech-stop").disabled=unavailable||!isCurrentSpeech();
   byId("session-state").textContent=dictation.session?"Голосовой сеанс активен":dictation.ended?"Разговор завершён":"Голосовой сеанс не начат";
  }
  function stopTracks(stream){
@@ -322,6 +418,7 @@
  }
  function invalidateDictation(ended=false){
   dictation.epoch++;dictation.session=false;dictation.ended=ended;
+  releaseSpeech();
   if(dictation.capture){
    const c=dictation.capture;dictation.capture=null;releaseCapture(c);
   }
@@ -336,7 +433,7 @@
   return "Ошибка STT: не удалось начать запись. Проверьте микрофон или введите текст.";
  }
  async function startRecording(){
-  if(busy()||view!=="chat"||!activeDialog||dictation.capture||dictation.permission||dictation.pending)return;
+  if(busy()||view!=="chat"||!activeDialog||dictation.capture||dictation.permission||dictation.pending||speech.pending||speech.player)return;
   if(window.isSecureContext===false||!window.navigator?.mediaDevices?.getUserMedia||typeof window.MediaRecorder!=="function"){
    voiceMessage("error","Ошибка STT: запись недоступна. Используйте поддерживаемый браузер через localhost или HTTPS.");return;
   }
@@ -453,7 +550,7 @@
   }
  }
  function submitComposer(){
-  if(busy()||!activeDialog||view!=="chat")return;
+  if(busy()||!activeDialog||view!=="chat"||speech.pending||speech.player)return;
   const c=dictation.capture,p=dictation.pending;
   if(c){stopRecording(true);return;}
   if(p){
@@ -487,12 +584,23 @@
   byId("save-key").disabled=blocked||!byId("api-key").value.trim();
   byId("delete-key").disabled=blocked||settingsData.key_state==="absent";
   byId("check-key").disabled=blocked||settingsData.key_state!=="configured";
-  byId("llm-probe").disabled=blocked||!!dictation.pending||settingsData.key_state!=="configured";
+  byId("llm-probe").disabled=blocked||!!dictation.pending||!!speech.pending||settingsData.key_state!=="configured";
   for(const id of ["stt","llm","tts","save-models"])byId(id).disabled=blocked;
+  byId("voice").disabled=blocked||byId("tts").value==="off"||!voiceCandidates().length;
   chatControls();
  }
- function voiceState(){
-  byId("voice").replaceChildren(node("option",byId("tts").value==="off"?"Озвучивание отключено":"Голоса будут проверены на этапе TTS"));
+ function voiceCandidates(){
+  const item=settingsData?.catalog?.tts?.find(m=>m.id===byId("tts").value);
+  return Array.isArray(item?.voices)?item.voices.filter(v=>typeof v==="string"):[];
+ }
+ function voiceState(selected=null){
+  const voice=byId("voice"),candidates=voiceCandidates();
+  const empty=node("option",byId("tts").value==="off"?"Озвучивание отключено":"Выберите голос-кандидат");
+  empty.value="";
+  const options=candidates.map(v=>{const option=node("option",v+" (кандидат)");option.value=v;return option;});
+  voice.replaceChildren(empty,...options);
+  voice.value=candidates.includes(selected)?selected:"";
+  voice.disabled=settingsBusy||chatBusy||!candidates.length||byId("tts").value==="off";
  }
  function rub(value){
   if(typeof value!=="string"||!/^\d+(?:\.\d+)?$/.test(value))return "—";
@@ -529,7 +637,7 @@
   // A key action must not discard an unsaved model selection.
   if(action==="read"||action==="models"){
    for(const id of ["stt","llm","tts"])byId(id).value=data.models[id];
-   voiceState();
+   voiceState(data.models.voice);
   }
   if(action!=="models")renderConnection(data);
   if(action==="key"){setStatus("probe-status","idle","После изменения ключа требуется новая проверка совместимости.");byId("probe-text").textContent="";byId("probe-cost").textContent="";}
@@ -596,10 +704,10 @@
  });
  byId("check-key").addEventListener("click",()=>settingsRequest("check","POST",{}));
  byId("save-models").addEventListener("click",()=>settingsRequest("models","PUT",{
-  stt:byId("stt").value,llm:byId("llm").value,tts:byId("tts").value,voice:null
+  stt:byId("stt").value,llm:byId("llm").value,tts:byId("tts").value,voice:byId("voice").value||null
  }));
  async function runLLMProbe(){
-  if(busy()||!settingsData||settingsData.key_state!=="configured")return;
+  if(busy()||speech.pending||dictation.pending||!settingsData||settingsData.key_state!=="configured")return;
   if(!window.confirm("Выполнить платную проверку DeepSeek? Два модельных запроса, при транспортной ошибке один повтор каждого. Расходы будут учтены в приложении."))return;
   settingsBusy=true;controls();
   setStatus("probe-status","pending","Подготавливаю проверку DeepSeek…");
@@ -663,6 +771,7 @@
   voiceState();
   setStatus("models-status","idle","Выбор изменён. Нажмите «Сохранить назначения».");
  });
+ byId("voice").addEventListener("change",()=>setStatus("models-status","idle","Выбор изменён. Нажмите «Сохранить назначения»."));
  let journalSequence=0,journalOffset=0,journalNext=null;
  function resetJournal(){
   journalSequence++;journalOffset=0;journalNext=null;

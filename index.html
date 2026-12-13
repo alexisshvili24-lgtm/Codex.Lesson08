@@ -11,7 +11,7 @@
 <a class="skip" href="#main">К содержимому</a>
 <div class="shell" id="app-shell" data-view="chat">
 <aside class="sidebar" aria-label="Навигация">
-<div class="brand"><span class="mark" aria-hidden="true">R</span><div><strong>Ресторан AI</strong><small>Учебный агент · этап 9</small></div></div>
+<div class="brand"><span class="mark" aria-hidden="true">R</span><div><strong>Ресторан AI</strong><small>Учебный агент · этап 10</small></div></div>
 <button type="button" class="primary" id="new-chat">＋ Новый диалог</button>
 <nav class="history" aria-label="История диалогов"><h2 class="overline">Диалоги</h2><div id="chat-list" class="chat-list"></div></nav>
 <nav class="pages" aria-label="Разделы"><button type="button" data-view="prompt">Промпт</button><button type="button" data-view="settings">Настройки</button></nav>
@@ -24,6 +24,7 @@
 <div class="composer-area">
 <p id="notice" role="status" class="muted">Загружаю сохранённые диалоги. Отправка текста вызывает платный API.</p>
 <p id="voice-status" class="operation-status" data-state="idle" role="status" aria-live="polite"></p>
+<div class="actions"><button id="speech-play" type="button" hidden disabled aria-describedby="voice-status">Воспроизвести ответ</button><button id="speech-stop" type="button" hidden disabled>Остановить озвучивание</button></div>
 <form id="composer" class="composer">
 <label class="sr-only" for="message">Сообщение агенту</label>
 <textarea id="message" rows="2" maxlength="4000" disabled placeholder="Напишите сообщение…"></textarea>
@@ -42,7 +43,7 @@
 <label for="prompt-text">Инструкция DeepSeek</label><textarea id="prompt-text" rows="15" maxlength="12000" disabled></textarea><button id="save-prompt" type="button" class="primary" disabled>Сохранить промпт</button><p id="prompt-status" class="operation-status" data-state="idle" role="status" aria-live="polite"></p></div>
 </section>
 <section id="settings" class="view" aria-labelledby="settings-title" hidden>
-<header class="header"><div><p class="overline">Провайдер и модели</p><h1 id="settings-title" tabindex="-1">Настройки</h1></div><span class="tag">Этап 5 · проверка LLM</span></header>
+<header class="header"><div><p class="overline">Провайдер и модели</p><h1 id="settings-title" tabindex="-1">Настройки</h1></div><span class="tag">STT · LLM · TTS</span></header>
 <div class="form-page"><p class="muted">Данные и настройки общие. Перед передачей публичного экземпляра удалите личный API-ключ. Любой посетитель публичного стенда сможет использовать установленный ключ после подключения моделей.</p>
 <section class="card"><h2>Подключение</h2>
 <label for="provider">Провайдер</label><select id="provider"><option value="polza">Polza.ai</option></select>
@@ -65,7 +66,7 @@
 <label for="llm">LLM</label><select id="llm" disabled><option value="deepseek/deepseek-v4.1-flash">DeepSeek Flash (V4.1)</option></select>
 <label for="tts">TTS</label><select id="tts" disabled><option value="off">Отключить озвучивание агента</option><option value="flash">Gemini Flash TTS (3.8)</option><option value="lite">Gemini Flash Lite TTS (3.8)</option><option value="mai">Microsoft MAI-Voice-2-Flash</option></select>
 <label for="voice">Голос TTS</label><select id="voice" disabled><option>Озвучивание отключено</option></select>
-<p class="muted" id="model-note">Текстовый диалог работает через DeepSeek. STT и TTS появятся на следующих этапах.</p>
+<p class="muted" id="model-note">Голоса TTS — кандидаты из документации, совместимость с Polza пока не подтверждена реальными вызовами. Для озвучивания выберите модель и голос, затем сохраните настройки. Озвучивание платное; по умолчанию отключено.</p>
 <div class="actions"><button id="save-models" aria-describedby="models-status" disabled type="button">Сохранить назначения</button></div>
 <p id="models-status" class="operation-status" data-state="idle" role="status" aria-live="polite" aria-atomic="true">Назначения ещё не загружены.</p></section>
 <section class="card"><h2>Расходы</h2><dl class="facts"><div><dt>Накопленные расходы по ключу · Polza</dt><dd id="key-usage">—</dd></div><div><dt>Выбранная STT · приложение</dt><dd id="stt-usage">—</dd></div><div><dt>Выбранная LLM · приложение</dt><dd id="llm-usage">—</dd></div><div><dt>Выбранная TTS · приложение</dt><dd id="tts-usage">—</dd></div></dl><p id="usage-note" class="muted">Сведения о расходе по ключу обновляются при проверке подключения и могут включать другие приложения.</p></section>
