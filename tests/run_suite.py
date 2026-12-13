@@ -43,8 +43,8 @@ def main():
     parser.add_argument("--timings", action="store_true",
                         help="Print start and elapsed time for every test case")
     args = parser.parse_args()
-    if not 5 <= args.timeout <= 300:
-        parser.error("--timeout must be 5..300 seconds")
+    if not 5 <= args.timeout <= 600:
+        parser.error("--timeout must be 5..600 seconds")
     print(f"RUNNER Python {sys.version.split()[0]}, deadline {args.timeout}s", flush=True)
     faulthandler.enable()
     # Dump stacks and exit only this own process if even asyncio cannot start

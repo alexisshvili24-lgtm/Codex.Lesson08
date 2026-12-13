@@ -96,6 +96,10 @@ class StaticContract(unittest.TestCase):
         current=json.loads((ROOT/".bridge/tasks/task-22/run.json").read_text(encoding="utf-8"))
         self.assertEqual(current,{**previous,"task":22,"branch":"bridge/task-22","worktree":"task-22"})
 
+        previous=json.loads((ROOT/".bridge/tasks/task-22/run.json").read_text(encoding="utf-8"))
+        current=json.loads((ROOT/".bridge/tasks/task-23/run.json").read_text(encoding="utf-8"))
+        self.assertEqual(current,{**previous,"task":23,"branch":"bridge/task-23","worktree":"task-23"})
+
     def test_run_contract(self):
         p = ROOT / ".bridge/tasks/task-1/run.json"
         data = json.loads(p.read_text(encoding="utf-8"))
