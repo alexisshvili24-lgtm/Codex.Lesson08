@@ -1,0 +1,13 @@
+CHECK=available browser automation paths in current attempt
+playwright=NOT_INSTALLED
+playwright-core=NOT_INSTALLED
+puppeteer=NOT_INSTALLED
+puppeteer-core=NOT_INSTALLED
+chrome=NOT_ON_PATH
+msedge=NOT_ON_PATH
+chromium=NOT_ON_PATH
+firefox=NOT_ON_PATH
+playwright=NOT_ON_PATH
+IAB=available but cannot reach host loopback server; no allowed isolated browser path for this fixture
+SYSTEM_INPUT=not used
+PAID_POLZA=not used

@@ -1,0 +1,6 @@
+CASE=05-probe-601s-rejected.log MODE=normal sandbox TEMP_ROOT=TEST_ROOT
+ISOLATED=True
+usage: run_suite.py [-h] [--probe | --case CASE] [--timeout TIMEOUT]
+                    [--timings]
+run_suite.py: error: --timeout must be 5..600 seconds
+EXIT=2

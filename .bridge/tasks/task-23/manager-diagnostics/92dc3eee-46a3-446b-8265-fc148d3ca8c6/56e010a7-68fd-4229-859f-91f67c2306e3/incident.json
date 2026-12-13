@@ -1,0 +1,115 @@
+{
+  "episode": {
+    "at": "2026-12-13T17:41:51.090603+00:00",
+    "episode_id": "56e010a7-68fd-4229-859f-91f67c2306e3",
+    "facts": {
+      "actions_taken": [],
+      "actual": {
+        "diagnostic": null,
+        "findings": 4,
+        "last_confirmed_step": "TESTER_RESULT_VALIDATED"
+      },
+      "attempt_id": "92dc3eee-46a3-446b-8265-fc148d3ca8c6",
+      "cause": null,
+      "code": "PARTIAL_REPORT",
+      "component": "managed_git",
+      "consequences": [
+        "Доказательства неполны. Оценка не подтверждена."
+      ],
+      "continuation": "SAFE",
+      "delivery_id": null,
+      "dispatch_id": "c22bf63a-9718-4445-a1d2-772b63335bad",
+      "expected": "PINNED_WORKTREE_AND_DECLARED_REPORTS",
+      "level": "WARN",
+      "objects": [
+        {
+          "diagnostic": "A single full runner process was launched with timeout 600 and isolation confirmed. The PowerShell collector failed during path redaction before preserving exit code, duration, timings or summary. Outcome is unknown; no repeat was made.",
+          "name": "Full runner result",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "Fixture built and host loopback returned HTTP 200, but the embedded IAB reported net::ERR_CONNECTION_REFUSED. Playwright/Puppeteer and browser executables were unavailable; no proxy or tunnel was used.",
+          "name": "Synthetic browser fixture",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "The embedded browser could not load the fixture, so visual, navigation and focus scenarios were not run. Previously confirmed task-21 HTTP results were not presented as new tests.",
+          "name": "Live UI browser scenarios",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "No real key or paid request was permitted or used.",
+          "name": "Paid Polza requests",
+          "status": "NOT_EXECUTED"
+        }
+      ],
+      "operation": "report_validation",
+      "pr": 23,
+      "project_id": "project-05578ecb1c17",
+      "recovery": "Сверить причины TESTER и решить, нужны ли проверки.",
+      "result_reliability": "INCOMPLETE",
+      "run_id": "2566ac6a-a1fd-4983-aa42-63d1932e1fb7",
+      "symptom": "Не выполнялись перечисленные проверки."
+    },
+    "kind": "PROBLEM",
+    "links": [
+      "d689e769-7971-40fe-8155-dff9664efc5c"
+    ],
+    "occurrence_id": "35266fdf294ba77e4430e54cf05d81889093bb8a9be213a0a858a8a73b543fec",
+    "ordinal": 6,
+    "project_id": "project-05578ecb1c17"
+  },
+  "events": [
+    {
+      "at": "2026-12-13T17:41:51.090603+00:00",
+      "attempt": "37cd6c5cb7af4e3a8120a7a7057dbe68",
+      "authorized": null,
+      "category": "WARNING",
+      "details": {
+        "bytes": 1099,
+        "component": "managed",
+        "data": {
+          "findings": [
+            {
+              "diagnostic": "A single full runner process was launched with timeout 600 and isolation confirmed. The PowerShell collector failed during path redaction before preserving exit code, duration, timings or summary. Outcome is unknown; no repeat was made.",
+              "name": "Full runner result",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "Fixture built and host loopback returned HTTP 200, but the embedded IAB reported net::ERR_CONNECTION_REFUSED. Playwright/Puppeteer and browser executables were unavailable; no proxy or tunnel was used.",
+              "name": "Synthetic browser fixture",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "The embedded browser could not load the fixture, so visual, navigation and focus scenarios were not run. Previously confirmed task-21 HTTP results were not presented as new tests.",
+              "name": "Live UI browser scenarios",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "No real key or paid request was permitted or used.",
+              "name": "Paid Polza requests",
+              "status": "NOT_EXECUTED"
+            }
+          ]
+        },
+        "level": "WARN",
+        "operation_id": "37cd6c5cb7af4e3a8120a7a7057dbe68",
+        "schema": 1,
+        "sha256": "e1f8738f656825df552c82d10b08126c9e3d077588cc2b2624536c430f7e4e0c",
+        "version": "V0.3"
+      },
+      "elapsed_ms": null,
+      "event": "MANAGED_REPORT_DIAGNOSTIC",
+      "event_uid": "d689e769-7971-40fe-8155-dff9664efc5c",
+      "http_status": null,
+      "id": 12126,
+      "operation": "advance",
+      "project": "project-05578ecb1c17",
+      "reason": "PARTIAL_REPORT",
+      "related_attempt": "92dc3eee-46a3-446b-8265-fc148d3ca8c6",
+      "stage": "inventory"
+    }
+  ],
+  "missing_event_ids": [],
+  "schema": "cbm-diagnostic-episode/1"
+}

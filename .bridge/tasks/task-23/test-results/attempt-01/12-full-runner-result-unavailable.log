@@ -1,0 +1,5 @@
+CHECK=full run_suite --timings --timeout 600; one process launched with ISOLATED=True in normal sandbox
+RESULT=NOT_OBSERVED
+DIAGNOSTIC=After the process wait, the PowerShell result collector failed while compiling a path-redaction regex (invalid pattern for Python stdlib path). It exited before writing or printing process exit code, elapsed time, timing counts, or test summary.
+RECOVERY=The temporary capture root was not available to the following shell session. The full runner was not repeated, per task instruction to run it once and not repeat blindly.
+APPLICATION_STATUS=UNKNOWN; no assertion failure can be inferred from this capture error
