@@ -5,6 +5,7 @@ matching follows the previous Lesson07 implementation, but an uncorrelated
 unique time-window match is explicitly estimated rather than confirmed.
 """
 import asyncio
+import base64
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
@@ -106,7 +107,10 @@ def safe_response(raw, parsed, key, secrets):
         return {"omitted": "non_utf8_binary", "size_bytes": len(raw)}
     if any(ord(c) < 32 and c not in "\r\n\t" for c in body) or ENCODED.search(body):
         return {"omitted": "binary_or_encoded_content", "size_bytes": len(raw)}
-    if parsed is not None and redact(parsed, (*secrets, key)) != parsed:
+    # Decimal serialization is not a privacy omission. Compare an equally
+    # normalized tree, then keep the original spelling if no redaction occurred.
+    normalized = json.loads(json.dumps(parsed, default=str, ensure_ascii=False)) if parsed is not None else None
+    if normalized is not None and redact(normalized, (*secrets, key)) != normalized:
         return {"omitted": "credential_or_binary_fields", "size_bytes": len(raw),
                 "safe_fields": redact(parsed, (*secrets, key))}
     return {"body": redact(safe_raw(body, key), secrets), "size_bytes": len(raw)}
@@ -118,7 +122,7 @@ def history_rows(parsed):
     rows = parsed["items"]
     meta = parsed.get("meta")
     if (not isinstance(meta, dict) or type(meta.get("total")) is not int
-            or not 0 <= meta["total"] <= len(rows) <= 100):
+            or not 0 <= meta["total"] == len(rows) <= 100):
         raise ValueError("Incomplete history")
     selected = []
     seen = set()
@@ -210,6 +214,9 @@ class PolzaSTT:
 
     async def run(self, http_ctx, dialog_id, fragment_id, media, audio):
         validate_audio(media, audio)
+        # Never retain an echoed copy of even a short audio fragment in a response.
+        audio_text = base64.b64encode(audio).decode("ascii")
+        forbidden = (*self.journal.known_secrets, audio_text, audio_text.rstrip("="))
         ctx = replace(http_ctx, operation_id=fragment_id, dialog_id=dialog_id)
         if self.lock.locked():
             raise STTError("STT_BUSY", "Дождитесь окончания другой модельной операции.", 409)
@@ -257,7 +264,7 @@ class PolzaSTT:
                             raw = await bounded_body(response)
                     parsed = parse_response(raw)
                     self.event(call, "raw_response", "ok",
-                               response={"http_status": status, **safe_response(raw, parsed, key, self.journal.known_secrets)},
+                               response={"http_status": status, **safe_response(raw, parsed, key, forbidden)},
                                next_action="validate")
                     cost = direct_cost(parsed)
                     if status != 200:
@@ -266,7 +273,7 @@ class PolzaSTT:
                     transcript = parsed.get("text") if isinstance(parsed, dict) else None
                     if not isinstance(transcript, str) or not transcript.strip() or len(transcript) > 4000:
                         raise STTError("STT_FORMAT", "Polza не вернула допустимый текст распознавания.")
-                    if redact(safe_raw(transcript, key), self.journal.known_secrets) != transcript or ENCODED.search(transcript):
+                    if redact(safe_raw(transcript, key), forbidden) != transcript or ENCODED.search(transcript):
                         raise STTError("STT_SECRET_REFLECTION", "Получен недопустимый ответ распознавания.")
                     if cost.cost_status == "unknown" and before is not None:
                         finished = datetime.now(timezone.utc)
@@ -310,7 +317,7 @@ class PolzaSTT:
                 self.event(call, "response", "error" if problem else "ok",
                            duration_ms=round((time.monotonic()-clock)*1000,3), cost=cost,
                            response={"http_status": status, "model": model,
-                                     "provider_id": safe_raw(parsed.get("id"), key) if isinstance(parsed, dict) else None,
+                                     "provider_id": redact(safe_raw(parsed.get("id"), key), forbidden) if isinstance(parsed, dict) and isinstance(parsed.get("id"), str) and not ENCODED.search(parsed["id"]) else None,
                                      "text": transcript if not problem else None},
                            error={"code": problem.code, "source": "stt", "last_step": "validate"} if problem else None,
                            next_action="retry" if problem and problem.retryable and attempt == 1 else "stop" if problem else "complete")

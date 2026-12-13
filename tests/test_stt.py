@@ -41,6 +41,9 @@ class STTTests(unittest.TestCase):
         if method == "GET":
             self.assertEqual(url, HISTORY_URL)
             items = self.histories.pop(0) if self.histories else []
+            # Stamp synthetic completed generations at the observed history
+            # read, rather than before the HTTP request and its SQLite audit.
+            items = [{**item, "createdAt":datetime.now(timezone.utc).isoformat()} for item in items]
             yield httpx.Response(200, json={"items":items, "meta":{"total":len(items)}})
             return
         self.assertEqual((method, url), ("POST", URL))
