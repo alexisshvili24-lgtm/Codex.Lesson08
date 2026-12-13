@@ -1,0 +1,95 @@
+{
+  "episode": {
+    "at": "2026-12-13T21:52:58.558307+00:00",
+    "episode_id": "cb22d735-c908-4010-b954-808250a8baef",
+    "facts": {
+      "actions_taken": [],
+      "actual": {
+        "diagnostic": null,
+        "findings": 2,
+        "last_confirmed_step": "TESTER_RESULT_VALIDATED"
+      },
+      "attempt_id": "aba71304-f17a-4a85-bc91-0148ed0fd282",
+      "cause": null,
+      "code": "PARTIAL_REPORT",
+      "component": "managed_git",
+      "consequences": [
+        "Доказательства неполны. Оценка не подтверждена."
+      ],
+      "continuation": "SAFE",
+      "delivery_id": null,
+      "dispatch_id": "019134e3-496f-4657-a2fd-04ada2f6d43b",
+      "expected": "PINNED_WORKTREE_AND_DECLARED_REPORTS",
+      "level": "WARN",
+      "objects": [
+        {
+          "diagnostic": "Only ChatGPT IAB is available; its documented API has no viewport/zoom controls for 1440/320 and 200% checks. Prior IAB loopback fixture attempt returned ERR_CONNECTION_REFUSED. No user browser profile used.",
+          "name": "isolated_browser_matrix",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "Real Polza/STT and microphone were not used; no key, paid request or audio capture authorization was provided. Manual integration remains for stage 11.",
+          "name": "real_stt_microphone",
+          "status": "NOT_EXECUTED"
+        }
+      ],
+      "operation": "report_validation",
+      "pr": 28,
+      "project_id": "project-05578ecb1c17",
+      "recovery": "Сверить причины TESTER и решить, нужны ли проверки.",
+      "result_reliability": "INCOMPLETE",
+      "run_id": "ddd3fe51-bca4-4ec7-8f84-f48a0cc982be",
+      "symptom": "Не выполнялись перечисленные проверки."
+    },
+    "kind": "PROBLEM",
+    "links": [
+      "7c02ea7d-ab26-40b9-9e92-370a642e937b"
+    ],
+    "occurrence_id": "58f784191af1af4743352091d25a747c90dfe173121e035196faa561b8bad58d",
+    "ordinal": 13,
+    "project_id": "project-05578ecb1c17"
+  },
+  "events": [
+    {
+      "at": "2026-12-13T21:52:58.558307+00:00",
+      "attempt": "97bd898ee0f54274a599d11e3cfae4d6",
+      "authorized": null,
+      "category": "WARNING",
+      "details": {
+        "bytes": 642,
+        "component": "managed",
+        "data": {
+          "findings": [
+            {
+              "diagnostic": "Only ChatGPT IAB is available; its documented API has no viewport/zoom controls for 1440/320 and 200% checks. Prior IAB loopback fixture attempt returned ERR_CONNECTION_REFUSED. No user browser profile used.",
+              "name": "isolated_browser_matrix",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "Real Polza/STT and microphone were not used; no key, paid request or audio capture authorization was provided. Manual integration remains for stage 11.",
+              "name": "real_stt_microphone",
+              "status": "NOT_EXECUTED"
+            }
+          ]
+        },
+        "level": "WARN",
+        "operation_id": "97bd898ee0f54274a599d11e3cfae4d6",
+        "schema": 1,
+        "sha256": "c3a94af4ccf8c32de9cab72b8aa62155cf359e504a77a24620383d970579819a",
+        "version": "V0.3"
+      },
+      "elapsed_ms": null,
+      "event": "MANAGED_REPORT_DIAGNOSTIC",
+      "event_uid": "7c02ea7d-ab26-40b9-9e92-370a642e937b",
+      "http_status": null,
+      "id": 14515,
+      "operation": "advance",
+      "project": "project-05578ecb1c17",
+      "reason": "PARTIAL_REPORT",
+      "related_attempt": "aba71304-f17a-4a85-bc91-0148ed0fd282",
+      "stage": "inventory"
+    }
+  ],
+  "missing_event_ids": [],
+  "schema": "cbm-diagnostic-episode/1"
+}

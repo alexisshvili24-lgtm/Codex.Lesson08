@@ -1,0 +1,13 @@
+HEAD=20b53b52dd1b885cf713875dd986bc9e076be56e
+ANCESTOR_MAIN_EXIT=0
+ANCESTOR_TASK27_REPORT_EXIT=0
+DIFF_FROM_REPORT_HEAD=M	.bridge/project_memory.md; A	.bridge/tasks/task-28/run.json; A	.bridge/tasks/task-28/task.md; M	app.js; M	docs/PLAN.md; M	index.html; M	styles.css; M	tests/run_settings_ui_node.js; M	tests/settings_ui_fixture.js; M	tests/test_static_ui.py
+PROTECTED_DIFF_COUNT=0
+RUN_SCHEMA=1
+RUN_TASK=28
+RUN_BRANCH=bridge/task-28
+RUN_WORKTREE=task-28
+RUN_LAUNCH_INHERITED=True
+RUN_STOP_INHERITED=True
+BACKEND_ENTRY_EXISTS=True
+STATUS_AT_CHECK=clean before report/test artifacts
