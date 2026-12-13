@@ -1,0 +1,14 @@
+test_offline_ui_fixture_contract (tests.test_static_ui.StaticContract.test_offline_ui_fixture_contract) ... ERROR
+
+======================================================================
+ERROR: test_offline_ui_fixture_contract (tests.test_static_ui.StaticContract.test_offline_ui_fixture_contract)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<WORKTREE>\tests\test_static_ui.py", line 77, in test_offline_ui_fixture_contract
+    from build_settings_ui_fixture import build_document, build_tree
+ModuleNotFoundError: No module named 'build_settings_ui_fixture'
+
+----------------------------------------------------------------------
+Ran 1 test in 0.003s
+
+FAILED (errors=1)

@@ -1,0 +1,57 @@
+RUNNER Python 3.14.10, deadline 180s
+RUNNER: loading tests
+RUNNER: discovered 16 cases
+TIMING_START test_mcp.MCPTests.test_application_private_mcp_no_http_routes
+test_application_private_mcp_no_http_routes (test_mcp.MCPTests.test_application_private_mcp_no_http_routes) ... ok
+TIMING_END test_mcp.MCPTests.test_application_private_mcp_no_http_routes seconds=1.414
+TIMING_START test_mcp.MCPTests.test_audit_error_before_delivery_and_recovery_of_committed_write
+test_audit_error_before_delivery_and_recovery_of_committed_write (test_mcp.MCPTests.test_audit_error_before_delivery_and_recovery_of_committed_write) ... ok
+TIMING_END test_mcp.MCPTests.test_audit_error_before_delivery_and_recovery_of_committed_write seconds=1.373
+TIMING_START test_mcp.MCPTests.test_cancel_mismatch_foreign_seed_and_rebook
+test_cancel_mismatch_foreign_seed_and_rebook (test_mcp.MCPTests.test_cancel_mismatch_foreign_seed_and_rebook) ... ok
+TIMING_END test_mcp.MCPTests.test_cancel_mismatch_foreign_seed_and_rebook seconds=3.221
+TIMING_START test_mcp.MCPTests.test_concurrent_conflict_and_atomic_idempotency
+test_concurrent_conflict_and_atomic_idempotency (test_mcp.MCPTests.test_concurrent_conflict_and_atomic_idempotency) ... ok
+TIMING_END test_mcp.MCPTests.test_concurrent_conflict_and_atomic_idempotency seconds=1.793
+TIMING_START test_mcp.MCPTests.test_confirmation_scope_expiry_and_exact_parameters
+test_confirmation_scope_expiry_and_exact_parameters (test_mcp.MCPTests.test_confirmation_scope_expiry_and_exact_parameters) ... ok
+TIMING_END test_mcp.MCPTests.test_confirmation_scope_expiry_and_exact_parameters seconds=1.396
+TIMING_START test_mcp.MCPTests.test_create_idempotent_restart_and_one_active
+test_create_idempotent_restart_and_one_active (test_mcp.MCPTests.test_create_idempotent_restart_and_one_active) ... ok
+TIMING_END test_mcp.MCPTests.test_create_idempotent_restart_and_one_active seconds=2.407
+TIMING_START test_mcp.MCPTests.test_database_unavailable_is_error_not_free_schedule
+test_database_unavailable_is_error_not_free_schedule (test_mcp.MCPTests.test_database_unavailable_is_error_not_free_schedule) ... ok
+TIMING_END test_mcp.MCPTests.test_database_unavailable_is_error_not_free_schedule seconds=0.955
+TIMING_START test_mcp.MCPTests.test_day_schedule_seed_and_availability
+test_day_schedule_seed_and_availability (test_mcp.MCPTests.test_day_schedule_seed_and_availability) ... ok
+TIMING_END test_mcp.MCPTests.test_day_schedule_seed_and_availability seconds=1.746
+TIMING_START test_mcp.MCPTests.test_mcp_error_logging_and_secret_redaction
+test_mcp_error_logging_and_secret_redaction (test_mcp.MCPTests.test_mcp_error_logging_and_secret_redaction) ... ok
+TIMING_END test_mcp.MCPTests.test_mcp_error_logging_and_secret_redaction seconds=0.932
+TIMING_START test_mcp.MCPTests.test_past_today_and_future_same_weekday
+test_past_today_and_future_same_weekday (test_mcp.MCPTests.test_past_today_and_future_same_weekday) ... ok
+TIMING_END test_mcp.MCPTests.test_past_today_and_future_same_weekday seconds=1.400
+TIMING_START test_mcp.MCPTests.test_sdk_handshake_discovery_and_wire_audit
+test_sdk_handshake_discovery_and_wire_audit (test_mcp.MCPTests.test_sdk_handshake_discovery_and_wire_audit) ... ok
+TIMING_END test_mcp.MCPTests.test_sdk_handshake_discovery_and_wire_audit seconds=1.048
+TIMING_START test_mcp.MCPTests.test_selected_table_change_requires_confirmation
+test_selected_table_change_requires_confirmation (test_mcp.MCPTests.test_selected_table_change_requires_confirmation) ... ok
+TIMING_END test_mcp.MCPTests.test_selected_table_change_requires_confirmation seconds=1.444
+TIMING_START test_mcp.MCPTests.test_strict_arguments_unknown_tool_and_time
+test_strict_arguments_unknown_tool_and_time (test_mcp.MCPTests.test_strict_arguments_unknown_tool_and_time) ... Tool 'run_sql' not listed, no validation will be performed
+ok
+TIMING_END test_mcp.MCPTests.test_strict_arguments_unknown_tool_and_time seconds=1.111
+TIMING_START test_mcp.MigrationTests.test_failed_migration_rolls_back_without_reset
+test_failed_migration_rolls_back_without_reset (test_mcp.MigrationTests.test_failed_migration_rolls_back_without_reset) ... ok
+TIMING_END test_mcp.MigrationTests.test_failed_migration_rolls_back_without_reset seconds=1.371
+TIMING_START test_mcp.MigrationTests.test_v1_migration_preserves_rows_and_restart
+test_v1_migration_preserves_rows_and_restart (test_mcp.MigrationTests.test_v1_migration_preserves_rows_and_restart) ... ok
+TIMING_END test_mcp.MigrationTests.test_v1_migration_preserves_rows_and_restart seconds=1.816
+TIMING_START test_mcp.Task11Contract.test_inherits_launch_and_stop
+test_inherits_launch_and_stop (test_mcp.Task11Contract.test_inherits_launch_and_stop) ... ok
+TIMING_END test_mcp.Task11Contract.test_inherits_launch_and_stop seconds=0.009
+
+----------------------------------------------------------------------
+Ran 16 tests in 23.439s
+
+OK

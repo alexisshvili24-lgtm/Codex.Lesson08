@@ -1,0 +1,3 @@
+CHECK=local browser automation availability
+RESULT=NOT_EXECUTED
+DETAIL=Playwright/Puppeteer packages and Chrome/Edge/Chromium/Firefox executables are unavailable in the assigned test runtime. The available Windows computer-use path requires system mouse/keyboard input, which this task does not authorize. No browser scenario or paid Polza call was run.

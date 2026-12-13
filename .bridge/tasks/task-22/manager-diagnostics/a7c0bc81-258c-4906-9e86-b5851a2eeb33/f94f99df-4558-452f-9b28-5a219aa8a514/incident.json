@@ -1,0 +1,105 @@
+{
+  "episode": {
+    "at": "2026-12-13T13:35:50.791244+00:00",
+    "episode_id": "f94f99df-4558-452f-9b28-5a219aa8a514",
+    "facts": {
+      "actions_taken": [],
+      "actual": {
+        "diagnostic": null,
+        "findings": 3,
+        "last_confirmed_step": "TESTER_RESULT_VALIDATED"
+      },
+      "attempt_id": "a7c0bc81-258c-4906-9e86-b5851a2eeb33",
+      "cause": null,
+      "code": "PARTIAL_REPORT",
+      "component": "managed_git",
+      "consequences": [
+        "Доказательства неполны. Оценка не подтверждена."
+      ],
+      "continuation": "SAFE",
+      "delivery_id": null,
+      "dispatch_id": "1877f9d7-cc14-446a-9aaa-043ed1304dcf",
+      "expected": "PINNED_WORKTREE_AND_DECLARED_REPORTS",
+      "level": "WARN",
+      "objects": [
+        {
+          "diagnostic": "An initial direct invocation from repository root failed to import build_settings_ui_fixture before running the assertion; the same contract then passed through the supported runner.",
+          "name": "Direct unittest invocation",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "Playwright/Puppeteer packages and browser executables were unavailable in the assigned runtime. The available computer-use route requires system input, which this task does not authorize.",
+          "name": "Real browser UI scenario",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "No real key or paid external request was permitted or used by the task.",
+          "name": "Paid Polza calls",
+          "status": "NOT_EXECUTED"
+        }
+      ],
+      "operation": "report_validation",
+      "pr": 22,
+      "project_id": "project-05578ecb1c17",
+      "recovery": "Сверить причины TESTER и решить, нужны ли проверки.",
+      "result_reliability": "INCOMPLETE",
+      "run_id": "97ddb7b0-a525-46d3-89f9-00eaa15060e2",
+      "symptom": "Не выполнялись перечисленные проверки."
+    },
+    "kind": "PROBLEM",
+    "links": [
+      "48fa78a6-0ff5-49a8-bd07-cd373f27ea71"
+    ],
+    "occurrence_id": "85bbdb0ee0f35ed2c8270db5e45335acf6bdd558257857d4ca12b6f897fe3c8d",
+    "ordinal": 4,
+    "project_id": "project-05578ecb1c17"
+  },
+  "events": [
+    {
+      "at": "2026-12-13T13:35:50.791244+00:00",
+      "attempt": "0829c2b38cde4ff4ba47925224440dd2",
+      "authorized": null,
+      "category": "WARNING",
+      "details": {
+        "bytes": 800,
+        "component": "managed",
+        "data": {
+          "findings": [
+            {
+              "diagnostic": "An initial direct invocation from repository root failed to import build_settings_ui_fixture before running the assertion; the same contract then passed through the supported runner.",
+              "name": "Direct unittest invocation",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "Playwright/Puppeteer packages and browser executables were unavailable in the assigned runtime. The available computer-use route requires system input, which this task does not authorize.",
+              "name": "Real browser UI scenario",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "No real key or paid external request was permitted or used by the task.",
+              "name": "Paid Polza calls",
+              "status": "NOT_EXECUTED"
+            }
+          ]
+        },
+        "level": "WARN",
+        "operation_id": "0829c2b38cde4ff4ba47925224440dd2",
+        "schema": 1,
+        "sha256": "08cd18af00cf61b7f152b15661ab5d960bb00e7784a71453f3357bf450803ff0",
+        "version": "V0.3"
+      },
+      "elapsed_ms": null,
+      "event": "MANAGED_REPORT_DIAGNOSTIC",
+      "event_uid": "48fa78a6-0ff5-49a8-bd07-cd373f27ea71",
+      "http_status": null,
+      "id": 11553,
+      "operation": "advance",
+      "project": "project-05578ecb1c17",
+      "reason": "PARTIAL_REPORT",
+      "related_attempt": "a7c0bc81-258c-4906-9e86-b5851a2eeb33",
+      "stage": "inventory"
+    }
+  ],
+  "missing_event_ids": [],
+  "schema": "cbm-diagnostic-episode/1"
+}

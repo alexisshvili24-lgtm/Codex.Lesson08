@@ -1,0 +1,16 @@
+TEST_ROOT=TEST_ROOT; MODE=normal sandbox
+COMMAND=python -B tests/run_suite.py --case test_mcp.MCPTests.test_sdk_handshake_discovery_and_wire_audit --timings --timeout 90
+ISOLATED=True
+ISOLATION_EXIT=0
+RUNNER Python 3.14.10, deadline 90s
+RUNNER: loading tests
+RUNNER: discovered 1 cases
+TIMING_START test_mcp.MCPTests.test_sdk_handshake_discovery_and_wire_audit
+test_sdk_handshake_discovery_and_wire_audit (test_mcp.MCPTests.test_sdk_handshake_discovery_and_wire_audit) ... ok
+TIMING_END test_mcp.MCPTests.test_sdk_handshake_discovery_and_wire_audit seconds=1.067
+
+----------------------------------------------------------------------
+Ran 1 test in 1.067s
+
+OK
+EXIT=0 PROCESS_SECONDS=4.991
