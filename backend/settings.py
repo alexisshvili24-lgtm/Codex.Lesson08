@@ -156,6 +156,19 @@ class SettingsService:
                 raise SettingsError("KEY_CHANGED","Ключ или модель изменились; дальнейший вызов остановлен.",409)
             return self._secret(row)
 
+    def stt_identity(self,context):
+        with self.lock:
+            row=self._row(context)
+            self._secret(row)
+            return row["key_id"],row["stt"]
+
+    def stt_key(self,context,identity,model):
+        with self.lock:
+            row=self._row(context)
+            if row["key_id"]!=identity or row["stt"]!=model:
+                raise SettingsError("KEY_CHANGED","Ключ или модель изменились; распознавание остановлено.",409)
+            return self._secret(row)
+
     def finish_attempt(self,context,cost:Cost,status):
         """Settle exactly the durable pending attempt; never double charge."""
         if status not in {"ok","error","unknown"} or not context.call_id:

@@ -23,8 +23,9 @@ from .secret_store import SecretUnavailable
 from .polza import ProviderError
 from .llm_probe import CompatibilityProbe, ProbeInput
 from .dialog_agent import DialogAgent, DialogInput, TurnInput, PromptInput
+from .stt import PolzaSTT, STTError, MAX_AUDIO, MEDIA
 
-ROUTES = {"/api/health", "/api/diagnostics/check", "/api/schedule", "/api/settings", "/api/settings/key", "/api/settings/models", "/api/settings/check", "/api/settings/llm-probe", "/api/dialogs", "/api/dialogs/get", "/api/dialogs/turn", "/api/prompt"}
+ROUTES = {"/api/health", "/api/diagnostics/check", "/api/schedule", "/api/settings", "/api/settings/key", "/api/settings/models", "/api/settings/check", "/api/settings/llm-probe", "/api/dialogs", "/api/dialogs/get", "/api/dialogs/turn", "/api/dialogs/stt", "/api/prompt"}
 
 
 def failure(context, code, message, source="backend"):
@@ -96,6 +97,7 @@ class AuditAPI:
         route = path if path in ROUTES else "/api/<unrecognized>"
         headers = dict(scope.get("headers", []))
         media_type = headers.get(b"content-type", b"").split(b";", 1)[0].strip().lower()
+        audio_request = path == "/api/dialogs/stt" and method == "POST"
         body, size, problem = bytearray(), 0, None
         disconnected = False
         while True:
@@ -105,16 +107,19 @@ class AuditAPI:
                 break
             chunk = msg.get("body", b"")
             size += len(chunk)
-            if size > self.config.max_json_bytes:
-                problem = (413, "BODY_TOO_LARGE", "Слишком большой JSON-запрос.")
+            if size > (MAX_AUDIO if audio_request else self.config.max_json_bytes):
+                problem = (413, "BODY_TOO_LARGE", "Слишком большой запрос.")
                 break
             body.extend(chunk)
             if not msg.get("more_body", False):
                 break
-        if not problem and body and media_type != b"application/json":
+        if audio_request:
+            if not problem and media_type.decode("ascii", "replace") not in MEDIA:
+                problem = (415, "UNSUPPORTED_MEDIA", "Неподдерживаемый аудиоформат.")
+        elif not problem and body and media_type != b"application/json":
             problem = (415, "UNSUPPORTED_MEDIA", "Ожидается JSON-запрос.")
-        decoded = None if problem else json_body(bytes(body))
-        if not problem and body:
+        decoded = None if problem or audio_request else json_body(bytes(body))
+        if not problem and body and not audio_request:
             try:
                 json.loads(body, parse_constant=lambda value: (_ for _ in ()).throw(ValueError("nonfinite")))
             except (ValueError, UnicodeError, RecursionError):
@@ -135,6 +140,12 @@ class AuditAPI:
             host = headers.get(b"host")
             # Until the explicitly planned VPS deployment this endpoint
             # is local only. Reject DNS-rebinding Host values as well.
+            if audio_request:
+                client = scope.get("client")
+                logged_request["body"] = {"omitted": "audio_bytes", "size_bytes": size,
+                                          "mime": media_type.decode("ascii", "replace") if media_type.decode("ascii", "replace") in MEDIA else "unsupported"}
+                if not host or not client or client[0] not in ("127.0.0.1", "::1"):
+                    problem = (403, "HOST_REJECTED", "Распознавание доступно только локально.")
             if host is not None and not re.fullmatch(rb"(?:127\.0\.0\.1|localhost)(?::[0-9]{1,5})?", host.lower()):
                 problem = (403, "HOST_REJECTED", "Настройки доступны только на локальном экземпляре.")
             if method not in ("GET", "HEAD") and origin is not None:
@@ -310,7 +321,7 @@ class CheckInput(BaseModel):
     message: str = Field(min_length=1, max_length=1000)
 
 
-def create_app(config=None, known_secrets=(), *, secret_source=None, provider_transport=None, llm_transport=None):
+def create_app(config=None, known_secrets=(), *, secret_source=None, provider_transport=None, llm_transport=None, stt_transport=None):
     config = config or Config.from_env()
     journal = Journal(config, known_secrets)
     database = Database(config, journal)
@@ -346,6 +357,8 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
     app.state.llm_probe = probe
     agent = DialogAgent(settings, app.state.restaurant_mcp, llm_transport, lock=probe.lock)
     app.state.dialog_agent = agent
+    stt = PolzaSTT(settings, agent.store, probe.lock, stt_transport)
+    app.state.stt = stt
     app.add_middleware(AuditAPI, journal=journal, config=config)
 
     @app.exception_handler(RequestValidationError)
@@ -368,8 +381,8 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
     @app.get("/api/health")
     async def health(request: Request):
         return success(request.state.operation, {"status": "ready", "version": APP_VERSION,
-                                                  "stage": 8, "external_calls": False, "provider_key_check_available": True,
-                                                  "llm_probe_available": True, "text_chat_available": True})
+                                                  "stage": 9, "external_calls": False, "provider_key_check_available": True,
+                                                  "llm_probe_available": True, "text_chat_available": True, "stt_api_available": True})
 
     @app.post("/api/diagnostics/check")
     async def check(data: CheckInput, request: Request):
@@ -452,6 +465,24 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
     @app.post("/api/dialogs/get")
     def get_dialog(data: DialogInput,request: Request):
         return settings_response(request,lambda ctx:agent.store.get(ctx,agent.protect_text(ctx,data.dialog_id)))
+
+    @app.post("/api/dialogs/stt")
+    async def transcribe(request: Request, dialog_id: str = Query(pattern=r"^[a-f0-9]{32}$"),
+                         fragment_id: str = Query(pattern=r"^[a-f0-9]{32}$")):
+        ctx = request.state.operation
+        if set(request.query_params) != {"dialog_id", "fragment_id"} or any(
+                len(request.query_params.getlist(k)) != 1 for k in ("dialog_id", "fragment_id")):
+            return JSONResponse(failure(ctx,"INVALID_INPUT","Недопустимые параметры фрагмента.","validation"),status_code=422)
+        media = request.headers.get("content-type","").split(";",1)[0].strip().lower()
+        try:
+            data = await stt.run(ctx, dialog_id, fragment_id, media, await request.body())
+            return success(ctx, data)
+        except SecretUnavailable:
+            return JSONResponse(failure(ctx,"SECRET_UNAVAILABLE","Защищённое хранилище ключа недоступно.","stt"),status_code=503)
+        except (SettingsError, STTError) as exc:
+            return JSONResponse(failure(ctx,exc.code,str(exc),"stt"),status_code=exc.status)
+        except (DatabaseError, sqlite3.Error):
+            return JSONResponse(failure(ctx,"DB_UNAVAILABLE","Не удалось сохранить результат или расходы распознавания.","sqlite"),status_code=503)
 
     @app.post("/api/dialogs/turn")
     async def turn(data: TurnInput,request: Request):
