@@ -485,12 +485,42 @@
    assert(!el("journal-events").textContent,"journal retained after close");
   });
   await step("late journal response cannot reappear after navigation",async()=>{
-   journalHold=true;el("journal-panel").open=true;el("journal-panel").dispatchEvent(new Event("toggle"));await idle();
-   assert(journalRelease,"journal request not pending");
-   nav("chat").click();await idle();
-   journalHold=false;journalRelease();await idle();
+   const beforeTurns=count("/api/dialogs/turn","POST");
+   const beforeReads=count("/api/settings/journal?offset=0","GET");
+   assert(!el("settings").hidden&&el("chat").hidden,"scenario must start in settings");
+   journalRelease=null;journalHold=true;
+   el("journal-panel").open=true;
+   // Native details emits its own toggle in a browser. The Node DOM
+   // model has no native details behavior and needs an explicit event.
+   if(typeof HTMLDetailsElement==="undefined")el("journal-panel").dispatchEvent(new Event("toggle"));
+   await idle();
+   assert(typeof journalRelease==="function","journal request not pending");
+   assert(count("/api/settings/journal?offset=0","GET")===beforeReads+1,"expected one pending journal read");
+   status("journal-status","pending");
+   const release=journalRelease;
+   const target=dialogs[0];
+   assert(target&&el("chat-list").children[0]&&!el("chat-list").children[0].disabled,"existing dialog navigation unavailable");
+   // Chat is opened by selecting an existing dialog, not by a nonexistent
+   // .pages button[data-view="chat"]. Use the same real control as the user.
+   selectFixtureDialog(target.id);await idle();
+   assert(el("settings").hidden&&!el("chat").hidden&&!el("context-panel").hidden,"navigation to existing dialog did not happen");
+   assert(el("app-shell").dataset.view==="chat","wrong view after navigation");
+   status("journal-status","idle");
+   journalHold=false;release();await idle();
    assert(!el("journal-events").textContent,"late response repopulated closed settings");
-   el("journal-panel").open=false;el("journal-panel").dispatchEvent(new Event("toggle"));
+   status("journal-status","idle");
+   assert(el("journal-next").disabled,"late response enabled paging");
+   assert(!el("journal-first").disabled&&!el("journal-refresh").disabled,"controls remained pending");
+   // Positive control: the viewer still loads a fresh page on return.
+   nav("settings").click();await idle();
+   assert(!el("settings").hidden,"settings did not reopen");
+   assert(count("/api/settings/journal?offset=0","GET")===beforeReads+2,"fresh read missing on return");
+   visibleText("journal-events","literal text");status("journal-status","success");
+   assert(count("/api/dialogs/turn","POST")===beforeTurns,"navigation or journal read triggered a paid turn");
+   el("journal-panel").open=false;
+   if(typeof HTMLDetailsElement==="undefined")el("journal-panel").dispatchEvent(new Event("toggle"));
+   await idle();
+   assert(!el("journal-events").textContent,"journal retained after final close");
   });
   return named;
  }
