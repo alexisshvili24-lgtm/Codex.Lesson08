@@ -1,0 +1,16 @@
+Capture: {"exit_code": 0, "mode": "target", "outcome": "EXITED", "process_seconds": 4.466}
+RUNNER Python 3.14.10, deadline 90s
+TIMING_START test_journal_view.JournalViewTests.test_corruption_and_defensive_redaction
+test_corruption_and_defensive_redaction (test_journal_view.JournalViewTests.test_corruption_and_defensive_redaction) ... {"level": "CRITICAL", "code": "JOURNAL_UNAVAILABLE", "reason_type": "JSONDecodeError"}
+TIMING_END test_journal_view.JournalViewTests.test_corruption_and_defensive_redaction seconds=0.098
+TIMING_START test_journal_view.JournalViewTests.test_empty_and_read_only_no_recursive_audit
+test_empty_and_read_only_no_recursive_audit (test_journal_view.JournalViewTests.test_empty_and_read_only_no_recursive_audit) ... ok
+TIMING_END test_journal_view.JournalViewTests.test_empty_and_read_only_no_recursive_audit seconds=0.040
+TIMING_START test_journal_view.JournalViewTests.test_local_boundary_and_read_only
+test_local_boundary_and_read_only (test_journal_view.JournalViewTests.test_local_boundary_and_read_only) ... ok
+TIMING_END test_journal_view.JournalViewTests.test_local_boundary_and_read_only seconds=0.026
+TIMING_START test_journal_view.JournalViewTests.test_pagination_utf8_and_invalid_cursor
+test_pagination_utf8_and_invalid_cursor (test_journal_view.JournalViewTests.test_pagination_utf8_and_invalid_cursor) ... ok
+TIMING_END test_journal_view.JournalViewTests.test_pagination_utf8_and_invalid_cursor seconds=0.130
+Ran 4 tests in 0.294s
+OK
