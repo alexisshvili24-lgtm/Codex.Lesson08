@@ -1,0 +1,22 @@
+PASS health_stage9_stt_no_external — stage=9; stt=True; external=False
+PASS provider_key_absent — key_state=absent
+PASS static_index.html — status=200; sha256_match=True; no_store=no-store, max-age=0
+PASS static_styles.css — status=200; sha256_match=True; no_store=no-store, max-age=0
+PASS static_app.js — status=200; sha256_match=True; no_store=no-store, max-age=0
+PASS stage9_voice_disabled_no_tts_route_markup — stage 9 marker, inactive mic, no enabled TTS marker
+PASS synthetic_dialog_created — isolated dialog created
+PASS stt_no_key_409 — status=409; error=KEY_MISSING
+PASS stt_unsupported_mime_415 — status=415; error=UNSUPPORTED_MEDIA
+PASS stt_empty_422 — status=422; error=STT_SIZE
+PASS stt_invalid_container_422 — status=422; error=STT_AUDIO_INVALID
+PASS stt_extra_query_422 — status=422; error=INVALID_INPUT
+PASS stt_foreign_host_403 — status=403; error=HOST_REJECTED
+PASS stt_foreign_origin_403 — status=403; error=ORIGIN_REJECTED
+PASS tts_route_absent — status=404
+PASS no_dialog_turns_or_cost — turns=0; cost=0
+PASS private_logs_events.jsonl — status=404
+PASS private_data_restaurant.sqlite3 — status=404
+PASS stt_audit_metadata_shape — request_events=7; exact_keys=True; expected_sizes_and_mime=True
+PASS stt_audio_not_logged — raw_unique_payload_or_exact_base64_present=False
+PASS no_audio_files_written — count=0
+PASS owned_server_stopped_listener_free — free=True

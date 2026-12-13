@@ -1,0 +1,45 @@
+RUNNER Python 3.14.10, deadline 120s
+RUNNER: loading tests
+RUNNER: discovered 11 cases
+TIMING_START test_tts.TTSTests.test_binary_audio_has_unknown_cost
+test_binary_audio_has_unknown_cost (test_tts.TTSTests.test_binary_audio_has_unknown_cost) ... ok
+TIMING_END test_tts.TTSTests.test_binary_audio_has_unknown_cost seconds=4.022
+TIMING_START test_tts.TTSTests.test_cancellation_response_limit_and_secret_reflection
+test_cancellation_response_limit_and_secret_reflection (test_tts.TTSTests.test_cancellation_response_limit_and_secret_reflection) ... ok
+TIMING_END test_tts.TTSTests.test_cancellation_response_limit_and_secret_reflection seconds=8.151
+TIMING_START test_tts.TTSTests.test_format_model_and_audio_errors_keep_text_and_cost
+test_format_model_and_audio_errors_keep_text_and_cost (test_tts.TTSTests.test_format_model_and_audio_errors_keep_text_and_cost) ... ok
+TIMING_END test_tts.TTSTests.test_format_model_and_audio_errors_keep_text_and_cost seconds=8.240
+TIMING_START test_tts.TTSTests.test_http_refusal_not_retried_and_invalid_json_omitted
+test_http_refusal_not_retried_and_invalid_json_omitted (test_tts.TTSTests.test_http_refusal_not_retried_and_invalid_json_omitted) ... ok
+TIMING_END test_tts.TTSTests.test_http_refusal_not_retried_and_invalid_json_omitted seconds=4.458
+TIMING_START test_tts.TTSTests.test_invalid_voice_missing_key_and_pending_turn_no_provider
+test_invalid_voice_missing_key_and_pending_turn_no_provider (test_tts.TTSTests.test_invalid_voice_missing_key_and_pending_turn_no_provider) ... ok
+TIMING_END test_tts.TTSTests.test_invalid_voice_missing_key_and_pending_turn_no_provider seconds=4.464
+TIMING_START test_tts.TTSTests.test_journal_failure_and_shared_lock_prevent_call
+test_journal_failure_and_shared_lock_prevent_call (test_tts.TTSTests.test_journal_failure_and_shared_lock_prevent_call) ... ok
+TIMING_END test_tts.TTSTests.test_journal_failure_and_shared_lock_prevent_call seconds=3.053
+TIMING_START test_tts.TTSTests.test_off_without_key_no_usage_or_call
+test_off_without_key_no_usage_or_call (test_tts.TTSTests.test_off_without_key_no_usage_or_call) ... ok
+TIMING_END test_tts.TTSTests.test_off_without_key_no_usage_or_call seconds=1.878
+TIMING_START test_tts.TTSTests.test_payload_bounds_and_model_specific_voice
+test_payload_bounds_and_model_specific_voice (test_tts.TTSTests.test_payload_bounds_and_model_specific_voice) ... ok
+TIMING_END test_tts.TTSTests.test_payload_bounds_and_model_specific_voice seconds=0.017
+TIMING_START test_tts.TTSTests.test_replay_after_restart_and_old_turn_do_not_charge
+test_replay_after_restart_and_old_turn_do_not_charge (test_tts.TTSTests.test_replay_after_restart_and_old_turn_do_not_charge) ... ok
+TIMING_END test_tts.TTSTests.test_replay_after_restart_and_old_turn_do_not_charge seconds=4.698
+TIMING_START test_tts.TTSTests.test_three_models_exact_request_and_cost
+test_three_models_exact_request_and_cost (test_tts.TTSTests.test_three_models_exact_request_and_cost) ... ok
+TIMING_END test_tts.TTSTests.test_three_models_exact_request_and_cost seconds=7.941
+TIMING_START test_tts.TTSTests.test_transport_retry_is_two_durable_attempts
+test_transport_retry_is_two_durable_attempts (test_tts.TTSTests.test_transport_retry_is_two_durable_attempts) ... ok
+TIMING_END test_tts.TTSTests.test_transport_retry_is_two_durable_attempts seconds=3.902
+
+----------------------------------------------------------------------
+Ran 11 tests in 50.825s
+
+OK
+
+PRECHECK_ISOLATED=True
+TEST_EXIT=0
+OUTER_SECONDS=54.779

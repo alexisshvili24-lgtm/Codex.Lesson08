@@ -1,0 +1,12 @@
+ISOLATED=True
+Python 3.14.10
+Python verified
+SQLite=3.50.4
+Direct pins match=True
+No broken requirements found.
+ISOLATION_EXIT=0
+VERSION_EXIT=0
+METADATA_EXIT=0
+PIP_CHECK_EXIT=0
+TEMP=TEST_ROOT
+TEST_RUNTIME=approved lesson08-test-runtime
