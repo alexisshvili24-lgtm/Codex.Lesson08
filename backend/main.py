@@ -1,5 +1,5 @@
 """Stage 4: private MCP, provider settings and audited HTTP."""
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, aclosing
 import json
 import re
 import sqlite3
@@ -24,8 +24,10 @@ from .polza import ProviderError
 from .llm_probe import CompatibilityProbe, ProbeInput
 from .dialog_agent import DialogAgent, DialogInput, TurnInput, PromptInput
 from .stt import PolzaSTT, STTError, MAX_AUDIO, MEDIA
+from .tts import PolzaTTS, TTSError, CANDIDATE_VOICES, MEDIA as TTS_MEDIA
+from dataclasses import replace
 
-ROUTES = {"/api/health", "/api/diagnostics/check", "/api/schedule", "/api/settings", "/api/settings/key", "/api/settings/models", "/api/settings/check", "/api/settings/llm-probe", "/api/dialogs", "/api/dialogs/get", "/api/dialogs/turn", "/api/dialogs/stt", "/api/prompt"}
+ROUTES = {"/api/health", "/api/diagnostics/check", "/api/schedule", "/api/settings", "/api/settings/key", "/api/settings/models", "/api/settings/check", "/api/settings/llm-probe", "/api/dialogs", "/api/dialogs/get", "/api/dialogs/turn", "/api/dialogs/stt", "/api/dialogs/tts", "/api/prompt"}
 
 
 def failure(context, code, message, source="backend"):
@@ -146,6 +148,10 @@ class AuditAPI:
                                           "mime": media_type.decode("ascii", "replace") if media_type.decode("ascii", "replace") in MEDIA else "unsupported"}
                 if not host or not client or client[0] not in ("127.0.0.1", "::1"):
                     problem = (403, "HOST_REJECTED", "Распознавание доступно только локально.")
+            if path == "/api/dialogs/tts":
+                client = scope.get("client")
+                if not host or not client or client[0] not in ("127.0.0.1", "::1"):
+                    problem = (403, "HOST_REJECTED", "Озвучивание доступно только локально.")
             if host is not None and not re.fullmatch(rb"(?:127\.0\.0\.1|localhost)(?::[0-9]{1,5})?", host.lower()):
                 problem = (403, "HOST_REJECTED", "Настройки доступны только на локальном экземпляре.")
             if method not in ("GET", "HEAD") and origin is not None:
@@ -251,7 +257,11 @@ class AuditAPI:
             response_start = next(m for m in messages if m["type"] == "http.response.start")
             status = response_start["status"]
             response_bytes = b"".join(m.get("body", b"") for m in messages if m["type"] == "http.response.body")
-            response = json_body(response_bytes)
+            response_media = dict(response_start.get("headers", [])).get(b"content-type", b"").split(b";", 1)[0].decode("ascii", "replace")
+            if path == "/api/dialogs/tts" and status == 200 and response_media in TTS_MEDIA:
+                response = {"omitted": "audio_bytes", "size_bytes": len(response_bytes), "mime": response_media}
+            else:
+                response = json_body(response_bytes)
         except JournalUnavailable:
             if stream_started:
                 await stream_error("JOURNAL_UNAVAILABLE","Журнал недоступен. Проверка не завершена.")
@@ -316,12 +326,17 @@ class ProbeResponse(StreamingResponse):
             await self.body_iterator.aclose()
 
 
+class SpeechInput(EmptyInput):
+    dialog_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    turn_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
 class CheckInput(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     message: str = Field(min_length=1, max_length=1000)
 
 
-def create_app(config=None, known_secrets=(), *, secret_source=None, provider_transport=None, llm_transport=None, stt_transport=None):
+def create_app(config=None, known_secrets=(), *, secret_source=None, provider_transport=None, llm_transport=None, stt_transport=None, tts_transport=None):
     config = config or Config.from_env()
     journal = Journal(config, known_secrets)
     database = Database(config, journal)
@@ -359,6 +374,9 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
     app.state.dialog_agent = agent
     stt = PolzaSTT(settings, agent.store, probe.lock, stt_transport)
     app.state.stt = stt
+    tts = PolzaTTS(settings, agent.store, probe.lock, tts_transport)
+    app.state.tts = tts
+    speech_grant = None  # one fresh completed turn; never durable or reusable
     app.add_middleware(AuditAPI, journal=journal, config=config)
 
     @app.exception_handler(RequestValidationError)
@@ -381,8 +399,8 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
     @app.get("/api/health")
     async def health(request: Request):
         return success(request.state.operation, {"status": "ready", "version": APP_VERSION,
-                                                  "stage": 9, "external_calls": False, "provider_key_check_available": True,
-                                                  "llm_probe_available": True, "text_chat_available": True, "stt_api_available": True})
+                                                  "stage": 10, "external_calls": False, "provider_key_check_available": True,
+                                                  "llm_probe_available": True, "text_chat_available": True, "stt_api_available": True, "tts_api_available": True})
 
     @app.post("/api/diagnostics/check")
     async def check(data: CheckInput, request: Request):
@@ -486,7 +504,60 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
 
     @app.post("/api/dialogs/turn")
     async def turn(data: TurnInput,request: Request):
-        return ProbeResponse(agent.run(request.state.operation,data),media_type="application/x-ndjson")
+        nonlocal speech_grant
+        speech_grant = None
+        ctx = request.state.operation
+
+        async def with_speech_offer():
+            nonlocal speech_grant
+            async with aclosing(agent.run(ctx,data)) as events:
+                async for chunk in events:
+                    event = json.loads(chunk)
+                    if event.get("type") == "result":
+                        # Only a successfully committed, freshly generated
+                        # reply can authorize one local synthesis request.
+                        try:
+                            identity, selection, voice = settings.tts_assignment(ctx)
+                            if selection != "off":
+                                if identity and voice in CANDIDATE_VOICES.get(selection, ()):
+                                    speech_grant = (data.dialog_id, data.turn_id,
+                                                    (identity,selection,voice), time.monotonic()+120)
+                                    event["tts_ready"] = True
+                                else:
+                                    event["tts_notice"] = "Озвучивание не настроено: выберите голос и сохраните настройки."
+                        except (DatabaseError, sqlite3.Error):
+                            event["tts_notice"] = "Не удалось прочитать настройки озвучивания."
+                        yield (json.dumps(event,ensure_ascii=False)+"\n").encode("utf-8")
+                    else:
+                        yield chunk
+
+        return ProbeResponse(with_speech_offer(),media_type="application/x-ndjson")
+
+    @app.post("/api/dialogs/tts")
+    async def synthesize(data: SpeechInput, request: Request):
+        nonlocal speech_grant
+        ctx = replace(request.state.operation, dialog_id=data.dialog_id, turn_id=data.turn_id)
+        if request.query_params:
+            return JSONResponse(failure(ctx,"INVALID_INPUT","Недопустимые параметры озвучивания.","validation"),status_code=422)
+        grant = speech_grant
+        if not grant or grant[:2] != (data.dialog_id,data.turn_id) or time.monotonic() > grant[3]:
+            return JSONResponse(failure(ctx,"TTS_NOT_FRESH","Озвучивание доступно только для нового завершённого ответа.","tts"),status_code=409)
+        # Consume before any await. The local adapter checks assignment
+        # and persisted turn under the existing shared model lock.
+        speech_grant = None
+        try:
+            result = await tts.run(ctx,grant[2][2],expected=grant[2])
+            if result is None:
+                return JSONResponse(failure(ctx,"TTS_DISABLED","Озвучивание отключено.","tts"),status_code=409)
+            return Response(content=result.audio, media_type=result.mime,
+                            headers={"X-Dialog-ID":data.dialog_id,"X-Turn-ID":data.turn_id,
+                                     "X-Content-Type-Options":"nosniff"})
+        except SecretUnavailable:
+            return JSONResponse(failure(ctx,"SECRET_UNAVAILABLE","Защищённое хранилище ключа недоступно.","tts"),status_code=503)
+        except (SettingsError, TTSError) as exc:
+            return JSONResponse(failure(ctx,exc.code,str(exc),"tts"),status_code=exc.status)
+        except (DatabaseError, sqlite3.Error):
+            return JSONResponse(failure(ctx,"DB_UNAVAILABLE","Не удалось сохранить результат или расходы озвучивания.","sqlite"),status_code=503)
 
     @app.get("/api/prompt")
     def get_prompt(request: Request):

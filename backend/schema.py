@@ -1,6 +1,12 @@
 """Base v1 DDL and additive v2 migration, executed in one transaction."""
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
+
+# Documented candidate names, not a confirmed Polza voice catalog.
+TTS_VOICES = {
+    "off": (), "flash": ("alloy",), "lite": ("alloy",),
+    "mai": ("ru-RU-Masha:MAI-Voice-2-Flash", "ru-RU-Lev:MAI-Voice-2-Flash"),
+}
 
 SCHEMA = (
     """CREATE TABLE restaurant_tables (
@@ -181,4 +187,19 @@ SCHEMA_V5 = (
         day_reference TEXT NOT NULL,
         expires_at TEXT NOT NULL
     ) STRICT""",
+)
+
+# Rebuild only the independent singleton settings table in the existing
+# migration transaction; preserve encrypted key, identity and assignments.
+SETTINGS_V6 = SCHEMA_V3[0].replace("CREATE TABLE settings (", "CREATE TABLE settings_v6 (").replace(
+    "voice TEXT CHECK(voice IS NULL),",
+    """voice TEXT CHECK(voice IS NULL OR
+        (tts IN ('flash','lite') AND voice='alloy') OR
+        (tts='mai' AND voice IN ('ru-RU-Masha:MAI-Voice-2-Flash','ru-RU-Lev:MAI-Voice-2-Flash'))),""")
+SCHEMA_V6 = (
+    SETTINGS_V6,
+    """INSERT INTO settings_v6(id,instance_id,key_id,key_cipher,stt,llm,tts,voice,key_usage_rub,checked_at)
+       SELECT id,instance_id,key_id,key_cipher,stt,llm,tts,voice,key_usage_rub,checked_at FROM settings""",
+    "DROP TABLE settings",
+    "ALTER TABLE settings_v6 RENAME TO settings",
 )

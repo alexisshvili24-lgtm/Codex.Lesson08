@@ -1,9 +1,7 @@
 """Internal memory-only speech adapter (stage 10, transport/accounting).
 
 The model IDs are confirmed in the Polza catalog. Voice names below are
-documented candidates, NOT a verified Polza voice catalog. The current
-application does not expose or invoke this adapter yet. A subsequent
-integration must preserve per-model voice validation and clearly distinguish
+documented candidates, NOT a verified Polza voice catalog. The HTTP integration preserves per-model candidate validation and distinguishes
 provider acceptance from synthetic tests.
 """
 import asyncio
@@ -22,6 +20,7 @@ from .journal import JournalUnavailable, error_location, redact
 from .llm_stream import LLMError, strict_json, safe_raw
 from .polza import ProviderError, money
 from .settings import TTS
+from .schema import TTS_VOICES
 
 URL = "https://polza.ai/api/v1/audio/speech"
 MAX_AUDIO = 8 * 1024 * 1024
@@ -32,11 +31,7 @@ DEADLINE = 90
 # Flash: Polza's model-specific collection example. Lite: same request
 # schema according to its model card, but the voice mapping is unverified.
 # MAI: native Microsoft Russian names; the Polza mapping remains unverified.
-CANDIDATE_VOICES = {
-    "flash": ("alloy",),
-    "lite": ("alloy",),
-    "mai": ("ru-RU-Masha:MAI-Voice-2-Flash", "ru-RU-Lev:MAI-Voice-2-Flash"),
-}
+CANDIDATE_VOICES = {k:v for k,v in TTS_VOICES.items() if k != "off"}
 MEDIA = frozenset({"audio/mpeg", "audio/wav"})
 HTTP_ERRORS = {
     400: ("TTS_BAD_REQUEST", "Polza отклонила параметры синтеза."),
@@ -193,7 +188,7 @@ class PolzaTTS:
                 "SELECT call_id FROM usage_events WHERE operation_id=? AND role='tts' LIMIT 1",
                 (ctx.operation_id,)))
 
-    async def run(self, ctx, voice):
+    async def run(self, ctx, voice, expected=None):
         """For the fresh completed turn only; not a history playback API.
 
         The trusted orchestrator will call this once after committing and
@@ -203,7 +198,9 @@ class PolzaTTS:
         if self.lock.locked():
             raise TTSError("TTS_BUSY", "Дождитесь окончания другой модельной операции.", 409)
         async with self.lock:
-            identity, selection = self.settings.tts_selection(ctx)
+            identity, selection, configured_voice = self.settings.tts_assignment(ctx)
+            if expected is not None and (identity, selection, configured_voice) != expected:
+                raise TTSError("TTS_ASSIGNMENT_CHANGED", "Настройки озвучивания изменились.", 409)
             if selection == "off":
                 self.event(ctx, "disabled", "ok", next_action="skip")
                 return None
@@ -220,7 +217,7 @@ class PolzaTTS:
             model = payload["model"]
             for attempt in (1, 2):
                 call = replace(ctx, call_id=uuid4().hex, attempt=attempt)
-                key = self.settings.tts_key(call, identity, selection)
+                key = self.settings.tts_key(call, identity, selection, voice if expected is not None else None)
                 if redact(safe_raw(payload["input"], key), self.journal.known_secrets) != payload["input"]:
                     raise TTSError("TTS_SECRET_IN_TEXT", "Ответ содержит недопустимые секретные данные.", 422)
                 self.event(call, "request", "started",

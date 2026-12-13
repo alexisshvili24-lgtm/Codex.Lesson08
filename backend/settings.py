@@ -4,11 +4,12 @@ from decimal import Decimal, localcontext
 import threading
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .contracts import Cost
 from .polza import PolzaAdapter, ProviderError, money
 from .secret_store import EncryptedKeyStore, SecretUnavailable
+from .schema import TTS_VOICES
 
 STT = "ai-sage/gigaam-v3"
 LLM = "deepseek/deepseek-v4.1-flash"
@@ -16,7 +17,8 @@ TTS = {"off":None, "flash":"google/gemini-3.8-flash-tts",
        "lite":"google/gemini-3.8-flash-lite-tts", "mai":"microsoft/mai-voice-2-flash"}
 CATALOG = {"stt":[{"id":STT,"label":"GigaAM-v3","provider":"polza"}],
            "llm":[{"id":LLM,"label":"DeepSeek V4.1 Flash","provider":"polza"}],
-           "tts":[{"id":k,"model":v,"provider":"polza" if v else None,"voices":[]} for k,v in TTS.items()]}
+           "tts":[{"id":k,"model":v,"provider":"polza" if v else None,
+                   "voices":list(TTS_VOICES[k]),"voices_verified":False} for k,v in TTS.items()]}
 
 
 class SettingsError(RuntimeError):
@@ -44,8 +46,14 @@ class ModelInput(EmptyInput):
     stt: Literal["ai-sage/gigaam-v3"]
     llm: Literal["deepseek/deepseek-v4.1-flash"]
     tts: Literal["off","flash","lite","mai"]
-    # Real compatible voices are not invented at stage 4.
-    voice: None = None
+    # A null voice does not authorize synthesis.
+    voice: str | None = Field(default=None,max_length=80)
+
+    @model_validator(mode="after")
+    def validate_voice(self):
+        if self.voice is not None and self.voice not in TTS_VOICES[self.tts]:
+            raise ValueError("Invalid voice for selected model")
+        return self
 
 
 class SettingsService:
@@ -118,8 +126,8 @@ class SettingsService:
         with self.lock:
             with self.db.connection(context) as conn:
                 with self.db.transaction(conn,context):
-                    self.db.execute(conn,context,"UPDATE settings SET stt=?,llm=?,tts=?,voice=NULL WHERE id=1",
-                                    (model.stt,model.llm,model.tts))
+                    self.db.execute(conn,context,"UPDATE settings SET stt=?,llm=?,tts=?,voice=? WHERE id=1",
+                                    (model.stt,model.llm,model.tts,model.voice))
             return self.snapshot(context)
 
     def check_key(self,context):
@@ -175,10 +183,15 @@ class SettingsService:
             row=self._row(context)
             return row["key_id"],row["tts"]
 
-    def tts_key(self,context,identity,selection):
+    def tts_assignment(self,context):
         with self.lock:
             row=self._row(context)
-            if row["key_id"]!=identity or row["tts"]!=selection:
+            return row["key_id"],row["tts"],row["voice"]
+
+    def tts_key(self,context,identity,selection,voice=None):
+        with self.lock:
+            row=self._row(context)
+            if row["key_id"]!=identity or row["tts"]!=selection or (voice is not None and row["voice"]!=voice):
                 raise SettingsError("KEY_CHANGED","Ключ или модель изменились; синтез остановлен.",409)
             return self._secret(row)
 
