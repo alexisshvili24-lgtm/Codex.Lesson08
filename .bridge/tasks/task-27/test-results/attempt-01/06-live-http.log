@@ -1,0 +1,21 @@
+PASS backend_health_stage9 — Health reports stage 9, STT available, external calls disabled.
+PASS settings_key_absent — No provider key configured.
+PASS static_index.html — status=200; sha256_match=True; no_store=True
+PASS static_styles.css — status=200; sha256_match=True; no_store=True
+PASS static_app.js — status=200; sha256_match=True; no_store=True
+PASS synthetic_dialog_created — One isolated synthetic dialog created.
+PASS stt_missing_key_short_circuit — status=409; error=KEY_MISSING
+PASS stt_invalid_mime_415 — status=415; error=UNSUPPORTED_MEDIA
+PASS stt_empty_container_422 — status=422; error=STT_SIZE
+PASS stt_invalid_container_422 — status=422; error=STT_AUDIO_INVALID
+PASS stt_extra_query_rejected — status=422; error=INVALID_INPUT
+PASS foreign_host_rejected — status=403; error=HOST_REJECTED
+PASS foreign_origin_rejected — status=403; error=ORIGIN_REJECTED
+PASS dialog_remains_empty_and_free — No turns or expenses were created by invalid STT requests.
+PASS journal_endpoint_no_store — status=200; cache-control=no-store
+PASS repository_private_logs_events.jsonl — status=404
+PASS repository_private_data_restaurant.sqlite3 — status=404
+PASS event_log_audio_metadata_only — STT event log stores only the audio_bytes omission marker and byte size.
+PASS event_log_contains_no_synthetic_audio — Synthetic payload bytes and Base64 are absent from event log.
+PASS no_audio_files_written — No audio media files were created.
+PASS owned_server_stopped_port_free — Only the process started by this attempt was stopped; listener port is free.

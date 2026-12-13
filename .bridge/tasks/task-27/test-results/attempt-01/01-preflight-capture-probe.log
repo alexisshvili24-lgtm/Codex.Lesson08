@@ -1,0 +1,17 @@
+PREFLIGHT=PASS
+Python 3.14.10
+SQLite 3.50.4
+PINS=PASS
+IMPORTS=PASS
+No broken requirements found.
+PIP_CHECK_EXIT=0
+CAPTURE_META={"mode":"probe","outcome":"EXITED","exit_code":0,"process_seconds":0.945}
+CAPTURE_WRAPPER_EXIT=0
+RAW_BEGIN
+RUNNER Python 3.14.10, deadline 20s
+PROBE: before asyncio.run
+PROBE: event loop entered
+PROBE: task scheduling completed
+PROBE: asyncio.run returned
+
+RAW_END
