@@ -1,0 +1,8 @@
+TEMP_ROOT=C:\Users\KisaHome\AppData\Local\Packages\openai.codex_2p2nqsd0c76g0\AC\#!sandbox.{cb5c9387-c744-41c1-9b69-5f5b489bf728}\Temp\l21-probe-ae145dbc-930e-4830-80e0-f5e39dee6661
+COMMAND=python -B tests/run_suite.py --probe --timeout 20
+RUNNER Python 3.14.10, deadline 20s
+PROBE: before asyncio.run
+PROBE: event loop entered
+PROBE: task scheduling completed
+PROBE: asyncio.run returned
+EXIT=0

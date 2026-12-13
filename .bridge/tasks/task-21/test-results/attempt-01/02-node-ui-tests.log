@@ -1,0 +1,30 @@
+TEMP_ROOT=C:\Users\KisaHome\AppData\Local\Packages\openai.codex_2p2nqsd0c76g0\AC\#!sandbox.{bb4debbf-e0b0-46cc-bae9-65783844f868}\Temp\l21-ui-ade9123c-4df1-4bc9-b035-bb9850a366b8
+COMMAND=python -B tests/build_settings_ui_fixture.py --output C:\Users\KisaHome\AppData\Local\Packages\openai.codex_2p2nqsd0c76g0\AC\#!sandbox.{bb4debbf-e0b0-46cc-bae9-65783844f868}\Temp\l21-ui-ade9123c-4df1-4bc9-b035-bb9850a366b8\settings-ui-85c9f3c0-cade-426b-bd50-63b4c737ba31.html
+Fixture prepared: html
+EXIT=0
+COMMAND=python -B tests/build_settings_ui_fixture.py --format dom-json --output C:\Users\KisaHome\AppData\Local\Packages\openai.codex_2p2nqsd0c76g0\AC\#!sandbox.{bb4debbf-e0b0-46cc-bae9-65783844f868}\Temp\l21-ui-ade9123c-4df1-4bc9-b035-bb9850a366b8\settings-ui-3b18201f-7350-41a6-9ddb-4310ff79f617.json
+Fixture prepared: dom-json
+EXIT=0
+COMMAND=node --version
+v24.24.0
+NODE_VERSION_EXIT=0
+COMMAND=node tests/run_settings_ui_node.js C:\Users\KisaHome\AppData\Local\Packages\openai.codex_2p2nqsd0c76g0\AC\#!sandbox.{bb4debbf-e0b0-46cc-bae9-65783844f868}\Temp\l21-ui-ade9123c-4df1-4bc9-b035-bb9850a366b8\settings-ui-3b18201f-7350-41a6-9ddb-4310ff79f617.json
+DOM MODEL ONLY (no browser/network)
+PASS — navigation and initial settings load
+PASS — key focus, mouse click and input events
+PASS — TTS draft is not reset by bubbled clicks
+PASS — pending and successful explicit check
+PASS — model save and explicit navigation
+PASS — error statuses preserve draft and do not invent success
+PASS — replace/delete/re-add and navigation clears typed key
+PASS — chat and schedule regressions
+PASS — paid probe explicit consent and live partial output
+PASS — global prompt save and reload without model call
+PASS — real dialog submit stream cost and isolation
+PASS — turn error and durable history, no automatic paid replay
+PASS — actual KEY_MISSING error: guidance, persisted history, no replay
+PASS — actual LLM_INVALID_KEY error: guidance, persisted history, no replay
+PASS — booking proposal ID, explicit confirmation and authoritative restored reservation
+PASS — cancelled booking status and cleared slots restored without cross-dialog leakage
+PASS — rebooking and cancellation committed despite final reply error
+NODE_UI_EXIT=0

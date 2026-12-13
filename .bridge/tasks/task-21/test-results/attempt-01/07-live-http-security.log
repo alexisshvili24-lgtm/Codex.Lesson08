@@ -1,0 +1,32 @@
+TEMP_ROOT=C:\Users\KisaHome\AppData\Local\Packages\openai.codex_2p2nqsd0c76g0\AC\#!sandbox.{e7e9ee66-f006-4786-a80b-e66688782f65}\Temp\l21-live-432827cf-6bc6-48e6-b366-8fc2882a4511
+SERVER_PID=12916; PORT=50972
+HEALTH={"ok":true,"operation_id":"888b39ee85f748548528c6032f8ba854","data":{"status":"ready","version":"0.1.0","stage":7,"external_calls":false,"provider_key_check_available":true,"llm_probe_available":true,"text_chat_available":true}}
+ASSET=index.html STATUS=200 SHA_MATCH=True CACHE=no-store, max-age=0
+ASSET=styles.css STATUS=200 SHA_MATCH=True CACHE=no-store, max-age=0
+ASSET=app.js STATUS=200 SHA_MATCH=True CACHE=no-store, max-age=0
+UI_LABEL_STAGE7=True; DEEPSEEK_HEADER_CURRENT=True
+KEY_STATE=absent
+NEW_DIALOG_ID_PRESENT=True; DIALOG_EMPTY=True; SCHEDULE_OK=True; PROMPT_OK=True
+PRIVATE_PATH=/api/mcp STATUS=404
+PRIVATE_PATH=/api/reservations STATUS=404
+PRIVATE_PATH=/data/restaurant.sqlite3 STATUS=404
+PRIVATE_PATH=/logs/events.jsonl STATUS=404
+PRIVATE_PATH=/.bridge/project_context.json STATUS=404
+FOREIGN_ORIGIN_POST=403; FOREIGN_HOST_GET=403
+CHECK=health_stage7_external_calls_false:True
+CHECK=asset_index_html:True
+CHECK=asset_styles_css:True
+CHECK=asset_app_js:True
+CHECK=current_stage_label:True
+CHECK=deepseek_heading_no_stale_stage:True
+CHECK=no_key_configured:True
+CHECK=empty_new_dialog:True
+CHECK=schedule_and_prompt_readable:True
+CHECK=private_api_mcp:True
+CHECK=private_api_reservations:True
+CHECK=private_data_restaurant_sqlite3:True
+CHECK=private_logs_events_jsonl:True
+CHECK=private__bridge_project_context_json:True
+CHECK=foreign_origin_post_blocked:True
+CHECK=foreign_host_get_blocked:True
+LIVE_HTTP_CHECKS=16; FAILS=0

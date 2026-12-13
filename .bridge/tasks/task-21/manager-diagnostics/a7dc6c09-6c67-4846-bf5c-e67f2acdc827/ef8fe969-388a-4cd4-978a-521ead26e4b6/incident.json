@@ -1,0 +1,105 @@
+{
+  "episode": {
+    "at": "2026-12-13T12:19:46.057705+00:00",
+    "episode_id": "ef8fe969-388a-4cd4-978a-521ead26e4b6",
+    "facts": {
+      "actions_taken": [],
+      "actual": {
+        "diagnostic": null,
+        "findings": 3,
+        "last_confirmed_step": "TESTER_RESULT_VALIDATED"
+      },
+      "attempt_id": "a7dc6c09-6c67-4846-bf5c-e67f2acdc827",
+      "cause": null,
+      "code": "PARTIAL_REPORT",
+      "component": "managed_git",
+      "consequences": [
+        "Доказательства неполны. Оценка не подтверждена."
+      ],
+      "continuation": "SAFE",
+      "delivery_id": null,
+      "dispatch_id": "9e424017-ded5-4d1c-b5ca-d68e67ba135d",
+      "expected": "PINNED_WORKTREE_AND_DECLARED_REPORTS",
+      "level": "WARN",
+      "objects": [
+        {
+          "diagnostic": "Изолированный browser provider не смог открыть локальную fixture: ERR_CONNECTION_REFUSED, затем ERR_CONNECTION_TIMED_OUT при активном loopback listener. DOM-model не заменял реальный браузер; системный desktop input не использовался.",
+          "name": "Synthetic fixture in real browser",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "Изолированный браузер не достигает локального TESTER backend; проверки viewport 1440/320, переходов, фокуса и доступности полей в настоящем браузере не выполнены.",
+          "name": "Live browser viewport and interaction",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "В настоящем браузере сценарий отмены/повторной брони недоступен из-за блокировки соединения с локальной средой; реальные вызовы Polza не выполнялись.",
+          "name": "Live browser cancellation/rebooking",
+          "status": "NOT_EXECUTED"
+        }
+      ],
+      "operation": "report_validation",
+      "pr": 21,
+      "project_id": "project-05578ecb1c17",
+      "recovery": "Сверить причины TESTER и решить, нужны ли проверки.",
+      "result_reliability": "INCOMPLETE",
+      "run_id": "a33aabd9-89c6-4c38-9caa-34f1f1e9a678",
+      "symptom": "Не выполнялись перечисленные проверки."
+    },
+    "kind": "PROBLEM",
+    "links": [
+      "b8e22c79-3268-4fd5-b39b-78f3cd96077f"
+    ],
+    "occurrence_id": "f556bd3e81458f5d9fd1876b4761e1d94bc5f7019ce8a2c71633a472d25e9393",
+    "ordinal": 1,
+    "project_id": "project-05578ecb1c17"
+  },
+  "events": [
+    {
+      "at": "2026-12-13T12:19:46.057705+00:00",
+      "attempt": "e398ab9c78984d489716359f5c9257c2",
+      "authorized": null,
+      "category": "WARNING",
+      "details": {
+        "bytes": 2603,
+        "component": "managed",
+        "data": {
+          "findings": [
+            {
+              "diagnostic": "Изолированный browser provider не смог открыть локальную fixture: ERR_CONNECTION_REFUSED, затем ERR_CONNECTION_TIMED_OUT при активном loopback listener. DOM-model не заменял реальный браузер; системный desktop input не использовался.",
+              "name": "Synthetic fixture in real browser",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "Изолированный браузер не достигает локального TESTER backend; проверки viewport 1440/320, переходов, фокуса и доступности полей в настоящем браузере не выполнены.",
+              "name": "Live browser viewport and interaction",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "В настоящем браузере сценарий отмены/повторной брони недоступен из-за блокировки соединения с локальной средой; реальные вызовы Polza не выполнялись.",
+              "name": "Live browser cancellation/rebooking",
+              "status": "NOT_EXECUTED"
+            }
+          ]
+        },
+        "level": "WARN",
+        "operation_id": "e398ab9c78984d489716359f5c9257c2",
+        "schema": 1,
+        "sha256": "45f7b695b3830beb3a6954a71ce6b54b79e43144bb5aaefb286bcd8bdbcce564",
+        "version": "V0.3"
+      },
+      "elapsed_ms": null,
+      "event": "MANAGED_REPORT_DIAGNOSTIC",
+      "event_uid": "b8e22c79-3268-4fd5-b39b-78f3cd96077f",
+      "http_status": null,
+      "id": 11017,
+      "operation": "advance",
+      "project": "project-05578ecb1c17",
+      "reason": "PARTIAL_REPORT",
+      "related_attempt": "a7dc6c09-6c67-4846-bf5c-e67f2acdc827",
+      "stage": "inventory"
+    }
+  ],
+  "missing_event_ids": [],
+  "schema": "cbm-diagnostic-episode/1"
+}
