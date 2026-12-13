@@ -1,0 +1,85 @@
+{
+  "episode": {
+    "at": "2026-12-13T20:13:27.726843+00:00",
+    "episode_id": "fd59b32f-ecf7-4ed7-af5f-db70114c9014",
+    "facts": {
+      "actions_taken": [],
+      "actual": {
+        "diagnostic": null,
+        "findings": 1,
+        "last_confirmed_step": "TESTER_RESULT_VALIDATED"
+      },
+      "attempt_id": "71423af6-0c8b-44d2-9ae3-0590c7655dce",
+      "cause": null,
+      "code": "PARTIAL_REPORT",
+      "component": "managed_git",
+      "consequences": [
+        "Доказательства неполны. Оценка не подтверждена."
+      ],
+      "continuation": "SAFE",
+      "delivery_id": null,
+      "dispatch_id": "bb10161a-022f-4fc0-b765-65429de67436",
+      "expected": "PINNED_WORKTREE_AND_DECLARED_REPORTS",
+      "level": "WARN",
+      "objects": [
+        {
+          "diagnostic": "Isolated in-app browser returned net::ERR_CONNECTION_REFUSED while the task-owned local server returned 200 from the test shell. Installed Chrome headless returned exit 0 but zero DOM lines and no fixture result marker. Real-DOM interaction, keyboard, and 1440/320 viewport checks were not verified; no workaround or user profile was used.",
+          "name": "Real browser and responsive manual checks",
+          "status": "NOT_EXECUTED"
+        }
+      ],
+      "operation": "report_validation",
+      "pr": 26,
+      "project_id": "project-05578ecb1c17",
+      "recovery": "Сверить причины TESTER и решить, нужны ли проверки.",
+      "result_reliability": "INCOMPLETE",
+      "run_id": "e5604157-b729-47ba-9c49-c38ebda72e15",
+      "symptom": "Не выполнялись перечисленные проверки."
+    },
+    "kind": "PROBLEM",
+    "links": [
+      "d0a1d1cc-b62c-4947-b63b-fcf73744ddbc"
+    ],
+    "occurrence_id": "dd46330b5fc131d31cca79715f4d8c9e92b7fe9d379e28207b7da7c74b585c88",
+    "ordinal": 11,
+    "project_id": "project-05578ecb1c17"
+  },
+  "events": [
+    {
+      "at": "2026-12-13T20:13:27.726843+00:00",
+      "attempt": "06d5a3cb930149a88313d2ae01b2cbc4",
+      "authorized": null,
+      "category": "WARNING",
+      "details": {
+        "bytes": 570,
+        "component": "managed",
+        "data": {
+          "findings": [
+            {
+              "diagnostic": "Isolated in-app browser returned net::ERR_CONNECTION_REFUSED while the task-owned local server returned 200 from the test shell. Installed Chrome headless returned exit 0 but zero DOM lines and no fixture result marker. Real-DOM interaction, keyboard, and 1440/320 viewport checks were not verified; no workaround or user profile was used.",
+              "name": "Real browser and responsive manual checks",
+              "status": "NOT_EXECUTED"
+            }
+          ]
+        },
+        "level": "WARN",
+        "operation_id": "06d5a3cb930149a88313d2ae01b2cbc4",
+        "schema": 1,
+        "sha256": "c6dd3f9d65e528fe9a21f87e680de732a635efc246bd32309dc928d6c12471cd",
+        "version": "V0.3"
+      },
+      "elapsed_ms": null,
+      "event": "MANAGED_REPORT_DIAGNOSTIC",
+      "event_uid": "d0a1d1cc-b62c-4947-b63b-fcf73744ddbc",
+      "http_status": null,
+      "id": 13506,
+      "operation": "advance",
+      "project": "project-05578ecb1c17",
+      "reason": "PARTIAL_REPORT",
+      "related_attempt": "71423af6-0c8b-44d2-9ae3-0590c7655dce",
+      "stage": "inventory"
+    }
+  ],
+  "missing_event_ids": [],
+  "schema": "cbm-diagnostic-episode/1"
+}
