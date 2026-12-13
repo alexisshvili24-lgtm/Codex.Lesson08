@@ -213,7 +213,7 @@
  async function submitTurn(){
   if(busy()||!activeDialog||dictation.capture||dictation.pending||!input.value.trim()||input.value.length>4000)return;
   const text=input.value.trim(),ident=activeDialog.id,turn_id=crypto.randomUUID().replaceAll("-","");
-  chatBusy=true;chatControls();notice("Обрабатываю запрос…");
+  chatBusy=true;voiceMessage("idle","");chatControls();notice("Обрабатываю запрос…");
   let accepted=false,terminal=false,reportedError=null;
   const list=byId("messages"),bubble=node("article",undefined,"message agent"),body=node("p","");
   const user=node("article",undefined,"message user");user.append(node("strong","Вы"),node("p",text));
@@ -340,7 +340,7 @@
   if(window.isSecureContext===false||!window.navigator?.mediaDevices?.getUserMedia||typeof window.MediaRecorder!=="function"){
    voiceMessage("error","Ошибка STT: запись недоступна. Используйте поддерживаемый браузер через localhost или HTTPS.");return;
   }
-  const mime=recordTypes.find(type=>window.MediaRecorder.isTypeSupported(type));
+  const mime=typeof window.MediaRecorder.isTypeSupported==="function"?recordTypes.find(type=>window.MediaRecorder.isTypeSupported(type)):null;
   if(!mime){voiceMessage("error","Ошибка STT: браузер не поддерживает допустимый аудиоформат. Введите текст.");return;}
   dictation.session=true;dictation.ended=false;
   const c={epoch:dictation.epoch,dialogId:activeDialog.id,phase:"permission",chunks:[],bytes:0,submit:false,stream:null,recorder:null};
@@ -364,7 +364,9 @@
    recorder.onstop=()=>{
     if(dictation.capture!==c||!isCurrent(c)){releaseCapture(c);return;}
     if(c.phase!=="stopping"){discardCapture(c,"Ошибка STT: микрофон остановился. Запишите новый фрагмент.");return;}
-    const audio=new Blob(c.chunks,{type:c.mime});
+    let audio;
+    try{audio=new Blob(c.chunks,{type:c.mime});}
+    catch{discardCapture(c,"Ошибка STT: не удалось собрать запись.");return;}
     dictation.capture=null;releaseCapture(c);
     if(!audio.size||audio.size>MAX_AUDIO){voiceMessage("error","Ошибка STT: запись пуста или слишком велика. Запишите новый фрагмент.");chatControls();return;}
     recognizeFragment(c,audio);
@@ -442,7 +444,11 @@
    if(dictation.pending===job)dictation.pending=null;
    // Refresh settings on the next entry; no late text/status is applied.
    if(view==="chat")settingsData=null;
-   chatControls();
+   if(view==="settings"){
+    // Do not discard an unsaved settings draft on late completion.
+    if(!settingsBusy)setStatus("settings-status","idle","Распознавание завершилось. Для актуальных расходов откройте настройки заново.");
+    controls();
+   }else chatControls();
    if(isCurrent(job)&&success&&job.submit&&input.value.length<=4000&&input.value.trim())submitTurn();
   }
  }
@@ -470,7 +476,7 @@
   if(byId("end-session").disabled)return;
   invalidateDictation(true);chatControls();
  });
- window.addEventListener?.("pagehide",()=>invalidateDictation(true));
+ window.addEventListener?.("pagehide",()=>{invalidateDictation(true);chatControls();});
  byId("composer").addEventListener("submit",e=>{e.preventDefault();submitComposer();});
  let settingsData=null,settingsBusy=false;
  const settingsPaths={read:"/api/settings",key:"/api/settings/key",models:"/api/settings/models",check:"/api/settings/check"};
