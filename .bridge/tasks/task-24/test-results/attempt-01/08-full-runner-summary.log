@@ -1,0 +1,37 @@
+Task-24 full Python runner — safe summary from in-session raw analysis
+Execution mode: ordinary sandbox; no elevation, installs, or dependency changes.
+Isolation preflight immediately before this process: ISOLATED=True.
+Runtime: Python 3.14.10; SQLite 3.50.4; required direct dependency pins matched; imports succeeded; pip check passed.
+Command: tests/run_suite.py --timings --timeout 600 (invoked with approved Python and -B)
+Capture meta: mode=full; outcome=EXITED; exit_code=0; process_seconds=342.595
+Capture wrapper exit: 0
+Runner output: RUNNER Python 3.14.10, deadline 600s
+Unittest summary: Ran 134 tests in 337.069s; OK
+Failures: 0; errors: 0; skips: 0
+Timing evidence: TIMING_START=134 (all unique); TIMING_END=134 (all unique); start/end multisets match; every case has exactly one pair.
+
+Module timing sums (seconds):
+test_backend: 2.110
+test_database: 15.152
+test_dialog_agent: 229.329
+test_llm_probe: 34.598
+test_mcp: 24.593
+test_preview_contract: 0.016
+test_settings: 31.193
+test_static_ui: 0.058
+test_task2_contract: 0.010
+test_task4_contract: 0.009
+
+Ten slowest cases (seconds):
+18.868 test_dialog_agent.DialogTests.test_cancel_and_rebook_same_dialog_preserves_history_and_cost
+14.077 test_dialog_agent.DialogTests.test_cancel_mismatched_day_and_time_preserve_active_booking
+13.541 test_dialog_agent.DialogTests.test_cancel_model_only_intent_and_unparsed_qualifiers_fail_closed
+12.404 test_dialog_agent.DialogTests.test_cancel_final_error_keeps_atomic_reset_across_restart
+10.764 test_dialog_agent.DialogTests.test_cancel_without_own_active_booking_cannot_touch_other_dialog
+10.121 test_dialog_agent.DialogTests.test_booking_confirm_exact_persisted_offer_after_restart
+9.988 test_dialog_agent.DialogTests.test_cancel_tool_cannot_omit_or_substitute_user_qualifier
+9.811 test_dialog_agent.DialogTests.test_booking_parameter_change_invalidates_prior_offer
+9.360 test_dialog_agent.DialogTests.test_clarification_and_resume_updated_prompt
+8.547 test_dialog_agent.DialogTests.test_booking_final_model_error_keeps_committed_reservation
+
+Evidence retention limitation: capture meta/raw were inspected and analyzed in the same execution shell as the runner, as required. The execution shell's TEMP root was isolated to that tool session and was unavailable from a later command session; a subsequent read-only lookup found no retained l24 capture root. Therefore this artifact contains the verified summary and slowest ten, not all 134 per-case raw status/timing lines. No runner was repeated and no synthetic per-case data was created.

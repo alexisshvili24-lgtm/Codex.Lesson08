@@ -1,0 +1,115 @@
+{
+  "episode": {
+    "at": "2026-12-13T19:03:19.263429+00:00",
+    "episode_id": "90b91c74-b23b-47bd-b19d-4196b1169507",
+    "facts": {
+      "actions_taken": [],
+      "actual": {
+        "diagnostic": null,
+        "findings": 4,
+        "last_confirmed_step": "TESTER_RESULT_VALIDATED"
+      },
+      "attempt_id": "921f2aa1-c341-4348-8faa-55767a1795b5",
+      "cause": null,
+      "code": "PARTIAL_REPORT",
+      "component": "managed_git",
+      "consequences": [
+        "Доказательства неполны. Оценка не подтверждена."
+      ],
+      "continuation": "SAFE",
+      "delivery_id": null,
+      "dispatch_id": "2755f9f6-c885-49f5-99e1-c368788f5209",
+      "expected": "PINNED_WORKTREE_AND_DECLARED_REPORTS",
+      "level": "WARN",
+      "objects": [
+        {
+          "diagnostic": "Not rerun as instructed. The task-23 report records discovery 134/134 and Node 17/17; unchanged protected diffs preserve applicability, but these are not new task-24 runs.",
+          "name": "Inherited task-23 discovery and Node results",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "The isolated execution shell's TEMP root was unavailable from a later command session. The in-session metrics and slowest ten were saved as a safe summary; all per-case raw status/timing lines were not persisted. No rerun was made.",
+          "name": "Per-case raw trace archival",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "Task-24 carries forward the task-23 limitation and directs no new browser attempts in this iteration; remains deferred to stage 11.",
+          "name": "Real browser scenarios",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "Task-24 directs carrying forward the prior NOT_EXECUTED status; real credentials and paid calls were not used.",
+          "name": "Real Polza calls",
+          "status": "NOT_EXECUTED"
+        }
+      ],
+      "operation": "report_validation",
+      "pr": 24,
+      "project_id": "project-05578ecb1c17",
+      "recovery": "Сверить причины TESTER и решить, нужны ли проверки.",
+      "result_reliability": "INCOMPLETE",
+      "run_id": "9ed919f6-3746-41ae-92fe-555f25fbc7a0",
+      "symptom": "Не выполнялись перечисленные проверки."
+    },
+    "kind": "PROBLEM",
+    "links": [
+      "84a8d4db-8457-4ddd-974a-a006be191f61"
+    ],
+    "occurrence_id": "2c429259a8ff892a1d8cbc076addfa0df0b177fb1291859ebc259ff183e83c78",
+    "ordinal": 9,
+    "project_id": "project-05578ecb1c17"
+  },
+  "events": [
+    {
+      "at": "2026-12-13T19:03:19.263429+00:00",
+      "attempt": "ed2da0f9efda460398967ad7f101f57e",
+      "authorized": null,
+      "category": "WARNING",
+      "details": {
+        "bytes": 1098,
+        "component": "managed",
+        "data": {
+          "findings": [
+            {
+              "diagnostic": "Not rerun as instructed. The task-23 report records discovery 134/134 and Node 17/17; unchanged protected diffs preserve applicability, but these are not new task-24 runs.",
+              "name": "Inherited task-23 discovery and Node results",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "The isolated execution shell's TEMP root was unavailable from a later command session. The in-session metrics and slowest ten were saved as a safe summary; all per-case raw status/timing lines were not persisted. No rerun was made.",
+              "name": "Per-case raw trace archival",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "Task-24 carries forward the task-23 limitation and directs no new browser attempts in this iteration; remains deferred to stage 11.",
+              "name": "Real browser scenarios",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "Task-24 directs carrying forward the prior NOT_EXECUTED status; real credentials and paid calls were not used.",
+              "name": "Real Polza calls",
+              "status": "NOT_EXECUTED"
+            }
+          ]
+        },
+        "level": "WARN",
+        "operation_id": "ed2da0f9efda460398967ad7f101f57e",
+        "schema": 1,
+        "sha256": "7340768c2a0eae69553200d14d62dec9a7ca721db1de64a42252a4d6a897c4c7",
+        "version": "V0.3"
+      },
+      "elapsed_ms": null,
+      "event": "MANAGED_REPORT_DIAGNOSTIC",
+      "event_uid": "84a8d4db-8457-4ddd-974a-a006be191f61",
+      "http_status": null,
+      "id": 12745,
+      "operation": "advance",
+      "project": "project-05578ecb1c17",
+      "reason": "PARTIAL_REPORT",
+      "related_attempt": "921f2aa1-c341-4348-8faa-55767a1795b5",
+      "stage": "inventory"
+    }
+  ],
+  "missing_event_ids": [],
+  "schema": "cbm-diagnostic-episode/1"
+}
