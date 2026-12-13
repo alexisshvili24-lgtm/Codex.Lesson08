@@ -169,6 +169,19 @@ class SettingsService:
                 raise SettingsError("KEY_CHANGED","Ключ или модель изменились; распознавание остановлено.",409)
             return self._secret(row)
 
+    def tts_selection(self,context):
+        # Off skips even key decryption. Internal adapter only.
+        with self.lock:
+            row=self._row(context)
+            return row["key_id"],row["tts"]
+
+    def tts_key(self,context,identity,selection):
+        with self.lock:
+            row=self._row(context)
+            if row["key_id"]!=identity or row["tts"]!=selection:
+                raise SettingsError("KEY_CHANGED","Ключ или модель изменились; синтез остановлен.",409)
+            return self._secret(row)
+
     def finish_attempt(self,context,cost:Cost,status):
         """Settle exactly the durable pending attempt; never double charge."""
         if status not in {"ok","error","unknown"} or not context.call_id:
