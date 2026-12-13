@@ -10,6 +10,8 @@
   provider:"polza",key_state:"absent",key_mask:null,key_usage_rub:null,checked_at:null,
   models:{stt:"ai-sage/gigaam-v3",llm:"deepseek/deepseek-v4.1-flash",tts:"off",voice:null},
   costs:Object.fromEntries(["stt","llm","tts"].map(role=>[role,{total_rub:role==="tts"?"0":null,unknown_count:0,estimated_rub:"0"}])),
+  catalog:{tts:[{id:"off",voices:[],voices_verified:false},{id:"flash",voices:["alloy"],voices_verified:false},
+   {id:"lite",voices:["alloy"],voices_verified:false},{id:"mai",voices:["ru-RU-Masha:MAI-Voice-2-Flash","ru-RU-Lev:MAI-Voice-2-Flash"],voices_verified:false}]},
   model_calls_enabled:true
  });
  const server=initial(), calls=[];
@@ -47,6 +49,23 @@
   }
  }
  Object.defineProperty(window,"MediaRecorder",{configurable:true,value:FakeRecorder});
+ // Synthetic audio player: neither sound nor browser blob URLs are real.
+ const speechCalls=[],players=[],urls=new Set();
+ let holdSpeech=false,releaseSpeech=null,speechFail=false,autoplayDenied=false,wrongSpeechId=false;
+ let urlSequence=0;
+ Object.defineProperty(window.URL,"createObjectURL",{configurable:true,value:blob=>{
+  if(!(blob instanceof Blob)||blob.type!=="audio/mpeg")throw Error("Invalid synthetic speech blob");
+  const url="blob:fixture-"+(++urlSequence);urls.add(url);return url;
+ }});
+ Object.defineProperty(window.URL,"revokeObjectURL",{configurable:true,value:url=>{if(!urls.delete(url))throw Error("Duplicate or unknown revoke");}});
+ class FakeAudio{
+  constructor(){this.src="";this.paused=true;this.plays=0;players.push(this);}
+  async play(){this.plays++;if(autoplayDenied)throw Object.assign(Error("blocked"),{name:"NotAllowedError"});this.paused=false;}
+  pause(){this.paused=true;}
+  removeAttribute(name){if(name==="src")this.src="";}
+  load(){}
+ }
+ Object.defineProperty(window,"Audio",{configurable:true,value:FakeAudio});
  const copy=v=>JSON.parse(JSON.stringify(v));
  const reply=(ok,data)=>({ok,json:async()=>ok?{ok:true,data:copy(data)}:{ok:false,error:{message:data}}});
  window.fetch=async (url,options={})=>{
@@ -90,6 +109,18 @@
    if(failStt)return {ok:false,json:async()=>({ok:false,error:{code:"STT_INVALID_KEY",message:"Polza отклонила API-ключ."}})};
    return reply(true,{dialog_id:wrongSttId?"f".repeat(32):dialogId,fragment_id:fragmentId,text:text||"распознанный текст",
     cost:{cost_status:"actual",cost_rub:"0.02"},dialog_cost:d.costs,totals:d.costs});
+  }
+  if(url==="/api/dialogs/tts"&&method==="POST"){
+   const data=JSON.parse(options.body),d=dialogs.find(x=>x.id===data.dialog_id),t=d?.turns.at(-1);
+   if(!d||t?.turn_id!==data.turn_id||t.state!=="completed"||!server.models.voice||server.models.tts==="off"||
+      speechCalls.some(x=>x.turn_id===data.turn_id)||options.cache!=="no-store"||Object.keys(data).length!==2)throw Error("Invalid/repeated TTS POST");
+   speechCalls.push(data);
+   if(holdSpeech)await new Promise(resolve=>{releaseSpeech=resolve;});
+   d.costs={...d.costs,total_rub:(Number(d.costs.total_rub)+0.02).toFixed(2),actual_rub:(Number(d.costs.actual_rub)+0.02).toFixed(2),count:d.costs.count+1};
+   if(speechFail)return {ok:false,json:async()=>({ok:false,error:{code:"TTS_INVALID_KEY",message:"Polza отклонила API-ключ."}})};
+   const blob=new Blob(["synthetic audio response"],{type:"audio/mpeg"});
+   const headers={"content-type":"audio/mpeg","content-length":String(blob.size),"x-dialog-id":wrongSpeechId?"f".repeat(32):data.dialog_id,"x-turn-id":data.turn_id};
+   return {ok:true,headers:{get:k=>headers[k.toLowerCase()]??null},blob:async()=>blob};
   }
   if(url==="/api/dialogs/turn"&&method==="POST"){
    const data=JSON.parse(options.body),d=dialogs.find(x=>x.id===data.dialog_id);
@@ -159,7 +190,7 @@
        }else{
         t.reply_text="Уточните время визита.";d.slots={...emptySlots(),weekday:4,day_offset:1,guests:4};
        }
-       return packet({type:"result",dialog:copy(d),text_updates:2});
+       return packet({type:"result",dialog:copy(d),text_updates:2,...(server.models.tts!=="off"&&server.models.voice?{tts_ready:true}:{})});
       default:return {done:true};
      }
     },cancel:async()=>{},releaseLock:()=>{}
@@ -261,7 +292,8 @@
    assert(el("tts").value==="flash","TTS draft lost");
    visibleText("models-status","Сохранить назначения");
    assert(server.models.tts==="off","draft was silently persisted");
-   assert(el("voice").disabled,"unverified voice must remain disabled");
+   assert(!el("voice").disabled&&el("voice").value==="","candidate must require explicit selection");
+   assert(el("voice").textContent.includes("кандидат"),"unverified voice not labelled");
   });
   await step("pending and successful explicit check",async()=>{
    holdCheck=true;const before=reads();
@@ -684,6 +716,70 @@
    typeDraft("короткий");assert(!el("send").disabled,"edit did not restore send");
    await micClick();window.dispatchEvent(new Event("pagehide"));await idle();
    assert(tracksReleased()&&sttCalls.length===before+1&&turnTexts.length===turnBefore,"pagehide sent audio or retained microphone");
+  });
+  const setSpeech=async(model,voice)=>{
+   nav("settings").click();await idle();select(model);
+   el("voice").value=voice||"";el("voice").dispatchEvent(new Event("change",{bubbles:true}));
+   el("save-models").click();await idle();status("models-status","success");
+   assert(server.models.tts===model&&server.models.voice===(voice||null),"voice assignment not persisted");
+   selectFixtureDialog(dialogs[0].id);await idle();
+  };
+  const makeSpeechTurn=async(text)=>{
+   await newVoiceDialog();typeDraft(text);await submitDraft();
+   assert(typeof releaseTurn==="function","turn not dispatched");
+   releaseTurn();releaseTurn=null;await idle();
+  };
+  await step("TTS model candidate selection and off never synthesizes",async()=>{
+   await setSpeech("mai","ru-RU-Lev:MAI-Voice-2-Flash");
+   nav("settings").click();await idle();
+   assert(el("voice").value==="ru-RU-Lev:MAI-Voice-2-Flash","voice selection not restored");
+   select("flash");assert(el("voice").value===""&&!el("voice").textContent.includes("Lev"),"wrong-model voice retained");
+   select("off");assert(el("voice").disabled,"off did not disable voice");
+   el("save-models").click();await idle();selectFixtureDialog(dialogs[0].id);await idle();
+   const n=speechCalls.length;
+   await makeSpeechTurn("Текст без озвучивания");
+   assert(speechCalls.length===n&&!el("mic").disabled&&urls.size===0,"off requested speech");
+  });
+  await step("TTS text visible before speech, cost, mic lock and end release",async()=>{
+   await setSpeech("flash","alloy");const n=speechCalls.length,turnBefore=turnTexts.length;
+   holdSpeech=true;releaseSpeech=null;
+   await makeSpeechTurn("Озвучить ответ");
+   visibleText("messages","Уточните время визита.");
+   assert(speechCalls.length===n+1&&typeof releaseSpeech==="function"&&el("mic").disabled&&el("send").disabled,"speech not pending or controls unlocked");
+   assert(players.length===0||players.every(p=>p.paused),"play started before response");
+   holdSpeech=false;releaseSpeech();releaseSpeech=null;await idle();
+   assert(urls.size===1&&!players.at(-1).paused&&el("mic").disabled,"audio not playing or microphone enabled");
+   visibleText("cost","0,03 ₽");visibleText("voice-status","Озвучиваю");
+   players.at(-1).onended();await idle();
+   assert(urls.size===0&&players.at(-1).paused&&!el("mic").disabled&&turnTexts.length===turnBefore+1,"end did not release audio or duplicate turn");
+   const before=speechCalls.length;
+   selectFixtureDialog(dialogs[0].id);await idle();assert(speechCalls.length===before,"history replayed speech");
+  });
+  await step("autoplay denial uses in-memory playback without another paid request",async()=>{
+   await setSpeech("lite","alloy");const before=speechCalls.length;
+   autoplayDenied=true;await makeSpeechTurn("Браузер блокирует автовоспроизведение");
+   assert(!el("speech-play").hidden&&!el("speech-play").disabled&&urls.size===1,"manual playback not offered");
+   autoplayDenied=false;el("speech-play").click();await idle();
+   assert(!players.at(-1).paused&&el("speech-play").hidden&&speechCalls.length===before+1,"manual play repeated synthesis");
+   el("speech-stop").click();await idle();
+   assert(urls.size===0&&players.at(-1).paused&&!el("mic").disabled,"stop failed to release audio");
+  });
+  await step("TTS error and late response do not repeat or leak text/audio",async()=>{
+   await setSpeech("flash","alloy");
+   const n=speechCalls.length,turnBefore=turnTexts.length;
+   speechFail=true;await makeSpeechTurn("Ошибка озвучки");speechFail=false;
+   visibleText("voice-status","Ошибка TTS");visibleText("messages","Уточните время визита.");visibleText("cost","0,03 ₽");
+   assert(urls.size===0&&!el("mic").disabled&&speechCalls.length===n+1&&turnTexts.length===turnBefore+1,"error retried or erased text");
+   holdSpeech=true;releaseSpeech=null;await makeSpeechTurn("Поздний ответ");
+   assert(typeof releaseSpeech==="function","speech not pending");
+   el("new-chat").click();await idle();typeDraft("Новый черновик");
+   assert(el("mic").disabled&&el("send").disabled,"new model call allowed during pending speech");
+   holdSpeech=false;releaseSpeech();releaseSpeech=null;await idle();
+   assert(urls.size===0&&el("message").value==="Новый черновик"&&!el("mic").disabled&&speechCalls.length===n+2,"late speech leaked");
+   await makeSpeechTurn("Озвучивание перед выходом");
+   assert(urls.size===1,"speech did not play");
+   window.dispatchEvent(new Event("pagehide"));await idle();
+   assert(urls.size===0&&players.at(-1).paused,"pagehide retained audio");
   });
   return named;
  }

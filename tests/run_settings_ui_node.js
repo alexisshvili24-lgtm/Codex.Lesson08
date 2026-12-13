@@ -66,7 +66,7 @@ doc={
 };
 const windowListeners={};
 const context=vm.createContext({document:doc,Event:SimEvent,URLSearchParams,TextEncoder,TextDecoder,
- Blob,AbortController,navigator:{},isSecureContext:true,
+ Blob,AbortController,URL:{},navigator:{},isSecureContext:true,
  crypto:require("node:crypto").webcrypto,setTimeout,clearTimeout,console,
  addEventListener:(type,fn)=>{(windowListeners[type]??=[]).push(fn);},
  dispatchEvent:event=>{for(const fn of windowListeners[event.type]||[])fn(event);}
