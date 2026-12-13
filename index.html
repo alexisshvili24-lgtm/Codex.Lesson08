@@ -11,7 +11,7 @@
 <a class="skip" href="#main">К содержимому</a>
 <div class="shell" id="app-shell" data-view="chat">
 <aside class="sidebar" aria-label="Навигация">
-<div class="brand"><span class="mark" aria-hidden="true">R</span><div><strong>Ресторан AI</strong><small>Учебный агент · этап 5</small></div></div>
+<div class="brand"><span class="mark" aria-hidden="true">R</span><div><strong>Ресторан AI</strong><small>Учебный агент · этап 7</small></div></div>
 <button type="button" class="primary" id="new-chat">＋ Новый диалог</button>
 <nav class="history" aria-label="История диалогов"><h2 class="overline">Диалоги</h2><div id="chat-list" class="chat-list"></div></nav>
 <nav class="pages" aria-label="Разделы"><button type="button" data-view="prompt">Промпт</button><button type="button" data-view="settings">Настройки</button></nav>
@@ -51,7 +51,7 @@
 <p id="settings-status" class="operation-status" data-state="idle" role="status" aria-live="polite" aria-atomic="true"></p>
 <p id="connection-status" class="operation-status" data-state="idle" role="status" aria-live="polite" aria-atomic="true">Подключение ещё не проверено.</p>
 <p class="muted">Проверка отправляет запрос сведений о ключе в Polza, без генерации модели. Сохранение и удаление сами по себе не обращаются к провайдеру.</p></section>
-<section class="card"><h2>Совместимость DeepSeek · этап 5</h2>
+<section class="card"><h2>Совместимость DeepSeek</h2>
 <p class="muted">Отдельная платная проверка: два запроса к DeepSeek, реальный локальный MCP и потоковый JSON. При транспортном сбое допускается один повтор каждого запроса. Проверка не создаёт брони и не передаёт пользовательские данные. Обычная проверка API-ключа по-прежнему не вызывает модель.</p>
 <div class="actions"><button type="button" id="llm-probe" aria-describedby="probe-status" disabled>Проверить DeepSeek (платно)</button></div>
 <p id="probe-status" class="operation-status" data-state="idle" role="status" aria-live="polite" aria-atomic="true">Совместимость ещё не подтверждена.</p>

@@ -51,7 +51,10 @@
  function turnErrorText(code,message){
   const detail=typeof message==="string"&&message.trim()?message:"";
   if(code==="BOOKING_CREATED_REPLY_FAILED")return code+": Бронь создана, но ответ агента не завершён. Проверьте активную бронь в этом диалоге; не повторяйте создание.";
-  if(code==="MCP_WRITE_UNKNOWN")return code+": Результат записи не подтверждён. Проверьте состояние брони; не повторяйте создание.";
+  if(code==="BOOKING_CANCELLED_REPLY_FAILED")return code+": Бронь отменена, но ответ агента не завершён. Проверьте сохранённое состояние диалога; не повторяйте отмену.";
+  if(code==="MCP_WRITE_UNKNOWN")return code+": Результат записи не подтверждён. Проверьте состояние брони; не повторяйте операцию.";
+  if(code==="MCP_CANCEL_MISMATCH")return code+": "+(detail||"Названный день или время не совпадает с активной бронью. Отмена не выполнена.");
+  if(code==="CANCEL_UNCLEAR")return code+": "+(detail||"Не удалось однозначно определить параметры отмены. Уточните команду «Отмени бронь», день и время при необходимости.");
   if(code==="CONFIRMATION_CHANGED"||code==="CONFIRMATION_EXPIRED"||code==="MCP_CONFIRMATION_CHANGED"||code==="MCP_CONFIRMATION_EXPIRED"||code==="MCP_AVAILABILITY_CHANGED"||code==="MCP_NO_AVAILABILITY"||code==="MCP_INVALID_TIME"){
    return code+": "+(detail||"Предложение изменилось или устарело.")+" Запросите новое предложение и подтвердите его.";
   }
