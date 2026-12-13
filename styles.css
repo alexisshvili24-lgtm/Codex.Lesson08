@@ -78,3 +78,6 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--subtle);padding
 @media(max-width:1120px){.shell{grid-template-columns:var(--left) minmax(0,1fr)}.context{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.view{min-height:75vh}}
 @media(max-width:760px){.shell{display:block}.sidebar,.context{display:flex}.sidebar{position:static;height:auto;overflow:visible}.history{flex:0 1 auto;max-height:40vh;max-height:40dvh;min-height:0}.pages{margin-top:0;grid-template-columns:1fr 1fr}.view{min-height:auto}.header,.session,.messages,.composer-area,.form-page{padding:var(--s4)}.message{max-width:95%}}
 @media(prefers-reduced-motion:reduce){.dots i{animation:none}}
+
+/* Recording is announced by text and aria-pressed, not color alone. */
+.icon-button[aria-pressed="true"]{background:var(--error-bg);color:var(--error);border-color:var(--error)}

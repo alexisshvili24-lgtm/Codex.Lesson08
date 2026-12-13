@@ -11,22 +11,23 @@
 <a class="skip" href="#main">К содержимому</a>
 <div class="shell" id="app-shell" data-view="chat">
 <aside class="sidebar" aria-label="Навигация">
-<div class="brand"><span class="mark" aria-hidden="true">R</span><div><strong>Ресторан AI</strong><small>Учебный агент · этап 8</small></div></div>
+<div class="brand"><span class="mark" aria-hidden="true">R</span><div><strong>Ресторан AI</strong><small>Учебный агент · этап 9</small></div></div>
 <button type="button" class="primary" id="new-chat">＋ Новый диалог</button>
 <nav class="history" aria-label="История диалогов"><h2 class="overline">Диалоги</h2><div id="chat-list" class="chat-list"></div></nav>
 <nav class="pages" aria-label="Разделы"><button type="button" data-view="prompt">Промпт</button><button type="button" data-view="settings">Настройки</button></nav>
 </aside>
 <main id="main">
 <section id="chat" class="view chat" aria-labelledby="chat-title">
-<header class="header"><div><p class="overline">Диалог</p><h1 id="chat-title" tabindex="-1">Диалоги</h1></div><span class="tag" id="connection">DeepSeek · текст</span></header>
-<div class="session"><span id="session-state" role="status">Голосовой режим будет подключён позже</span><div class="actions"><button type="button" id="start-session" disabled>Начать сеанс</button><button type="button" id="end-session" disabled>Завершить сеанс</button></div></div>
+<header class="header"><div><p class="overline">Диалог</p><h1 id="chat-title" tabindex="-1">Диалоги</h1></div><span class="tag" id="connection">GigaAM · DeepSeek</span></header>
+<div class="session"><span id="session-state" role="status">Голосовой сеанс не начат</span><div class="actions"><button type="button" id="start-session" disabled>Начать сеанс</button><button type="button" id="end-session" disabled>Завершить сеанс</button></div></div>
 <div class="messages" id="messages" aria-live="polite"></div>
 <div class="composer-area">
 <p id="notice" role="status" class="muted">Загружаю сохранённые диалоги. Отправка текста вызывает платный API.</p>
+<p id="voice-status" class="operation-status" data-state="idle" role="status" aria-live="polite"></p>
 <form id="composer" class="composer">
 <label class="sr-only" for="message">Сообщение агенту</label>
 <textarea id="message" rows="2" maxlength="4000" disabled placeholder="Напишите сообщение…"></textarea>
-<button type="button" class="icon-button" id="mic" aria-label="Микрофон" title="Микрофон подключается на этапе 9" disabled>
+<button type="button" class="icon-button" id="mic" aria-label="Микрофон" title="Записать фрагмент" aria-pressed="false" aria-describedby="voice-status" disabled>
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/></svg>
 </button>
 <button type="submit" class="primary icon-button" id="send" aria-label="Отправить" title="Отправить" disabled>

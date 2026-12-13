@@ -21,6 +21,32 @@
  let cancelReplyFailure=false,nextReservationId=21,lastTurnDialogId=null;
  let failCheck=false, failTransport=false, pending=null, holdCheck=false, failModels=false, consent=true, releaseProbe=null;
  let journalFail=false,journalRelease=null,journalHold=false;
+ // Deliberately replace microphone APIs before the real app runs.
+ // A fixture never requests actual microphone permission or audio.
+ const sttCalls=[],turnTexts=[],streams=[],recorders=[];
+ let permissionCount=0,denyMic=false,holdMic=false,releaseMic=null,unsupportedMedia=false;
+ let sttQueue=[],holdStt=false,releaseStt=null,failStt=false,wrongSttId=false,emptyCapture=false,oversizeCapture=false;
+ const fakeMedia={async getUserMedia(options){
+  if(options.audio!==true||options.video!==false)throw Error("Unexpected microphone constraints");
+  permissionCount++;
+  if(holdMic)await new Promise(resolve=>{releaseMic=resolve;});
+  if(denyMic)throw Object.assign(Error("Denied fixture permission"),{name:"NotAllowedError"});
+  const track={stopped:false,stop(){this.stopped=true;}};
+  const stream={track,getTracks:()=>[track]};streams.push(stream);return stream;
+ }};
+ Object.defineProperty(window.navigator,"mediaDevices",{configurable:true,value:fakeMedia});
+ class FakeRecorder{
+  static isTypeSupported(type){return !unsupportedMedia&&type==="audio/webm;codecs=opus";}
+  constructor(stream,options){this.stream=stream;this.mimeType=options.mimeType;this.state="inactive";recorders.push(this);}
+  start(slice){if(slice!==1000)throw Error("Expected bounded chunks");this.state="recording";}
+  stop(){
+   if(this.state==="inactive")throw Error("Duplicate stop");
+   this.state="inactive";
+   const data=new Blob([emptyCapture?"":oversizeCapture?new Uint8Array(8*1024*1024+1):"synthetic audio"],{type:"audio/webm"});
+   setTimeout(()=>{this.ondataavailable?.({data});this.onstop?.();},0);
+  }
+ }
+ Object.defineProperty(window,"MediaRecorder",{configurable:true,value:FakeRecorder});
  const copy=v=>JSON.parse(JSON.stringify(v));
  const reply=(ok,data)=>({ok,json:async()=>ok?{ok:true,data:copy(data)}:{ok:false,error:{message:data}}});
  window.fetch=async (url,options={})=>{
@@ -49,9 +75,26 @@
   if(url==="/api/prompt"&&method==="PUT"){
    prompt=JSON.parse(options.body).text;return reply(true,{text:prompt});
   }
+  if(url.startsWith("/api/dialogs/stt?")&&method==="POST"){
+   const params=new URLSearchParams(url.split("?")[1]),dialogId=params.get("dialog_id"),fragmentId=params.get("fragment_id");
+   const d=dialogs.find(x=>x.id===dialogId);
+   if(!d||!/^[a-f0-9]{32}$/.test(fragmentId)||options.headers["Content-Type"]!=="audio/webm"||
+      !(options.body instanceof Blob)||options.body.size!==15||options.cache!=="no-store"||
+      sttCalls.some(x=>x.fragmentId===fragmentId))throw Error("Invalid or repeated STT POST");
+   sttCalls.push({dialogId,fragmentId}); // do not retain audio
+   const text=sttQueue.shift();
+   if(holdStt)await new Promise(resolve=>{releaseStt=resolve;});
+   d.sttCount=(d.sttCount||0)+1;
+   const amount=(d.sttCount*2/100).toFixed(2);
+   d.costs={...zero(),actual_rub:amount,total_rub:amount,count:d.sttCount};
+   if(failStt)return {ok:false,json:async()=>({ok:false,error:{code:"STT_INVALID_KEY",message:"Polza отклонила API-ключ."}})};
+   return reply(true,{dialog_id:wrongSttId?"f".repeat(32):dialogId,fragment_id:fragmentId,text:text||"распознанный текст",
+    cost:{cost_status:"actual",cost_rub:"0.02"},dialog_cost:d.costs,totals:d.costs});
+  }
   if(url==="/api/dialogs/turn"&&method==="POST"){
    const data=JSON.parse(options.body),d=dialogs.find(x=>x.id===data.dialog_id);
    if(!d||!data.text||!data.turn_id)throw Error("Invalid dialog POST");
+   turnTexts.push({dialogId:d.id,text:data.text});
    const confirming=bookingFlow&&data.text==="Подтверждаю";
    const cancelling=bookingFlow&&data.text==="Отмени бронь";
    if(cancelling&&!d.reservation)throw Error("No active reservation to cancel");
@@ -78,7 +121,7 @@
         d.costs={...zero(),unknown_count:1,count:1};
         return packet({type:"cost",dialog_cost:copy(d.costs),totals:copy(d.costs)});
        }
-       const n=bookingFlow?d.costs.count+1:1,amount=(n/100).toFixed(2);
+       const n=bookingFlow?d.costs.count+1:1+(d.sttCount||0),amount=((n+(d.sttCount||0))/100).toFixed(2);
        d.costs={...zero(),actual_rub:amount,total_rub:amount,count:n};
        return packet({type:"cost",dialog_cost:copy(d.costs),totals:copy(d.costs)});
       case 3:
@@ -521,6 +564,126 @@
    if(typeof HTMLDetailsElement==="undefined")el("journal-panel").dispatchEvent(new Event("toggle"));
    await idle();
    assert(!el("journal-events").textContent,"journal retained after final close");
+  });
+  const micClick=async()=>{el("mic").click();await idle();};
+  const typeDraft=text=>{el("message").value=text;el("message").dispatchEvent(new Event("input",{bubbles:true}));};
+  const submitDraft=async()=>{el("composer").dispatchEvent(new Event("submit",{bubbles:true}));await idle();};
+  const tracksReleased=()=>streams.every(s=>s.track.stopped);
+  const newVoiceDialog=async()=>{el("new-chat").click();await idle();return dialogs[0].id;};
+  await step("voice session and explicit microphone, two editable fragments and one text turn",async()=>{
+   const ident=await newVoiceDialog(),before=sttCalls.length,turnBefore=turnTexts.length,perm=permissionCount;
+   assert(!el("mic").disabled&&el("send").disabled,"empty composer or mic wrong");
+   el("start-session").click();await idle();visibleText("session-state","активен");
+   assert(permissionCount===perm&&sttCalls.length===before,"starting session requested audio");
+   typeDraft("Мой текст");sttQueue=["первый фрагмент","второй фрагмент"];
+   await micClick();assert(recorders.at(-1).state==="recording"&&!streams.at(-1).track.stopped,"capture did not begin");
+   assert(sttCalls.length===before&&turnTexts.length===turnBefore,"record start made paid request");
+   visibleText("voice-status","Записываю");
+   await micClick();
+   assert(el("message").value==="Мой текст первый фрагмент"&&sttCalls.length===before+1&&turnTexts.length===turnBefore,"first fragment not appended or LLM sent");
+   assert(tracksReleased(),"microphone retained after first fragment");visibleText("cost","0,02 ₽");
+   typeDraft("Исправленный первый");
+   await micClick();await micClick();
+   assert(el("message").value==="Исправленный первый второй фрагмент"&&sttCalls.length===before+2,"second fragment or edit lost");
+   visibleText("cost","0,04 ₽");
+   await submitDraft();
+   assert(turnTexts.length===turnBefore+1&&turnTexts.at(-1).dialogId===ident&&turnTexts.at(-1).text==="Исправленный первый второй фрагмент","wrong final text or dialog");
+   assert(sttCalls.length===before+2&&typeof releaseTurn==="function","ready fragments repeated or turn missing");
+   releaseTurn();releaseTurn=null;await idle();
+   visibleText("messages","Исправленный первый второй фрагмент");visibleText("cost","0,05 ₽");
+   assert(tracksReleased()&&el("message").value==="","audio/draft retained after send");
+   el("end-session").click();await idle();visibleText("session-state","Разговор завершён");
+   assert(!el("messages").textContent.includes("Мой текст первый фрагмент"),"uncorrected transcript became user turn");
+  });
+  await step("send during recording waits for recognition, including empty draft",async()=>{
+   const ident=await newVoiceDialog(),before=sttCalls.length,turnBefore=turnTexts.length;
+   sttQueue=["текст после остановки"];holdStt=true;releaseStt=null;
+   await micClick();assert(!el("send").disabled,"send disabled during recording");
+   await submitDraft();assert(sttCalls.length===before+1&&turnTexts.length===turnBefore&&typeof releaseStt==="function","turn did not wait for STT");
+   assert(el("send").disabled&&el("mic").disabled&&tracksReleased(),"duplicate allowed or tracks retained");
+   holdStt=false;releaseStt();releaseStt=null;await idle();
+   assert(turnTexts.length===turnBefore+1&&turnTexts.at(-1).text==="текст после остановки"&&turnTexts.at(-1).dialogId===ident,"auto-submit incorrect");
+   assert(typeof releaseTurn==="function","turn not dispatched");
+   releaseTurn();releaseTurn=null;await idle();
+   assert(sttCalls.length===before+1&&el("message").value==="","duplicate STT or draft retained");
+  });
+  await step("send while STT pending preserves edits and waits exactly once",async()=>{
+   await newVoiceDialog();const before=sttCalls.length,turnBefore=turnTexts.length;
+   sttQueue=["конец"];holdStt=true;releaseStt=null;
+   typeDraft("начало");await micClick();await micClick();
+   assert(typeof releaseStt==="function"&&sttCalls.length===before+1&&turnTexts.length===turnBefore,"STT not pending");
+   typeDraft("исправлено");await submitDraft();await submitDraft();
+   assert(turnTexts.length===turnBefore&&el("send").disabled,"pending send repeated or premature");
+   holdStt=false;releaseStt();releaseStt=null;await idle();
+   assert(turnTexts.length===turnBefore+1&&turnTexts.at(-1).text==="исправлено конец","pending edit or order lost");
+   releaseTurn();releaseTurn=null;await idle();
+  });
+  await step("STT error and mismatched response retain draft, cost and no automatic turn",async()=>{
+   await newVoiceDialog();const before=sttCalls.length,turnBefore=turnTexts.length;
+   failStt=true;typeDraft("сохранить черновик");await micClick();await submitDraft();
+   visibleText("voice-status","Ошибка STT");visibleText("voice-status","Проверьте подключение и API-ключ");
+   assert(el("message").value==="сохранить черновик"&&turnTexts.length===turnBefore&&sttCalls.length===before+1,"error sent or lost draft");
+   visibleText("cost","0,02 ₽");assert(tracksReleased()&&!el("mic").disabled,"error did not release recording");
+   failStt=false;wrongSttId=true;await micClick();await submitDraft();
+   visibleText("voice-status","Некорректный ответ");
+   assert(el("message").value==="сохранить черновик"&&turnTexts.length===turnBefore&&sttCalls.length===before+2,"foreign response accepted");
+   wrongSttId=false;
+  });
+  await step("permission denial, unsupported format, empty/oversized capture and recorder error are local",async()=>{
+   await newVoiceDialog();const before=sttCalls.length,turnBefore=turnTexts.length,perm=permissionCount;
+   typeDraft("ручной текст");denyMic=true;await micClick();denyMic=false;
+   visibleText("voice-status","доступ к микрофону запрещён");
+   unsupportedMedia=true;await micClick();unsupportedMedia=false;
+   visibleText("voice-status","не поддерживает");assert(permissionCount===perm+1,"unsupported format requested permission");
+   emptyCapture=true;await micClick();await micClick();emptyCapture=false;
+   visibleText("voice-status","запись пуста");
+   oversizeCapture=true;await micClick();await micClick();oversizeCapture=false;
+   visibleText("voice-status","8 МиБ");
+   await micClick();recorders.at(-1).onerror();await idle();
+   visibleText("voice-status","запись прервана");
+   assert(el("message").value==="ручной текст"&&sttCalls.length===before&&turnTexts.length===turnBefore&&tracksReleased(),"local capture failure leaked or sent");
+   assert(!el("send").disabled,"text fallback blocked");
+  });
+  await step("end session and navigation discard unsent capture and stale permission",async()=>{
+   await newVoiceDialog();const before=sttCalls.length,turnBefore=turnTexts.length;
+   typeDraft("черновик");await micClick();el("end-session").click();await idle();
+   assert(tracksReleased()&&sttCalls.length===before&&el("message").value==="черновик","ending session sent audio or lost draft");
+   visibleText("session-state","Разговор завершён");
+   await micClick();nav("settings").click();await idle();
+   assert(tracksReleased()&&sttCalls.length===before&&!el("settings").hidden,"leaving chat failed to discard recording");
+   selectFixtureDialog(dialogs[0].id);await idle();
+   holdMic=true;releaseMic=null;await micClick();
+   assert(typeof releaseMic==="function","permission not pending");
+   el("new-chat").click();await idle();typeDraft("другой диалог");
+   holdMic=false;releaseMic();releaseMic=null;await idle();
+   assert(tracksReleased()&&sttCalls.length===before&&turnTexts.length===turnBefore&&el("message").value==="другой диалог","late microphone permission escaped old session");
+   assert(!el("mic").disabled,"late permission left controls blocked");
+  });
+  await step("late STT after navigation or end cannot leak text or auto-send",async()=>{
+   const ident=await newVoiceDialog(),before=sttCalls.length,turnBefore=turnTexts.length;
+   sttQueue=["старый голос"];holdStt=true;releaseStt=null;
+   await micClick();await submitDraft();assert(typeof releaseStt==="function","STT not pending");
+   el("new-chat").click();await idle();typeDraft("новый черновик");
+   assert(el("mic").disabled&&el("send").disabled,"new paid call allowed while old recognition pending");
+   holdStt=false;releaseStt();releaseStt=null;await idle();
+   assert(el("message").value==="новый черновик"&&turnTexts.length===turnBefore&&sttCalls.length===before+1,"old STT leaked or auto-sent");
+   assert(!el("send").disabled&&tracksReleased(),"controls not restored after stale response");
+   assert(dialogs.find(d=>d.id===ident).turns.length===0,"old dialog turn created without consent");
+   selectFixtureDialog(ident);await idle();visibleText("cost","0,02 ₽");
+   sttQueue=["после завершения"];holdStt=true;releaseStt=null;
+   typeDraft("сохранённый ввод");await micClick();await submitDraft();el("end-session").click();await idle();
+   holdStt=false;releaseStt();releaseStt=null;await idle();
+   assert(el("message").value==="сохранённый ввод"&&turnTexts.length===turnBefore&&sttCalls.length===before+2,"ended session accepted stale text or auto-sent");
+   visibleText("session-state","Разговор завершён");
+  });
+  await step("overlength combined transcript is not truncated or sent; pagehide releases capture",async()=>{
+   await newVoiceDialog();const before=sttCalls.length,turnBefore=turnTexts.length;
+   typeDraft("я".repeat(3999));sttQueue=["два"];await micClick();await submitDraft();
+   assert(el("message").value==="я".repeat(3999)+" два"&&el("send").disabled,"overflow silently truncated or send enabled");
+   visibleText("voice-status","4000");assert(turnTexts.length===turnBefore&&sttCalls.length===before+1,"overlong text auto-sent");
+   typeDraft("короткий");assert(!el("send").disabled,"edit did not restore send");
+   await micClick();window.dispatchEvent(new Event("pagehide"));await idle();
+   assert(tracksReleased()&&sttCalls.length===before+1&&turnTexts.length===turnBefore,"pagehide sent audio or retained microphone");
   });
   return named;
  }

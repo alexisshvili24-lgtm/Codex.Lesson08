@@ -34,12 +34,19 @@ class StaticContract(unittest.TestCase):
         self.assertTrue(set(p.labels) <= set(p.ids))
         self.assertTrue(set(re.findall(r'byId\("([^"]+)"\)', self.js)) <= set(p.ids))
         self.assertEqual(set(p.assets), {"styles.css", "app.js"})
-        self.assertIn("Учебный агент · этап 8",self.html)
+        self.assertIn("Учебный агент · этап 9",self.html)
         self.assertNotIn("Учебный агент · этап 5",self.html)
         for x in ("chat", "prompt", "settings", "new-chat", "booking", "schedule", "cost", "mic", "send", "start-session", "end-session", "tts", "voice"):
             self.assertIn(x, p.ids)
     def test_scope_and_tokens(self):
-        self.assertEqual(self.js.count("fetch("), 6)
+        self.assertEqual(self.js.count("fetch("), 7)
+        self.assertIn('fetch("/api/dialogs/stt?"+params.toString()',self.js)
+        self.assertIn("window.navigator.mediaDevices.getUserMedia({audio:true,video:false})",self.js)
+        self.assertIn("new window.MediaRecorder",self.js)
+        self.assertIn("track.stop()",self.js)
+        self.assertIn('"pagehide"',self.js)
+        self.assertIn('aria-pressed="false"',self.html)
+        self.assertIn('id="voice-status"',self.html)
         self.assertIn('fetch("/api/settings/journal?offset="+encodeURIComponent(offset)',self.js)
         self.assertIn('fetch("/api/dialogs/turn"',self.js)
         self.assertIn("fetch(dialogPaths[action],options)",self.js)
@@ -47,7 +54,7 @@ class StaticContract(unittest.TestCase):
         self.assertIn("fetch(settingsPaths[action],options)", self.js)
         self.assertIn('const settingsPaths={read:"/api/settings",key:"/api/settings/key",models:"/api/settings/models",check:"/api/settings/check"}', self.js)
         self.assertIn('fetch("/api/schedule?"', self.js)
-        for x in ("XMLHttpRequest", "WebSocket", "getUserMedia", "localStorage"):
+        for x in ("XMLHttpRequest", "WebSocket", "localStorage", "sessionStorage", "indexedDB", "createObjectURL"):
             self.assertNotIn(x, self.js)
         for x in ("--accent:", "--text:", "--control:", "var(--accent)", "grid-template-columns", ":focus-visible", "prefers-reduced-motion"):
             self.assertIn(x, self.css)
@@ -108,6 +115,10 @@ class StaticContract(unittest.TestCase):
         previous=json.loads((ROOT/".bridge/tasks/task-26/run.json").read_text(encoding="utf-8"))
         current=json.loads((ROOT/".bridge/tasks/task-27/run.json").read_text(encoding="utf-8"))
         self.assertEqual(current,{**previous,"task":27,"branch":"bridge/task-27","worktree":"task-27"})
+
+        previous=json.loads((ROOT/".bridge/tasks/task-27/run.json").read_text(encoding="utf-8"))
+        current=json.loads((ROOT/".bridge/tasks/task-28/run.json").read_text(encoding="utf-8"))
+        self.assertEqual(current,{**previous,"task":28,"branch":"bridge/task-28","worktree":"task-28"})
 
     def test_run_contract(self):
         p = ROOT / ".bridge/tasks/task-1/run.json"

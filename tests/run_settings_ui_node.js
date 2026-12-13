@@ -64,7 +64,13 @@ doc={
  createElement:tag=>new Element(tag),activeElement:null,
  body:[...walk(top)].find(x=>x.tagName==="BODY")
 };
-const context=vm.createContext({document:doc,Event:SimEvent,URLSearchParams,TextEncoder,TextDecoder,crypto:require("node:crypto").webcrypto,setTimeout,clearTimeout,console});
+const windowListeners={};
+const context=vm.createContext({document:doc,Event:SimEvent,URLSearchParams,TextEncoder,TextDecoder,
+ Blob,AbortController,navigator:{},isSecureContext:true,
+ crypto:require("node:crypto").webcrypto,setTimeout,clearTimeout,console,
+ addEventListener:(type,fn)=>{(windowListeners[type]??=[]).push(fn);},
+ dispatchEvent:event=>{for(const fn of windowListeners[event.type]||[])fn(event);}
+});
 context.window=context;
 const appPath=process.argv[3]||path.join(root,"app.js");
 for(const filename of [path.join(root,"tests/settings_ui_fixture.js"),appPath]){

@@ -6,6 +6,11 @@
  const weekdays=["Понедельник","Вторник","Среда","Четверг","Пятница","Суббота","Воскресенье"];
  let dialogs=[],activeDialog=null,view="chat",chatBusy=false,promptBusy=false,promptLoaded=false,scheduleRequest=0;
  const input=byId("message"),send=byId("send");
+ const mic=byId("mic");
+ const dictation={epoch:0,session:false,ended:false,capture:null,permission:null,pending:null};
+ const MAX_AUDIO=8*1024*1024,MAX_RECORD_MS=120000;
+ const recordTypes=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4","audio/webm","audio/ogg","audio/wav"];
+ const allowedAudio=new Set(["audio/webm","audio/ogg","audio/mp4","audio/wav"]);
  const navigationButtons=document.querySelectorAll(".pages button[data-view]");
  const dialogPaths={list:"/api/dialogs",create:"/api/dialogs",get:"/api/dialogs/get",prompt:"/api/prompt"};
  function notice(text){byId("notice").textContent=text;}
@@ -13,7 +18,7 @@
  function chatControls(){
   const blocked=busy();
   input.disabled=blocked||!activeDialog;
-  send.disabled=blocked||!activeDialog||!input.value.trim();
+  dictationControls(blocked);
   byId("new-chat").disabled=blocked;
   navigationButtons.forEach(b=>b.disabled=blocked);
   for(const b of byId("chat-list").children)b.disabled=blocked;
@@ -31,6 +36,7 @@
  function openView(name){
   if(busy())return;
   const entering=view!==name;
+  if(entering&&view==="chat"&&name!=="chat")invalidateDictation();
   if(entering&&name!=="settings")resetJournal();
   view=name;["chat","prompt","settings"].forEach(x=>byId(x).hidden=x!==name);
   byId("app-shell").dataset.view=name;byId("context-panel").hidden=name!=="chat";
@@ -147,7 +153,7 @@
  function showDialog(d){
   activeDialog=d;
   byId("chat-title").textContent=d?.title||"Диалоги";
-  byId("connection").textContent="DeepSeek · текст";
+  byId("connection").textContent="GigaAM · DeepSeek";
   renderMessages();renderContext();renderList();chatControls();
  }
  async function loadDialogs(){
@@ -163,6 +169,7 @@
  }
  async function selectChat(id){
   if(busy())return;
+  invalidateDictation();
   chatBusy=true;chatControls();
   try{
    const data=await dialogRequest("get","POST",{dialog_id:id});
@@ -175,6 +182,7 @@
  }
  async function createDialog(){
   if(busy())return;
+  invalidateDictation();
   chatBusy=true;chatControls();
   try{
    const data=await dialogRequest("create","POST",{});
@@ -203,7 +211,7 @@
  });
  byId("prompt-text").addEventListener("input",chatControls);
  async function submitTurn(){
-  if(busy()||!activeDialog||!input.value.trim())return;
+  if(busy()||!activeDialog||dictation.capture||dictation.pending||!input.value.trim()||input.value.length>4000)return;
   const text=input.value.trim(),ident=activeDialog.id,turn_id=crypto.randomUUID().replaceAll("-","");
   chatBusy=true;chatControls();notice("Обрабатываю запрос…");
   let accepted=false,terminal=false,reportedError=null;
@@ -272,7 +280,198 @@
  byId("new-chat").addEventListener("click",createDialog);
  navigationButtons.forEach(b=>b.addEventListener("click",()=>openView(b.dataset.view)));
  input.addEventListener("input",chatControls);
- byId("composer").addEventListener("submit",e=>{e.preventDefault();submitTurn();});
+ // A fragment belongs to one dialog and one in-memory session. One active
+ // recorder or paid recognition at a time; stop/submit never replays a fragment.
+ function isCurrent(job){
+  return job.epoch===dictation.epoch&&view==="chat"&&activeDialog?.id===job.dialogId;
+ }
+ function voiceMessage(state,message){setStatus("voice-status",state,message);}
+ function dictationControls(blocked){
+  const unavailable=blocked||!activeDialog||view!=="chat";
+  const c=dictation.capture,p=dictation.pending;
+  const recording=c?.phase==="recording",stopping=c?.phase==="stopping";
+  const pendingHere=p&&isCurrent(p);
+  mic.disabled=unavailable||!!dictation.permission||!!p||!!(c&&!recording);
+  mic.setAttribute("aria-pressed",String(recording));
+  mic.setAttribute("title",recording?"Остановить запись и распознать (платный STT)":"Записать фрагмент");
+  const waiting=c?.phase==="permission"||(p&&!pendingHere);
+  const queued=(stopping&&c.submit)||(pendingHere&&p.submit);
+  send.disabled=unavailable||!!waiting||!!queued||(!recording&&!stopping&&!pendingHere&&(!input.value.trim()||input.value.length>4000));
+  byId("start-session").disabled=unavailable||dictation.session||!!dictation.permission||!!p;
+  byId("end-session").disabled=unavailable||!dictation.session;
+  byId("session-state").textContent=dictation.session?"Голосовой сеанс активен":dictation.ended?"Разговор завершён":"Голосовой сеанс не начат";
+ }
+ function stopTracks(stream){
+  if(stream)for(const track of stream.getTracks())track.stop();
+ }
+ function releaseCapture(c){
+  clearTimeout(c.timer);clearTimeout(c.stopTimer);
+  const recorder=c.recorder;
+  if(recorder){
+   recorder.ondataavailable=recorder.onstop=recorder.onerror=null;
+   if(recorder.state!=="inactive"){try{recorder.stop();}catch{}}
+  }
+  stopTracks(c.stream);
+  c.stream=null;c.recorder=null;c.chunks=[];c.bytes=0;
+ }
+ function discardCapture(c,message){
+  if(dictation.capture!==c)return;
+  dictation.capture=null;releaseCapture(c);
+  if(isCurrent(c)&&message)voiceMessage("error",message);
+  chatControls();
+ }
+ function invalidateDictation(ended=false){
+  dictation.epoch++;dictation.session=false;dictation.ended=ended;
+  if(dictation.capture){
+   const c=dictation.capture;dictation.capture=null;releaseCapture(c);
+  }
+  // An in-flight HTTP request may already have incurred a cost. Keep its
+  // lock until settlement, never replay it or apply its text to another epoch.
+  if(dictation.pending)dictation.pending.submit=false;
+  voiceMessage("idle",ended?"Разговор завершён. История сохранена. Незавершённое распознавание не вставит текст.":"");
+ }
+ function micFailure(error){
+  if(error?.name==="NotAllowedError"||error?.name==="SecurityError")return "Ошибка STT: доступ к микрофону запрещён. Разрешите его в браузере или введите текст.";
+  if(error?.name==="NotFoundError")return "Ошибка STT: микрофон не найден. Подключите устройство или введите текст.";
+  return "Ошибка STT: не удалось начать запись. Проверьте микрофон или введите текст.";
+ }
+ async function startRecording(){
+  if(busy()||view!=="chat"||!activeDialog||dictation.capture||dictation.permission||dictation.pending)return;
+  if(window.isSecureContext===false||!window.navigator?.mediaDevices?.getUserMedia||typeof window.MediaRecorder!=="function"){
+   voiceMessage("error","Ошибка STT: запись недоступна. Используйте поддерживаемый браузер через localhost или HTTPS.");return;
+  }
+  const mime=recordTypes.find(type=>window.MediaRecorder.isTypeSupported(type));
+  if(!mime){voiceMessage("error","Ошибка STT: браузер не поддерживает допустимый аудиоформат. Введите текст.");return;}
+  dictation.session=true;dictation.ended=false;
+  const c={epoch:dictation.epoch,dialogId:activeDialog.id,phase:"permission",chunks:[],bytes:0,submit:false,stream:null,recorder:null};
+  dictation.capture=c;dictation.permission=c;
+  voiceMessage("pending","Ожидаю разрешения на микрофон…");chatControls();
+  try{
+   const stream=await window.navigator.mediaDevices.getUserMedia({audio:true,video:false});
+   if(dictation.capture!==c||!isCurrent(c)){stopTracks(stream);return;}
+   c.stream=stream;
+   const recorder=new window.MediaRecorder(stream,{mimeType:mime,audioBitsPerSecond:64000});
+   c.recorder=recorder;
+   c.mime=String(recorder.mimeType||mime).split(";")[0].toLowerCase();
+   if(!allowedAudio.has(c.mime))throw Error("Unsupported recording format");
+   recorder.ondataavailable=event=>{
+    if(dictation.capture!==c||!isCurrent(c)||!event.data?.size)return;
+    c.bytes+=event.data.size;
+    if(c.bytes>MAX_AUDIO){discardCapture(c,"Ошибка STT: запись превышает 8 МиБ. Запишите более короткий фрагмент.");return;}
+    c.chunks.push(event.data);
+   };
+   recorder.onerror=()=>discardCapture(c,"Ошибка STT: запись прервана. Запишите новый фрагмент.");
+   recorder.onstop=()=>{
+    if(dictation.capture!==c||!isCurrent(c)){releaseCapture(c);return;}
+    if(c.phase!=="stopping"){discardCapture(c,"Ошибка STT: микрофон остановился. Запишите новый фрагмент.");return;}
+    const audio=new Blob(c.chunks,{type:c.mime});
+    dictation.capture=null;releaseCapture(c);
+    if(!audio.size||audio.size>MAX_AUDIO){voiceMessage("error","Ошибка STT: запись пуста или слишком велика. Запишите новый фрагмент.");chatControls();return;}
+    recognizeFragment(c,audio);
+   };
+   recorder.start(1000);
+   c.phase="recording";
+   c.timer=setTimeout(()=>discardCapture(c,"Ошибка STT: предел записи 2 минуты. Запишите более короткий фрагмент."),MAX_RECORD_MS);
+   voiceMessage("pending","Записываю… Остановка отправит этот фрагмент в платный STT.");
+  }catch(error){
+   if(dictation.capture===c)discardCapture(c,micFailure(error));
+  }finally{
+   if(dictation.permission===c)dictation.permission=null;
+   chatControls();
+  }
+ }
+ function stopRecording(submit=false){
+  const c=dictation.capture;
+  if(!c||!isCurrent(c))return;
+  if(c.phase==="stopping"){if(submit)c.submit=true;chatControls();return;}
+  if(c.phase!=="recording")return;
+  c.phase="stopping";c.submit=submit;
+  clearTimeout(c.timer);
+  voiceMessage("pending","Завершаю запись…");chatControls();
+  c.stopTimer=setTimeout(()=>discardCapture(c,"Ошибка STT: запись не завершилась. Запишите новый фрагмент."),5000);
+  try{c.recorder.stop();}catch{discardCapture(c,"Ошибка STT: не удалось завершить запись.");}
+ }
+ function updateVoiceCost(cost){
+  if(cost&&typeof cost==="object"){activeDialog.costs=cost;byId("cost").textContent=costLabel(cost);}
+ }
+ async function refreshVoiceCost(job){
+  if(!isCurrent(job))return;
+  try{
+   const d=await dialogRequest("get","POST",{dialog_id:job.dialogId});
+   if(isCurrent(job)&&d.id===job.dialogId)updateVoiceCost(d.costs);
+  }catch{
+   if(isCurrent(job))byId("cost").textContent="Итог не подтверждён · откройте диалог повторно";
+  }
+ }
+ async function recognizeFragment(c,audio){
+  const job={epoch:c.epoch,dialogId:c.dialogId,submit:c.submit,fragmentId:crypto.randomUUID().replaceAll("-","")};
+  dictation.pending=job;
+  voiceMessage("pending","Распознаю речь…");chatControls();
+  let success=false;
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),250000);
+  try{
+   const params=new URLSearchParams({dialog_id:job.dialogId,fragment_id:job.fragmentId});
+   const response=await fetch("/api/dialogs/stt?"+params.toString(),{method:"POST",cache:"no-store",
+    headers:{"Content-Type":audio.type},body:audio,signal:controller.signal});
+   const payload=await response.json();
+   if(!isCurrent(job))return;
+   if(!response.ok||!payload.ok){
+    const code=payload.error?.code||"STT_HTTP_ERROR";
+    const guidance=code==="KEY_MISSING"||code==="STT_INVALID_KEY"?" Проверьте подключение и API-ключ в разделе «Настройки».":"";
+    throw Error(code+": "+(payload.error?.message||"Распознавание не выполнено.")+guidance);
+   }
+   const data=payload.data;
+   if(!data||data.dialog_id!==job.dialogId||data.fragment_id!==job.fragmentId||
+      typeof data.text!=="string"||!data.text.trim()||data.text.length>4000||!data.dialog_cost)throw Error("Некорректный ответ распознавания.");
+   updateVoiceCost(data.dialog_cost);
+   // Append to the current editable draft, including edits made while STT
+   // was pending. Never replace or normalize away user-entered text.
+   const separator=input.value&&!/\s$/.test(input.value)?" ":"";
+   input.value+=separator+data.text.trim();
+   success=true;
+   if(input.value.length>4000)voiceMessage("error","Текст превышает 4000 символов. Сократите его перед отправкой.");
+   else voiceMessage("success","Фрагмент распознан. Текст можно исправить или дополнить.");
+  }catch(error){
+   if(isCurrent(job)){
+    voiceMessage("error","Ошибка STT: "+(error.name==="AbortError"?"Время ожидания истекло; результат неизвестен.":error.message||"Нет подтверждённого результата.")+" Автоматического повторного запроса нет.");
+    await refreshVoiceCost(job);
+   }
+  }finally{
+   clearTimeout(timeout);audio=null;
+   if(dictation.pending===job)dictation.pending=null;
+   // Refresh settings on the next entry; no late text/status is applied.
+   if(view==="chat")settingsData=null;
+   chatControls();
+   if(isCurrent(job)&&success&&job.submit&&input.value.length<=4000&&input.value.trim())submitTurn();
+  }
+ }
+ function submitComposer(){
+  if(busy()||!activeDialog||view!=="chat")return;
+  const c=dictation.capture,p=dictation.pending;
+  if(c){stopRecording(true);return;}
+  if(p){
+   if(isCurrent(p)){p.submit=true;voiceMessage("pending","Распознаю речь… Сообщение будет отправлено после успешного распознавания.");chatControls();}
+   return;
+  }
+  if(input.value.length>4000){voiceMessage("error","Сократите текст до 4000 символов.");return;}
+  submitTurn();
+ }
+ mic.addEventListener("click",()=>{
+  if(mic.disabled)return;
+  if(dictation.capture?.phase==="recording")stopRecording();else startRecording();
+ });
+ byId("start-session").addEventListener("click",()=>{
+  if(byId("start-session").disabled)return;
+  dictation.session=true;dictation.ended=false;
+  voiceMessage("idle","Готов к вводу. Микрофон запускается отдельной кнопкой.");chatControls();
+ });
+ byId("end-session").addEventListener("click",()=>{
+  if(byId("end-session").disabled)return;
+  invalidateDictation(true);chatControls();
+ });
+ window.addEventListener?.("pagehide",()=>invalidateDictation(true));
+ byId("composer").addEventListener("submit",e=>{e.preventDefault();submitComposer();});
  let settingsData=null,settingsBusy=false;
  const settingsPaths={read:"/api/settings",key:"/api/settings/key",models:"/api/settings/models",check:"/api/settings/check"};
  const statusText={"absent":"Ключ не настроен.","configured":"Ключ сохранён защищённо: ••••••••","unavailable":"Сохранённый ключ недоступен. Проверьте защищённое хранилище."};
@@ -282,7 +481,7 @@
   byId("save-key").disabled=blocked||!byId("api-key").value.trim();
   byId("delete-key").disabled=blocked||settingsData.key_state==="absent";
   byId("check-key").disabled=blocked||settingsData.key_state!=="configured";
-  byId("llm-probe").disabled=blocked||settingsData.key_state!=="configured";
+  byId("llm-probe").disabled=blocked||!!dictation.pending||settingsData.key_state!=="configured";
   for(const id of ["stt","llm","tts","save-models"])byId(id).disabled=blocked;
   chatControls();
  }
