@@ -79,6 +79,10 @@ class JournalUnavailable(RuntimeError):
     pass
 
 
+class JournalCursorInvalid(ValueError):
+    pass
+
+
 class Journal:
     def __init__(self, config: Config, known_secrets=()):
         self.config = config
@@ -126,5 +130,53 @@ class Journal:
                     return []
                 with self.config.log_path.open("r", encoding="utf-8") as stream:
                     return [json.loads(line) for line in stream if line.strip()]
+        except Exception as exc:
+            raise self._fail(exc) from None
+
+    def read_page(self, offset: int = 0):
+        """Read a bounded forward page of the configured JSONL, without writing.
+        
+        The append-only file is held under the existing writer lock. Offsets
+        are byte boundaries, not filenames; no arbitrary seek into a record.
+        """
+        max_bytes = 4 * 1024 * 1024
+        try:
+            with self.lock:
+                try:
+                    stream = self.config.log_path.open("rb")
+                except FileNotFoundError:
+                    if offset:
+                        raise JournalCursorInvalid("Invalid journal cursor")
+                    return {"events": [], "offset": 0, "next_offset": None}
+                with stream:
+                    size = os.fstat(stream.fileno()).st_size
+                    if offset < 0 or offset > size:
+                        raise JournalCursorInvalid("Invalid journal cursor")
+                    if offset:
+                        stream.seek(offset - 1)
+                        if stream.read(1) != b"\n":
+                            raise JournalCursorInvalid("Invalid journal cursor")
+                    stream.seek(offset)
+                    events = []
+                    consumed = 0
+                    while len(events) < 20 and stream.tell() < size:
+                        position = stream.tell()
+                        line = stream.readline(max_bytes + 1)
+                        if len(line) > max_bytes or not line.endswith(b"\n"):
+                            raise ValueError("Incomplete or oversized journal record")
+                        if consumed + len(line) > max_bytes:
+                            stream.seek(position)
+                            break
+                        item = json.loads(line.decode("utf-8"), parse_constant=lambda value: (
+                            _ for _ in ()).throw(ValueError("Nonfinite journal number")))
+                        if not isinstance(item, dict):
+                            raise ValueError("Invalid journal record")
+                        events.append(redact(item, self.known_secrets))
+                        consumed += len(line)
+                    end = stream.tell()
+                    return {"events": events, "offset": offset,
+                            "next_offset": end if end < size else None}
+        except JournalCursorInvalid:
+            raise
         except Exception as exc:
             raise self._fail(exc) from None

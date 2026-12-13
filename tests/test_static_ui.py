@@ -34,12 +34,13 @@ class StaticContract(unittest.TestCase):
         self.assertTrue(set(p.labels) <= set(p.ids))
         self.assertTrue(set(re.findall(r'byId\("([^"]+)"\)', self.js)) <= set(p.ids))
         self.assertEqual(set(p.assets), {"styles.css", "app.js"})
-        self.assertIn("Учебный агент · этап 7",self.html)
+        self.assertIn("Учебный агент · этап 8",self.html)
         self.assertNotIn("Учебный агент · этап 5",self.html)
         for x in ("chat", "prompt", "settings", "new-chat", "booking", "schedule", "cost", "mic", "send", "start-session", "end-session", "tts", "voice"):
             self.assertIn(x, p.ids)
     def test_scope_and_tokens(self):
-        self.assertEqual(self.js.count("fetch("), 5)
+        self.assertEqual(self.js.count("fetch("), 6)
+        self.assertIn('fetch("/api/settings/journal?offset="+encodeURIComponent(offset)',self.js)
         self.assertIn('fetch("/api/dialogs/turn"',self.js)
         self.assertIn("fetch(dialogPaths[action],options)",self.js)
         self.assertIn('fetch("/api/settings/llm-probe"',self.js)
@@ -99,6 +100,10 @@ class StaticContract(unittest.TestCase):
         previous=json.loads((ROOT/".bridge/tasks/task-22/run.json").read_text(encoding="utf-8"))
         current=json.loads((ROOT/".bridge/tasks/task-23/run.json").read_text(encoding="utf-8"))
         self.assertEqual(current,{**previous,"task":23,"branch":"bridge/task-23","worktree":"task-23"})
+
+        previous=json.loads((ROOT/".bridge/tasks/task-24/run.json").read_text(encoding="utf-8"))
+        current=json.loads((ROOT/".bridge/tasks/task-25/run.json").read_text(encoding="utf-8"))
+        self.assertEqual(current,{**previous,"task":25,"branch":"bridge/task-25","worktree":"task-25"})
 
     def test_run_contract(self):
         p = ROOT / ".bridge/tasks/task-1/run.json"

@@ -31,10 +31,11 @@
  function openView(name){
   if(busy())return;
   const entering=view!==name;
+  if(entering&&name!=="settings")resetJournal();
   view=name;["chat","prompt","settings"].forEach(x=>byId(x).hidden=x!==name);
   byId("app-shell").dataset.view=name;byId("context-panel").hidden=name!=="chat";
   navigationButtons.forEach(b=>b.setAttribute("aria-current",String(b.dataset.view===name)));
-  if(name==="settings"){if(entering||!settingsData)loadSettings();}else byId("api-key").value="";
+  if(name==="settings"){if(entering||!settingsData)loadSettings();if(entering&&byId("journal-panel").open)loadJournal(0);}else byId("api-key").value="";
   if(name==="prompt"&&(entering||!promptLoaded))loadPrompt();
   renderList();const heading=byId(name+"-title");if(heading)heading.focus();
  }
@@ -457,5 +458,48 @@
   voiceState();
   setStatus("models-status","idle","Выбор изменён. Нажмите «Сохранить назначения».");
  });
+ let journalSequence=0,journalOffset=0,journalNext=null;
+ function resetJournal(){
+  journalSequence++;journalOffset=0;journalNext=null;
+  byId("journal-events").textContent="";
+  byId("journal-next").disabled=true;
+  byId("journal-first").disabled=false;byId("journal-refresh").disabled=false;
+  setStatus("journal-status","idle","");
+ }
+ async function loadJournal(offset){
+  if(view!=="settings"||!byId("journal-panel").open)return;
+  const sequence=++journalSequence;
+  byId("journal-events").textContent="";
+  byId("journal-next").disabled=true;
+  byId("journal-first").disabled=true;byId("journal-refresh").disabled=true;
+  setStatus("journal-status","pending","Читаю журнал…");
+  try{
+   const response=await fetch("/api/settings/journal?offset="+encodeURIComponent(offset),{cache:"no-store"});
+   const payload=await response.json();
+   if(sequence!==journalSequence)return;
+   if(!response.ok||!payload.ok)throw Error(payload.error?.message||"Журнал недоступен.");
+   const page=payload.data;
+   if(!page||page.offset!==offset||!Array.isArray(page.events)||page.events.length>20||
+      (page.next_offset!==null&&(!Number.isSafeInteger(page.next_offset)||page.next_offset<=offset)))throw Error("Некорректная страница журнала.");
+   journalOffset=offset;journalNext=page.next_offset;
+   byId("journal-events").textContent=page.events.map(event=>JSON.stringify(event,null,2)).join("\n\n");
+   setStatus("journal-status","success",page.events.length?
+     "Событий на странице: "+page.events.length+(journalNext===null?". Конец журнала.":". Есть следующая страница."):
+     "Журнал пуст.");
+   byId("journal-next").disabled=journalNext===null;
+  }catch(error){
+   if(sequence!==journalSequence)return;
+   journalNext=null;
+   setStatus("journal-status","error",error.message||"Не удалось прочитать журнал.");
+  }finally{
+   if(sequence===journalSequence){byId("journal-first").disabled=false;byId("journal-refresh").disabled=false;}
+  }
+ }
+ byId("journal-panel").addEventListener("toggle",()=>{
+  if(byId("journal-panel").open)loadJournal(0);else resetJournal();
+ });
+ byId("journal-first").addEventListener("click",()=>loadJournal(0));
+ byId("journal-refresh").addEventListener("click",()=>loadJournal(journalOffset));
+ byId("journal-next").addEventListener("click",()=>{if(journalNext!==null)loadJournal(journalNext);});
  chatControls();loadDialogs();
 })();

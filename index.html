@@ -11,7 +11,7 @@
 <a class="skip" href="#main">К содержимому</a>
 <div class="shell" id="app-shell" data-view="chat">
 <aside class="sidebar" aria-label="Навигация">
-<div class="brand"><span class="mark" aria-hidden="true">R</span><div><strong>Ресторан AI</strong><small>Учебный агент · этап 7</small></div></div>
+<div class="brand"><span class="mark" aria-hidden="true">R</span><div><strong>Ресторан AI</strong><small>Учебный агент · этап 8</small></div></div>
 <button type="button" class="primary" id="new-chat">＋ Новый диалог</button>
 <nav class="history" aria-label="История диалогов"><h2 class="overline">Диалоги</h2><div id="chat-list" class="chat-list"></div></nav>
 <nav class="pages" aria-label="Разделы"><button type="button" data-view="prompt">Промпт</button><button type="button" data-view="settings">Настройки</button></nav>
@@ -68,7 +68,11 @@
 <div class="actions"><button id="save-models" aria-describedby="models-status" disabled type="button">Сохранить назначения</button></div>
 <p id="models-status" class="operation-status" data-state="idle" role="status" aria-live="polite" aria-atomic="true">Назначения ещё не загружены.</p></section>
 <section class="card"><h2>Расходы</h2><dl class="facts"><div><dt>Накопленные расходы по ключу · Polza</dt><dd id="key-usage">—</dd></div><div><dt>Выбранная STT · приложение</dt><dd id="stt-usage">—</dd></div><div><dt>Выбранная LLM · приложение</dt><dd id="llm-usage">—</dd></div><div><dt>Выбранная TTS · приложение</dt><dd id="tts-usage">—</dd></div></dl><p id="usage-note" class="muted">Сведения о расходе по ключу обновляются при проверке подключения и могут включать другие приложения.</p></section>
-<details class="card"><summary>Журнал JSONL</summary><p class="muted">Полный сворачиваемый просмотр будет подключён при комплексной проверке текстового агента. Записи текущего backend сохраняются в локальный журнал.</p></details>
+<details class="card" id="journal-panel"><summary>Журнал JSONL</summary>
+<p class="muted">Локальные диагностические события в порядке записи. Просмотр не вызывает модели и не изменяет журнал.</p>
+<div class="actions"><button id="journal-first" type="button">К началу</button><button id="journal-refresh" type="button">Обновить страницу</button><button id="journal-next" type="button" disabled>Следующая страница</button></div>
+<p id="journal-status" class="operation-status" data-state="idle" role="status" aria-live="polite"></p>
+<pre id="journal-events" aria-label="События журнала"></pre></details>
 </div></section>
 </main>
 <aside class="context" id="context-panel" aria-label="Контекст бронирования">

@@ -20,11 +20,18 @@
  let prompt="Первоначальный учебный промпт",releaseTurn=null,failTurn=false,turnKeyError=null,bookingFlow=false;
  let cancelReplyFailure=false,nextReservationId=21,lastTurnDialogId=null;
  let failCheck=false, failTransport=false, pending=null, holdCheck=false, failModels=false, consent=true, releaseProbe=null;
+ let journalFail=false,journalRelease=null,journalHold=false;
  const copy=v=>JSON.parse(JSON.stringify(v));
  const reply=(ok,data)=>({ok,json:async()=>ok?{ok:true,data:copy(data)}:{ok:false,error:{message:data}}});
  window.fetch=async (url,options={})=>{
   const method=options.method||"GET";
   calls.push({url,method});
+  if(url.startsWith("/api/settings/journal?")&&method==="GET"){
+   const offset=Number(new URLSearchParams(url.split("?")[1]).get("offset"));
+   if(journalHold)await new Promise(resolve=>{journalRelease=resolve;});
+   if(journalFail)return reply(false,"Журнал недоступен.");
+   return reply(true,{offset,events:[{component:"fixture",request:{text:offset?"second page":"<b>literal text</b>"}}],next_offset:offset?null:20});
+  }
   if(url.startsWith("/api/schedule?")){
    const weekday=Number(new URLSearchParams(url.split("?")[1]).get("weekday"));
    return reply(true,{weekday,tables:[],start_hour:null,selected_table_id:null});
@@ -461,6 +468,29 @@
    visibleText("messages","не повторяйте отмену");visibleText("cost","0,06 ₽");
    assert(count("/api/dialogs/turn","POST")===before+3,"unexpected paid replay after cancellation error");
    bookingFlow=false;
+  });
+  await step("journal read on expansion, literal JSON, paging and error",async()=>{
+   nav("settings").click();await idle();
+   assert(!calls.some(x=>x.url.startsWith("/api/settings/journal?")),"closed journal loaded");
+   el("journal-panel").open=true;el("journal-panel").dispatchEvent(new Event("toggle"));await idle();
+   visibleText("journal-events","<b>literal text</b>");status("journal-status","success");
+   assert(el("journal-events").children.length===0,"journal created HTML elements");
+   el("journal-next").click();await idle();
+   visibleText("journal-events","second page");assert(el("journal-next").disabled,"end cursor still enabled");
+   journalFail=true;el("journal-refresh").click();await idle();
+   status("journal-status","error");assert(!el("journal-events").textContent,"stale journal shown after error");
+   journalFail=false;el("journal-first").click();await idle();
+   visibleText("journal-events","literal text");
+   el("journal-panel").open=false;el("journal-panel").dispatchEvent(new Event("toggle"));
+   assert(!el("journal-events").textContent,"journal retained after close");
+  });
+  await step("late journal response cannot reappear after navigation",async()=>{
+   journalHold=true;el("journal-panel").open=true;el("journal-panel").dispatchEvent(new Event("toggle"));await idle();
+   assert(journalRelease,"journal request not pending");
+   nav("chat").click();await idle();
+   journalHold=false;journalRelease();await idle();
+   assert(!el("journal-events").textContent,"late response repopulated closed settings");
+   el("journal-panel").open=false;el("journal-panel").dispatchEvent(new Event("toggle"));
   });
   return named;
  }

@@ -17,7 +17,7 @@ from .contracts import Operation
 from .database import Database, DatabaseError
 from .schedule import ScheduleInputError
 from .restaurant_mcp import RestaurantMCP
-from .journal import Journal, JournalUnavailable, error_location
+from .journal import Journal, JournalUnavailable, JournalCursorInvalid, error_location
 from .settings import SettingsService, SettingsError, KeyInput, ModelInput, EmptyInput
 from .secret_store import SecretUnavailable
 from .polza import ProviderError
@@ -62,6 +62,34 @@ class AuditAPI:
             return
         ctx = Operation.new()
         scope.setdefault("state", {})["operation"] = ctx
+        # The journal's own read operation is deliberately excluded from
+        # audit writes (TZ section 11). Do not log its response into itself.
+        # Apply its separate local-only boundary even when the journal fails.
+        if path == "/api/settings/journal":
+            headers = dict(scope.get("headers", []))
+            host = headers.get(b"host", b"")
+            origin = headers.get(b"origin")
+            expected = scope.get("scheme", "http").encode("ascii") + b"://" + host
+            client = scope.get("client")
+            async def no_store(msg):
+                if msg["type"] == "http.response.start":
+                    msg = {**msg, "headers": [*msg.get("headers", []),
+                           (b"cache-control", b"no-store"),
+                           (b"x-operation-id", ctx.operation_id.encode("ascii"))]}
+                await send(msg)
+            if (not re.fullmatch(rb"(?:127\.0\.0\.1|localhost)(?::[0-9]{1,5})?", host.lower())
+                    or not client or client[0] not in ("127.0.0.1", "::1")):
+                await JSONResponse(failure(ctx, "HOST_REJECTED", "Журнал доступен только локально."),
+                                   status_code=403)(scope, receive, no_store)
+            elif origin is not None and origin != expected:
+                await JSONResponse(failure(ctx, "ORIGIN_REJECTED", "Запрос из другого источника отклонён."),
+                                   status_code=403)(scope, receive, no_store)
+            elif scope.get("method") != "GET":
+                await JSONResponse(failure(ctx, "METHOD_NOT_ALLOWED", "Журнал доступен только для чтения."),
+                                   status_code=405)(scope, receive, no_store)
+            else:
+                await self.app(scope, receive, no_store)
+            return
         start = time.monotonic()
         method = scope.get("method", "")
         # Only known routes are logged verbatim: unknown paths may contain secrets.
@@ -340,7 +368,7 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
     @app.get("/api/health")
     async def health(request: Request):
         return success(request.state.operation, {"status": "ready", "version": APP_VERSION,
-                                                  "stage": 7, "external_calls": False, "provider_key_check_available": True,
+                                                  "stage": 8, "external_calls": False, "provider_key_check_available": True,
                                                   "llm_probe_available": True, "text_chat_available": True})
 
     @app.post("/api/diagnostics/check")
@@ -372,6 +400,21 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
             return JSONResponse(failure(ctx,exc.code,str(exc),"settings"),status_code=exc.status)
         except (DatabaseError, sqlite3.Error):
             return JSONResponse(failure(ctx,"DB_UNAVAILABLE","Не удалось сохранить или прочитать настройки.","sqlite"),status_code=503)
+
+    @app.get("/api/settings/journal")
+    def journal_page(request: Request, offset: int = Query(default=0, ge=0, le=2**53-1)):
+        ctx = request.state.operation
+        if any(key != "offset" for key in request.query_params) or len(request.query_params.getlist("offset")) > 1:
+            return JSONResponse(failure(ctx, "INVALID_INPUT", "Допустим только курсор журнала.", "validation"),
+                                status_code=422)
+        try:
+            return success(ctx, journal.read_page(offset))
+        except JournalCursorInvalid:
+            return JSONResponse(failure(ctx, "INVALID_CURSOR", "Курсор устарел или недопустим. Откройте начало журнала.", "journal"),
+                                status_code=422)
+        except JournalUnavailable:
+            return JSONResponse(failure(ctx, "JOURNAL_UNAVAILABLE", "Не удалось прочитать журнал. Проверьте файл и доступ.", "journal"),
+                                status_code=503)
 
     @app.get("/api/settings")
     def get_settings(request: Request):
