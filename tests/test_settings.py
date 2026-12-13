@@ -124,14 +124,16 @@ class SettingsTests(unittest.TestCase):
             self.assertIsNone(data["key_usage_rub"])
             self.assertEqual(data["models"],{"stt":STT,"llm":LLM,"tts":"off","voice":None})
             self.assertEqual({m["id"] for m in data["catalog"]["tts"]},set(TTS))
-            self.assertTrue(all(not m["voices"] for m in data["catalog"]["tts"]))
+            from backend.schema import TTS_VOICES
+            self.assertEqual({m["id"]:m["voices"] for m in data["catalog"]["tts"]},{k:list(v) for k,v in TTS_VOICES.items()})
+            self.assertTrue(all(m["voices_verified"] is False for m in data["catalog"]["tts"]))
             self.assertEqual(data["costs"]["tts"]["total_rub"],"0")
             self.assertIsNone(data["costs"]["llm"]["total_rub"])
             self.assertTrue(data["model_calls_enabled"])
             self.bad(await self.api("/api/settings/check","POST",{}),409,"KEY_MISSING")
         self.assertEqual(self.calls,[])
         self.assertEqual(self.vault.keys,{})
-        self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":5}])
+        self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":6}])
 
     @bounded_async
     async def test_encrypted_save_restart_and_no_secret_echo(self):
@@ -251,6 +253,45 @@ class SettingsTests(unittest.TestCase):
         app=self.create()
         async with app.router.lifespan_context(app):
             self.assertEqual(self.good(await self.api(app=app))["models"]["tts"],"flash")
+        self.assertEqual(self.calls,[])
+
+    @bounded_async
+    async def test_voice_migration_and_model_specific_selection(self):
+        from backend.schema import SCHEMA_V3, TTS_VOICES
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            before=self.query("SELECT instance_id,key_id,key_cipher FROM settings")[0]
+            self.good(await self.api("/api/settings/models","PUT",
+                {"stt":STT,"llm":LLM,"tts":"mai","voice":None}))
+        # Genuine v5 settings table on synthetic test data.
+        with closing(sqlite3.connect(self.cfg.db_path)) as conn:
+            conn.execute("ALTER TABLE settings RENAME TO settings_new")
+            conn.execute(SCHEMA_V3[0])
+            conn.execute("INSERT INTO settings SELECT * FROM settings_new")
+            conn.execute("DROP TABLE settings_new")
+            conn.execute("PRAGMA user_version=5")
+            conn.commit()
+        app=self.create()
+        async with app.router.lifespan_context(app):
+            data=self.good(await self.api(app=app))
+            self.assertEqual(data["models"]["tts"],"mai")
+            self.assertIsNone(data["models"]["voice"])
+            self.assertEqual(self.query("SELECT instance_id,key_id,key_cipher FROM settings")[0],before)
+            self.assertEqual(data["key_state"],"configured")
+            for selection,voice in (("mai",TTS_VOICES["mai"][1]),("lite","alloy"),("off",None)):
+                value={"stt":STT,"llm":LLM,"tts":selection,"voice":voice}
+                self.assertEqual(self.good(await self.api("/api/settings/models","PUT",value,app=app))["models"],value)
+            for selection,voice in (("off","alloy"),("mai","alloy"),("flash",TTS_VOICES["mai"][0])):
+                self.bad(await self.api("/api/settings/models","PUT",
+                    {"stt":STT,"llm":LLM,"tts":selection,"voice":voice},app=app),422,"INVALID_INPUT")
+            self.good(await self.api("/api/settings/models","PUT",
+                {"stt":STT,"llm":LLM,"tts":"mai","voice":TTS_VOICES["mai"][1]},app=app))
+        app=self.create()
+        async with app.router.lifespan_context(app):
+            self.assertEqual(self.good(await self.api(app=app))["models"]["voice"],TTS_VOICES["mai"][1])
+            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":6}])
+            self.assertEqual(self.query("PRAGMA foreign_key_check"),[])
+            self.assertEqual(self.query("PRAGMA quick_check"),[{"quick_check":"ok"}])
         self.assertEqual(self.calls,[])
 
     @bounded_async
@@ -374,7 +415,7 @@ class MigrationTests(unittest.TestCase):
 
     def test_v2_migration_preserves_existing_bookings_and_stable_instance(self):
         self.db.initialize(Operation.new())
-        self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":5}])
+        self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":6}])
         self.assertEqual(self.query("SELECT * FROM reservations ORDER BY id"),self.before)
         self.assertEqual(len(self.before),21)
         instance=self.query("SELECT instance_id FROM settings")

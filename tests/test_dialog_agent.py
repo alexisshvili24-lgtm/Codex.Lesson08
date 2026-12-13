@@ -329,7 +329,7 @@ class DialogTests(unittest.TestCase):
             c.execute("PRAGMA user_version=3")
         self.app=self.new_app()
         async with self.app.router.lifespan_context(self.app):
-            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":5}])
+            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":6}])
             self.assertEqual(self.query("SELECT * FROM usage_events"),before)
             self.assertEqual(self.query("SELECT * FROM settings"),original)
             self.assertEqual(self.query("SELECT COUNT(*) AS n FROM reservations"),[{"n":20}])
@@ -584,7 +584,7 @@ class DialogTests(unittest.TestCase):
             c.execute("PRAGMA user_version=4")
         self.app=self.new_app()
         async with self.app.router.lifespan_context(self.app):
-            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":5}])
+            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":6}])
             self.assertEqual((await self.good("/api/prompt"))["text"],"Мой собственный промпт")
             self.assertEqual({t:self.query("SELECT * FROM "+t) for t in before},before)
             self.assertEqual(self.query("PRAGMA foreign_key_check"),[])
@@ -746,7 +746,124 @@ class DialogTests(unittest.TestCase):
         self.app=self.new_app()
         async with self.app.router.lifespan_context(self.app):
             self.assertEqual((await self.good("/api/prompt"))["text"],"Мой собственный промпт")
-            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":5}])
+            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":6}])
+
+    async def set_tts(self, selection="flash", voice="alloy"):
+        from backend.settings import STT, LLM
+        return await self.good("/api/settings/models","PUT",
+            {"stt":STT,"llm":LLM,"tts":selection,"voice":voice})
+
+    async def fresh_tts_turn(self, ident):
+        self.queue("info",slots(),EXPECTED,"get_restaurant_info",{})
+        events=await self.turn(ident,"Какие часы работы?")
+        self.result(events)
+        return events[-1]
+
+    async def speech_http(self, d, app=None, headers=None, value=None, query=b""):
+        headers=headers if headers is not None else [(b"host",b"127.0.0.1:8768"),*JSON_HEADERS]
+        data=value if value is not None else {"dialog_id":d["id"],"turn_id":d["turns"][-1]["turn_id"]}
+        return await request(app or self.app,"/api/dialogs/tts","POST",
+                             json.dumps(data).encode(),headers,query,timeout=27)
+
+    @bounded_async
+    async def test_tts_off_or_unselected_voice_never_authorizes_call(self):
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            for selection,voice in (("off",None),("flash",None)):
+                await self.set_tts(selection,voice)
+                event=await self.fresh_tts_turn(ident)
+                self.assertFalse(event.get("tts_ready",False))
+                if selection=="flash":
+                    self.assertIn("выберите голос",event["tts_notice"])
+                status,_,raw=await self.speech_http(event["dialog"])
+                self.assertEqual((status,json.loads(raw)["error"]["code"]),(409,"TTS_NOT_FRESH"))
+            self.assertEqual(self.query("SELECT role FROM usage_events WHERE role='tts'"),[])
+
+    @bounded_async
+    async def test_tts_fresh_stream_binary_cost_and_one_shot(self):
+        import httpx, base64
+        from backend.settings import TTS
+        audio=b"ID3"+b"unique-synthetic-speech-fixture"
+        encoded=base64.b64encode(audio).decode()
+        calls=[]
+        @asynccontextmanager
+        async def speech(key,payload):
+            self.assertEqual(key,KEY)
+            calls.append(payload)
+            body=json.dumps({"audio":encoded,"contentType":"audio/mpeg","model":TTS["flash"],"usage":{"cost_rub":"PRICE"}}).replace('"PRICE"','0.00123456789')
+            yield httpx.Response(200,headers={"content-type":"application/json"},content=body.encode())
+        self.app.state.tts.io=speech
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            await self.set_tts()
+            ident=(await self.create())["id"]
+            event=await self.fresh_tts_turn(ident)
+            d=event["dialog"]
+            self.assertIs(event["tts_ready"],True)
+            self.assertEqual(d["turns"][-1]["reply_text"],EXPECTED)
+            self.assertEqual(calls,[])
+            status,h,raw=await self.speech_http(d)
+            self.assertEqual((status,h[b"content-type"],raw),(200,b"audio/mpeg",audio))
+            self.assertEqual(h[b"x-dialog-id"].decode(),ident)
+            self.assertEqual(h[b"x-turn-id"].decode(),d["turns"][-1]["turn_id"])
+            self.assertEqual(h[b"cache-control"],b"no-store")
+            self.assertEqual(calls[0]["input"],EXPECTED)
+            self.assertEqual(self.query("SELECT cost_rub FROM usage_events WHERE role='tts'"),[{"cost_rub":"0.00123456789"}])
+            saved=await self.good("/api/dialogs/get","POST",{"dialog_id":ident})
+            self.assertEqual(saved["costs"]["total_rub"],"0.00827160381")
+            self.assertEqual(saved["turns"],d["turns"])
+            status,_,raw=await self.speech_http(d)
+            self.assertEqual((status,json.loads(raw)["error"]["code"]),(409,"TTS_NOT_FRESH"))
+            self.assertEqual(len(calls),1)
+            self.assertEqual(len(self.calls),3)
+        log=self.cfg.log_path.read_bytes()
+        self.assertNotIn(audio,log);self.assertNotIn(encoded.encode(),log);self.assertNotIn(KEY.encode(),log)
+        events=[json.loads(line) for line in log.splitlines()]
+        self.assertTrue(any(e.get("operation")=="/api/dialogs/tts" and e.get("step")=="response" and
+                            e.get("response",{}).get("body")=={"omitted":"audio_bytes","size_bytes":len(audio),"mime":"audio/mpeg"} for e in events))
+
+    @bounded_async
+    async def test_tts_invalid_boundary_changed_assignment_and_restart(self):
+        async with self.app.router.lifespan_context(self.app):
+            await self.save();await self.set_tts()
+            ident=(await self.create())["id"]
+            d=(await self.fresh_tts_turn(ident))["dialog"]
+            for headers in (JSON_HEADERS,[(b"host",b"evil.invalid"),*JSON_HEADERS],
+                            [(b"host",b"localhost"),(b"origin",b"https://evil.invalid"),*JSON_HEADERS]):
+                self.assertEqual((await self.speech_http(d,headers=headers))[0],403)
+            self.assertEqual((await self.speech_http(d,query=b"x=1"))[0],422)
+            self.assertEqual((await self.speech_http(d,value={"dialog_id":ident,"turn_id":d["turns"][-1]["turn_id"],"text":"not allowed"}))[0],422)
+            self.assertEqual((await self.speech_http(d,value={"dialog_id":"a"*32,"turn_id":d["turns"][-1]["turn_id"]}))[0],409)
+            await self.set_tts("lite","alloy")
+            status,_,raw=await self.speech_http(d)
+            self.assertEqual((status,json.loads(raw)["error"]["code"]),(409,"TTS_ASSIGNMENT_CHANGED"))
+            d=(await self.fresh_tts_turn(ident))["dialog"]
+        app=self.new_app()
+        async with app.router.lifespan_context(app):
+            self.assertEqual((await self.speech_http(d,app=app))[0],409)
+            self.assertEqual(self.query("SELECT role FROM usage_events WHERE role='tts'"),[])
+
+    @bounded_async
+    async def test_tts_error_keeps_completed_text_and_does_not_repeat_llm(self):
+        import httpx
+        calls=[]
+        @asynccontextmanager
+        async def speech(key,payload):
+            calls.append(payload)
+            yield httpx.Response(401,headers={"content-type":"application/json"},content=b'{"usage":{"cost_rub":0.02}}')
+        self.app.state.tts.io=speech
+        async with self.app.router.lifespan_context(self.app):
+            await self.save();await self.set_tts()
+            ident=(await self.create())["id"]
+            d=(await self.fresh_tts_turn(ident))["dialog"]
+            status,_,raw=await self.speech_http(d)
+            self.assertEqual((status,json.loads(raw)["error"]["code"]),(502,"TTS_INVALID_KEY"))
+            restored=await self.good("/api/dialogs/get","POST",{"dialog_id":ident})
+            self.assertEqual(restored["turns"],d["turns"])
+            self.assertEqual(restored["costs"]["total_rub"],"0.02703703592")
+            self.assertEqual((await self.speech_http(d))[0],409)
+            self.assertEqual(len(self.calls),3);self.assertEqual(len(calls),1)
 
     def test_strict_slots_and_future_day_contract(self):
         from pydantic import ValidationError
