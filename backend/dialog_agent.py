@@ -118,7 +118,8 @@ class PromptInput(EmptyInput):
         return TurnInput.clean(v)
 
 
-class Slots(EmptyInput):
+class ExtractedSlots(EmptyInput):
+    """Model extraction shape; nullable fields may be independently supplied."""
     name: str | None=Field(default=None,min_length=1,max_length=200)
     guests: int | None=Field(default=None,ge=1,le=1000000)
     weekday: int | None=Field(default=None,ge=0,le=6)
@@ -135,6 +136,9 @@ class Slots(EmptyInput):
             if not v or any(ord(c)<32 or 0xD800<=ord(c)<=0xDFFF for c in v):
                 raise ValueError("Invalid name")
         return v
+
+class Slots(ExtractedSlots):
+    """Server-normalized state; never pass incomplete dates to MCP or storage."""
 
     @model_validator(mode="after")
     def time_consistent(self):
@@ -157,8 +161,12 @@ class Slots(EmptyInput):
         return self
 
 
-class Plan(EmptyInput):
+class ExtractedPlan(EmptyInput):
     action: Literal["info","schedule","availability","visit","other","cancel"]
+    slots: ExtractedSlots
+
+
+class Plan(ExtractedPlan):
     slots: Slots
 
 
@@ -171,6 +179,53 @@ def parse_plan(cls,value):
         return cls.model_validate(strict_json(value))
     except (LLMError,ValidationError):
         raise LLMError("LLM_JSON_CONTRACT","JSON модели не соответствует схеме диалога.") from None
+
+
+def normalize_plan(extracted, now, prior, text):
+    """Resolve calendar arithmetic before canonical validation; never grant a write."""
+    values = extracted.slots.model_dump()
+    weekday, offset = values["weekday"], values["day_offset"]
+    today = relative_weekday(now, 0)
+    if weekday is not None or offset is not None:
+        if weekday is not None and offset is not None and relative_weekday(now, offset) != weekday:
+            raise LLMError("LLM_SLOT_TIME", "День недели не совпадает с указанным сдвигом.")
+        if weekday is None:
+            weekday = relative_weekday(now, offset)
+        normalized = text.casefold()
+        # A named current weekday alone does not distinguish today from +7.
+        # An explicit relative expression is semantic evidence, not arithmetic
+        # delegated to the model. Multiple/conflicting expressions need clarification.
+        relative = {"сегодня": 0, "завтра": 1, "послезавтра": 2, "через неделю": 7}
+        mentions = set(re.findall(r"(?<!\w)(сегодня|завтра|послезавтра|через неделю)(?!\w)", normalized))
+        named = bool(re.search(r"\b(?:" + "|".join(_CANCEL_DAYS) + r")\b", normalized))
+        next_week = bool(re.search(r"\bследующ\w+\s+(?:недел\w+|" + "|".join(_CANCEL_DAYS) + r")\b", normalized))
+        negated = bool(re.search(r"\bне\s+(?:сегодня|завтра|послезавтра|через неделю)\b", normalized))
+        if next_week or len(mentions) > 1 or negated:
+            # The extraction must not silently collapse an ambiguous/out-of-range date.
+            weekday = offset = None
+        elif mentions:
+            explicit = relative[next(iter(mentions))]
+            if relative_weekday(now, explicit) != weekday or offset not in (None, explicit):
+                weekday = offset = None
+            else:
+                offset = explicit
+        elif weekday == today:
+            if not named and prior.get("weekday") == weekday and prior.get("day_offset") in (0, 7):
+                if offset not in (None, prior["day_offset"]):
+                    weekday = offset = None
+                else:
+                    offset = prior["day_offset"]
+            else:
+                weekday = offset = None
+        elif offset is None:
+            offset = (weekday - today) % 7
+    values["weekday"], values["day_offset"] = weekday, offset
+    try:
+        # All interval arithmetic and the paired-date invariant are enforced
+        # by canonical Slots, after accepting the independent extraction shape.
+        return Plan(action=extracted.action, slots=Slots(**values))
+    except ValidationError:
+        raise LLMError("LLM_SLOT_TIME", "Параметры времени визита противоречат друг другу или выходят за часы работы.") from None
 
 
 def declarations(names=READ_TOOLS):
@@ -386,7 +441,7 @@ class DialogAgent:
                     args=cancel_args
                     base+=" Сервер распознал явную команду отмены: "+json.dumps(args,ensure_ascii=False)+"."
                 else:
-                    first_system=base+"\nВерни только JSON со схемой "+json.dumps(Plan.model_json_schema(),ensure_ascii=False)+". slots — полное новое состояние, сохрани прежние значения, кроме явно изменённых/отменённых пользователем. weekday=0..6 (понедельник=0), day_offset от сегодняшней даты 0..7, явно будущий одноимённый день=7. Отбрасывай минуты вниз, до закрытия=24. Не придумывай имя или длительность. action: info (часы/столы), schedule (расписание), availability (проверка), visit (подбор/создание), cancel (отмена), other (не относится к ресторану). Не вызывай инструменты в этом шаге."
+                    first_system=base+"\nВерни только JSON со схемой "+json.dumps(ExtractedPlan.model_json_schema(),ensure_ascii=False)+". slots — полное новое состояние, сохрани прежние значения, кроме явно изменённых/отменённых пользователем. Извлекай только явно известные смысловые параметры. weekday=0..6 (понедельник=0); для названного дня недели оставляй day_offset=null, сервер вычислит сдвиг. Для явно относительного дня сегодня/завтра/послезавтра/через неделю передай day_offset=0/1/2/7, weekday может быть null. Не вычисляй второе поле и не выбирай между сегодня и через неделю; неоднозначный день оставляй неизвестным. Для явно заданных начала и продолжительности не вычисляй конец, для начала и конца не вычисляй длительность: сервер выполнит арифметику. Отбрасывай минуты вниз, до закрытия=24. Не придумывай имя или длительность. action: info (часы/столы), schedule (расписание), availability (проверка), visit (подбор/создание), cancel (отмена), other (не относится к ресторану). Не вызывай инструменты в этом шаге."
                     messages=[{"role":"system","content":first_system},*history]
                     self.protect_text(ctx,json.dumps(messages,ensure_ascii=False))
                     yield encode("status",phase="llm",message="Извлекаю параметры визита…")
@@ -403,7 +458,11 @@ class DialogAgent:
                                 raise value
                     if plan_completion is None or plan_completion.finish!="stop":
                         raise LLMError("LLM_JSON_CONTRACT","Не получен план диалога.")
-                    plan=parse_plan(Plan,plan_completion.content)
+                    extracted=parse_plan(ExtractedPlan,plan_completion.content)
+                    self.protect_text(ctx,extracted.model_dump_json())
+                    plan=normalize_plan(extracted,now,prior["slots"],inp.text)
+                    self.audit(ctx,"normalize_slots","ok",request={"slots":extracted.slots.model_dump(mode="json")},
+                        response={"slots":plan.slots.model_dump(mode="json")},next_action="validate_tool")
                     if plan.slots.name is not None:
                         self.protect_text(ctx,plan.slots.name)
                     self.protect_text(ctx,plan.model_dump_json())

@@ -18,7 +18,7 @@ from .contracts import Operation
 from .database import Database, DatabaseError
 from .schedule import ScheduleInputError
 from .restaurant_mcp import RestaurantMCP
-from .journal import Journal, JournalUnavailable, JournalCursorInvalid, error_location
+from .journal import Journal, JournalUnavailable, JournalCursorInvalid, JournalBusy, error_location
 from .settings import SettingsService, SettingsError, KeyInput, ModelInput, EmptyInput
 from .secret_store import SecretUnavailable
 from .polza import ProviderError
@@ -69,7 +69,8 @@ class AuditAPI:
         # The journal's own read operation is deliberately excluded from
         # audit writes (TZ section 11). Do not log its response into itself.
         # Apply its separate local-only boundary even when the journal fails.
-        if path in ("/api/settings/journal", "/api/settings/journal/export"):
+        if path in ("/api/settings/journal", "/api/settings/journal/export", "/api/settings/journal/clear"):
+            clearing = path == "/api/settings/journal/clear"
             headers = dict(scope.get("headers", []))
             host = headers.get(b"host", b"")
             origin = headers.get(b"origin")
@@ -85,11 +86,11 @@ class AuditAPI:
                     or not client or client[0] not in ("127.0.0.1", "::1")):
                 await JSONResponse(failure(ctx, "HOST_REJECTED", "Журнал доступен только локально."),
                                    status_code=403)(scope, receive, no_store)
-            elif origin is not None and origin != expected:
+            elif (clearing or origin is not None) and origin != expected:
                 await JSONResponse(failure(ctx, "ORIGIN_REJECTED", "Запрос из другого источника отклонён."),
                                    status_code=403)(scope, receive, no_store)
-            elif scope.get("method") != "GET":
-                await JSONResponse(failure(ctx, "METHOD_NOT_ALLOWED", "Журнал доступен только для чтения."),
+            elif scope.get("method") != ("POST" if clearing else "GET"):
+                await JSONResponse(failure(ctx, "METHOD_NOT_ALLOWED", "Метод операции журнала не поддерживается."),
                                    status_code=405)(scope, receive, no_store)
             else:
                 await self.app(scope, receive, no_store)
@@ -466,6 +467,28 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
         except JournalUnavailable:
             return JSONResponse(failure(ctx, "JOURNAL_UNAVAILABLE", "Не удалось выгрузить журнал. Проверьте файл и доступ.", "journal"),
                                 status_code=503)
+
+    @app.post("/api/settings/journal/clear")
+    async def journal_clear(request: Request):
+        ctx = request.state.operation
+        if request.query_params or request.headers.get("x-journal-clear") != "confirm":
+            return JSONResponse(failure(ctx, "INVALID_INPUT", "Требуется явное подтверждение очистки.", "validation"),
+                                status_code=422)
+        async for chunk in request.stream():
+            if chunk:
+                return JSONResponse(failure(ctx, "INVALID_INPUT", "Очистка не принимает тело запроса.", "validation"),
+                                    status_code=422)
+        if probe.lock.locked():
+            return JSONResponse(failure(ctx, "JOURNAL_BUSY", "Дождитесь завершения модельной операции.", "journal"),
+                                status_code=409)
+        async with probe.lock:
+            try:
+                return success(ctx, journal.clear(ctx))
+            except JournalBusy as exc:
+                return JSONResponse(failure(ctx, "JOURNAL_BUSY", str(exc), "journal"), status_code=409)
+            except JournalUnavailable:
+                return JSONResponse(failure(ctx, "JOURNAL_UNAVAILABLE", "Не удалось очистить журнал. Проверьте файл и доступ.", "journal"),
+                                    status_code=503)
 
     @app.get("/api/settings")
     def get_settings(request: Request):

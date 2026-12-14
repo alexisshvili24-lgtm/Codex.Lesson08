@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import re
 import sys
+import tempfile
 import threading
 import traceback
 
@@ -83,11 +84,17 @@ class JournalCursorInvalid(ValueError):
     pass
 
 
+class JournalBusy(RuntimeError):
+    pass
+
+
 class Journal:
     def __init__(self, config: Config, known_secrets=()):
         self.config = config
         self.known_secrets = tuple(known_secrets)
         self.lock = threading.RLock()
+        self._snapshot_base = 0
+        self._active_exports = 0
 
     def _fail(self, exc):
         # Independent fallback: no recursion and no raw exception message.
@@ -95,24 +102,73 @@ class Journal:
                           "reason_type": type(exc).__name__}, ensure_ascii=False), file=sys.stderr, flush=True)
         return JournalUnavailable("Не удалось записать или прочитать диагностический журнал.")
 
+    def _encode(self, *, level, component, operation, step, context, result,
+                duration_ms=None, next_action=None, request=None, response=None,
+                error=None, cost=None):
+        if level not in LEVELS:
+            raise ValueError("Invalid journal level")
+        event = {
+            "schema_version": 1,
+            "timestamp": datetime.now(self.config.zone).isoformat(timespec="milliseconds"),
+            "version": APP_VERSION,
+            "level": level, "component": component, "operation": operation,
+            "step": step, **asdict(context), "duration_ms": duration_ms,
+            "result": result, "next_action": next_action,
+            "request": request, "response": response, "error": error,
+            "cost": None if cost is None else cost.to_json(),
+        }
+        return json.dumps(redact(event, self.known_secrets), ensure_ascii=False,
+                          allow_nan=False, separators=(",", ":")) + "\n"
+
+    def clear(self, context):
+        """Replace only the configured JSONL atomically, retaining one audit event."""
+        temporary = None
+        try:
+            with self.lock:
+                if self._active_exports:
+                    raise JournalBusy("Выгрузка журнала ещё выполняется.")
+                path = self.config.log_path
+                db = self.config.db_path
+                if path.is_symlink() or path.resolve() == db.resolve() or (
+                        path.exists() and db.exists() and path.samefile(db)):
+                    raise ValueError("Unsafe journal path")
+                old_size = path.stat().st_size if path.exists() else 0
+                next_base = self._snapshot_base + old_size + 1
+                line = self._encode(level="INFO", component="journal", operation="clear",
+                                    step="cleared", context=context, result="ok",
+                                    response={"previous_bytes": old_size}, next_action="append")
+                data = line.encode("utf-8")
+                if next_base + len(data) > 2**53-1:
+                    raise ValueError("Journal snapshot range exhausted")
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with tempfile.NamedTemporaryFile(mode="wb", prefix=".journal-clear-",
+                                                 dir=path.parent, delete=False) as stream:
+                    temporary = Path(stream.name)
+                    stream.write(data)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.replace(temporary, path)
+                temporary = None
+                self._snapshot_base = next_base
+                return {"cleared": True}
+        except JournalBusy:
+            raise
+        except Exception as exc:
+            raise self._fail(exc) from None
+        finally:
+            if temporary is not None:
+                try:
+                    temporary.unlink(missing_ok=True)
+                except OSError:
+                    self._fail(OSError("Temporary journal cleanup failed"))
+
     def write(self, *, level, component, operation, step, context: Operation,
               result, duration_ms=None, next_action=None, request=None,
               response=None, error=None, cost=None):
         try:
-            if level not in LEVELS:
-                raise ValueError("Invalid journal level")
-            event = {
-                "schema_version": 1,
-                "timestamp": datetime.now(self.config.zone).isoformat(timespec="milliseconds"),
-                "version": APP_VERSION,
-                "level": level, "component": component, "operation": operation,
-                "step": step, **asdict(context), "duration_ms": duration_ms,
-                "result": result, "next_action": next_action,
-                "request": request, "response": response, "error": error,
-                "cost": None if cost is None else cost.to_json(),
-            }
-            line = json.dumps(redact(event, self.known_secrets), ensure_ascii=False,
-                              allow_nan=False, separators=(",", ":")) + "\n"
+            line = self._encode(level=level, component=component, operation=operation, step=step,
+                                context=context, result=result, duration_ms=duration_ms, next_action=next_action,
+                                request=request, response=response, error=error, cost=cost)
             with self.lock:
                 self.config.log_path.parent.mkdir(parents=True, exist_ok=True)
                 with self.config.log_path.open("a", encoding="utf-8", newline="\n") as stream:
@@ -188,13 +244,13 @@ class Journal:
                 try:
                     stream = self.config.log_path.open("rb")
                 except FileNotFoundError:
-                    if page != 1 or snapshot not in (None, 0):
+                    if page != 1 or snapshot not in (None, self._snapshot_base):
                         raise JournalCursorInvalid("Invalid journal page or snapshot")
                     return {"events": [], "page": 1, "total_pages": 0,
-                            "total_events": 0, "snapshot": 0}
+                            "total_events": 0, "snapshot": self._snapshot_base}
                 with stream:
                     size = os.fstat(stream.fileno()).st_size
-                    end = size if snapshot is None else snapshot
+                    end = size if snapshot is None else snapshot - self._snapshot_base
                     if page < 1 or end < 0 or end > size:
                         raise JournalCursorInvalid("Invalid journal page or snapshot")
                     if end:
@@ -218,7 +274,7 @@ class Journal:
                     if page > max(1, number):
                         raise JournalCursorInvalid("Invalid journal page")
                     return {"events": events, "page": page, "total_pages": number,
-                            "total_events": total, "snapshot": end}
+                            "total_events": total, "snapshot": self._snapshot_base + end}
         except JournalCursorInvalid:
             raise
         except Exception as exc:
@@ -250,6 +306,15 @@ class Journal:
                 secrets = tuple(self.known_secrets)
                 length = sum(len(line) for line in self._export_lines(stream, end, secrets))
                 stream.seek(0)
+                self._active_exports += 1
+
+            def close():
+                with self.lock:
+                    if not stream.closed:
+                        try:
+                            stream.close()
+                        finally:
+                            self._active_exports -= 1
 
             def body():
                 try:
@@ -257,8 +322,8 @@ class Journal:
                 except Exception as exc:
                     raise self._fail(exc) from None
                 finally:
-                    stream.close()
-            return body(), length, stream.close
+                    close()
+            return body(), length, close
         except Exception as exc:
             if stream is not None:
                 stream.close()

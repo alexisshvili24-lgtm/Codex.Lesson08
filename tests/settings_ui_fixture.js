@@ -22,7 +22,8 @@
  let prompt="Первоначальный учебный промпт",releaseTurn=null,failTurn=false,turnKeyError=null,bookingFlow=false;
  let cancelReplyFailure=false,nextReservationId=21,lastTurnDialogId=null;
  let failCheck=false, failTransport=false, pending=null, holdCheck=false, failModels=false, consent=true, releaseProbe=null;
- let journalFail=false,journalRelease=null,journalHold=false;
+ let journalFail=false,journalRelease=null,journalHold=false,journalCleared=false,clearFail=false,clearConsent=false;
+ window.confirm=()=>clearConsent;
  // Deliberately replace microphone APIs before the real app runs.
  // A fixture never requests actual microphone permission or audio.
  const sttCalls=[],turnTexts=[],streams=[],recorders=[];
@@ -71,11 +72,17 @@
  window.fetch=async (url,options={})=>{
   const method=options.method||"GET";
   calls.push({url,method});
+  if(url==="/api/settings/journal/clear"&&method==="POST"){
+   if(options.headers?.["X-Journal-Clear"]!=="confirm"||options.body!==undefined)throw Error("Invalid clear request");
+   if(clearFail)return reply(false,"Очистка недоступна.");
+   journalCleared=true;return reply(true,{cleared:true});
+  }
   if(url.startsWith("/api/settings/journal?")&&method==="GET"){
    const params=new URLSearchParams(url.split("?")[1]),page=Number(params.get("page"));
    if(page<1||page>3||(page>1&&params.get("snapshot")!=="100"))throw Error("Invalid journal navigation");
    if(journalHold)await new Promise(resolve=>{journalRelease=resolve;});
    if(journalFail)return reply(false,"Журнал недоступен.");
+   if(journalCleared)return reply(true,{page:1,total_pages:1,total_events:1,snapshot:200,events:[{component:"journal",step:"cleared"}]});
    return reply(true,{page,total_pages:3,total_events:41,snapshot:100,
     events:[{component:"fixture",request:{text:page===1?"<b>literal text</b>":page===2?"second page":"last page"}}]});
   }
@@ -608,6 +615,25 @@
    if(typeof HTMLDetailsElement==="undefined")el("journal-panel").dispatchEvent(new Event("toggle"));
    await idle();
    assert(!el("journal-events").textContent,"journal retained after final close");
+  });
+  await step("journal clear requires confirmation and refreshes only journal",async()=>{
+   const before=count("/api/settings/journal/clear","POST"),turns=count("/api/dialogs/turn","POST");
+   el("journal-panel").open=true;
+   if(typeof HTMLDetailsElement==="undefined")el("journal-panel").dispatchEvent(new Event("toggle"));
+   await idle();visibleText("journal-events","literal text");
+   clearConsent=false;el("journal-clear").click();await idle();
+   assert(count("/api/settings/journal/clear","POST")===before,"cancel sent destructive request");
+   clearConsent=true;clearFail=true;el("journal-clear").click();await idle();
+   status("journal-status","error");visibleText("journal-status","Очистка недоступна");
+   clearFail=false;el("journal-clear").click();await idle();
+   status("journal-status","success");visibleText("journal-events","cleared");
+   visibleText("journal-status","Всего событий: 1");
+   assert(!el("journal-events").textContent.includes("literal text"),"old journal retained");
+   assert(count("/api/settings/journal/clear","POST")===before+2,"unexpected clear count");
+   assert(count("/api/dialogs/turn","POST")===turns,"clear triggered paid turn");
+   el("journal-panel").open=false;
+   if(typeof HTMLDetailsElement==="undefined")el("journal-panel").dispatchEvent(new Event("toggle"));
+   await idle();
   });
   const micClick=async()=>{el("mic").click();await idle();};
   const typeDraft=text=>{el("message").value=text;el("message").dispatchEvent(new Event("input",{bubbles:true}));};

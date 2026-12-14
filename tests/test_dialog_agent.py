@@ -14,7 +14,7 @@ from unittest.mock import patch
 from backend.config import Config, ROOT
 from backend.contracts import Operation
 from backend.booking_tools import WriteGrant
-from backend.dialog_agent import Slots, Plan, choose_tool, READ_TOOLS, explicit_cancel_args, CANCEL_HELP, CANCEL_ABSENT
+from backend.dialog_agent import Slots, Plan, ExtractedPlan, parse_plan, normalize_plan, choose_tool, READ_TOOLS, explicit_cancel_args, CANCEL_HELP, CANCEL_ABSENT
 from backend.llm_stream import LLMError
 from backend.schema import BOOKING_PROMPT, CANCELLATION_PROMPT
 from backend.dialog_store import EMPTY
@@ -935,6 +935,95 @@ class DialogTests(unittest.TestCase):
             self.assertEqual(restored["costs"]["total_rub"],"0.02703703592")
             self.assertEqual((await self.speech_http(d))[0],409)
             self.assertEqual(len(self.calls),3);self.assertEqual(len(calls),1)
+
+    @bounded_async
+    async def test_real_wednesday_partial_date_and_server_arithmetic(self):
+        monday=datetime(2026,12,14,19,16,tzinfo=ZoneInfo("Asia/Yekaterinburg"))
+        self.app.state.dialog_agent.store.now=lambda:monday
+        self.app.state.restaurant_mcp.tools.clock=lambda:monday
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            resolved=slots(weekday=2,day_offset=2)
+            text="Сколько будет гостей?"
+            self.queue("visit",resolved,text,"get_day_schedule",{"weekday":2})
+            self.responses[0]=Response(json_frames({"action":"visit","slots":slots(weekday=2)}))
+            raw=json.dumps({"action":"visit","slots":resolved,"reply_text":text},ensure_ascii=False)
+            self.responses[-1]=Response([delta({"content":raw}),delta({},"stop"),usage("0.00345678912"),b"data: [DONE]\n\n"])
+            d=self.result(await self.turn(ident,"Хочу забронировать столик на среду"))
+            self.assertEqual(d["slots"],resolved)
+            self.assertEqual(d["turns"][-1]["reply_text"],text)
+            self.assertIsNone(d["proposal"])
+            self.assertEqual(len(self.calls),3)
+            self.assertEqual(d["costs"]["count"],3)
+            self.assertEqual(self.query("SELECT COUNT(*) AS n FROM reservations"),[{"n":20}])
+            logs=self.app.state.journal.read_events()
+            self.assertTrue(any(x["step"]=="normalize_slots" and x["response"]["slots"]==resolved for x in logs))
+            self.assertIn("day_offset=null",self.calls[0]["messages"][0]["content"])
+
+    def test_extraction_schema_and_calendar_business_rules(self):
+        monday=datetime(2026,12,14,10,tzinfo=ZoneInfo("Asia/Yekaterinburg"))
+        def norm(text, prior=EMPTY, **updates):
+            raw=parse_plan(ExtractedPlan,json.dumps({"action":"visit","slots":slots(**updates)}))
+            return normalize_plan(raw,monday,prior,text).slots
+        self.assertEqual(norm("На среду",weekday=2).day_offset,2)
+        self.assertEqual(norm("Завтра",day_offset=1).weekday,1)
+        self.assertEqual(norm("В воскресенье",weekday=6).day_offset,6)
+        self.assertEqual(norm("Сегодня",weekday=0).day_offset,0)
+        self.assertEqual(norm("Через неделю",day_offset=7).weekday,0)
+        self.assertIsNone(norm("В понедельник",weekday=0,day_offset=0).weekday)
+        self.assertIsNone(norm("В следующую среду",weekday=2).day_offset)
+        self.assertIsNone(norm("Сегодня или завтра",weekday=0).weekday)
+        self.assertEqual(norm("Четыре гостя",prior=slots(weekday=0,day_offset=7),weekday=0).day_offset,7)
+        self.assertEqual(norm("С 18 на два часа",start_hour=18,duration_hours=2).end_hour,20)
+        self.assertEqual(norm("С 18 до 21",start_hour=18,end_hour=21).duration_hours,3)
+        for kwargs in ({"weekday":2,"day_offset":1},{"start_hour":23,"duration_hours":2}):
+            with self.assertRaises(LLMError) as caught:
+                norm("Параметры",**kwargs)
+            self.assertEqual(caught.exception.code,"LLM_SLOT_TIME")
+        for raw in ('{"action":"visit","slots":{"weekday":true}}',
+                    '{"action":"visit","slots":{"weekday":2,"weekday":3}}'):
+            with self.assertRaises(LLMError) as caught:
+                parse_plan(ExtractedPlan,raw)
+            self.assertEqual(caught.exception.code,"LLM_JSON_CONTRACT")
+
+    @bounded_async
+    async def test_ambiguous_named_today_requests_clarification_without_proposal(self):
+        monday=datetime(2026,12,14,10,tzinfo=ZoneInfo("Asia/Yekaterinburg"))
+        self.app.state.dialog_agent.store.now=lambda:monday
+        self.app.state.restaurant_mcp.tools.clock=lambda:monday
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            complete=slots(name="Анна",guests=2,start_hour=18,end_hour=20,duration_hours=2)
+            self.queue("visit",complete,"На какой день планируете визит?")
+            self.responses[0]=Response(json_frames({"action":"visit","slots":{**complete,"weekday":0,"day_offset":0}}))
+            d=self.result(await self.turn(ident,"Анна, двое с 18 до 20 в понедельник"))
+            self.assertEqual(d["slots"],complete)
+            self.assertIsNone(d["proposal"])
+            self.assertFalse(d["availability_checked"])
+            self.assertEqual(len(self.calls),2)
+            self.assertEqual(self.query("SELECT COUNT(*) AS n FROM reservations"),[{"n":20}])
+
+    @bounded_async
+    async def test_clear_journal_preserves_paid_dialog_state(self):
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            self.queue("visit",slots(),"На какой день планируете визит?")
+            d=self.result(await self.turn(ident,"Хочу столик"))
+            self.assertEqual(d["costs"]["count"],2)
+            before=self.cfg.db_path.read_bytes()
+            status,h,raw=await request(self.app,"/api/settings/journal/clear","POST",headers=[
+                (b"host",b"127.0.0.1:8768"),(b"origin",b"http://127.0.0.1:8768"),
+                (b"x-journal-clear",b"confirm")])
+            self.assertEqual(status,200)
+            self.assertEqual(json.loads(raw)["data"],{"cleared":True})
+            self.assertEqual(self.cfg.db_path.read_bytes(),before)
+            self.assertEqual(len(self.app.state.journal.read_events()),1)
+            after=await self.good("/api/dialogs/get","POST",{"dialog_id":ident})
+            self.assertEqual(after,d)
+            self.assertEqual(len(self.calls),2)
 
     def test_strict_slots_and_future_day_contract(self):
         from pydantic import ValidationError

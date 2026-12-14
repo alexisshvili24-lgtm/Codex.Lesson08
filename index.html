@@ -72,7 +72,7 @@
 <section class="card"><h2>Расходы</h2><dl class="facts"><div><dt>Накопленные расходы по ключу · Polza</dt><dd id="key-usage">—</dd></div><div><dt>Выбранная STT · приложение</dt><dd id="stt-usage">—</dd></div><div><dt>Выбранная LLM · приложение</dt><dd id="llm-usage">—</dd></div><div><dt>Выбранная TTS · приложение</dt><dd id="tts-usage">—</dd></div></dl><p id="usage-note" class="muted">Сведения о расходе по ключу обновляются при проверке подключения и могут включать другие приложения.</p></section>
 <details class="card" id="journal-panel"><summary>Журнал JSONL</summary>
 <p class="muted">Новые события сверху. Просмотр и выгрузка не вызывают модели и не изменяют журнал.</p>
-<div class="actions"><button id="journal-refresh" type="button">Обновить журнал</button><a id="journal-export" class="journal-download" href="/api/settings/journal/export" target="_blank" rel="noopener">Скачать весь журнал (.jsonl)</a></div>
+<div class="actions"><button id="journal-refresh" type="button">Обновить журнал</button><a id="journal-export" class="journal-download" href="/api/settings/journal/export" target="_blank" rel="noopener">Скачать весь журнал (.jsonl)</a><button id="journal-clear" type="button">Очистить журнал</button></div>
 <p class="muted">Файл содержит все события в исходном порядке записи, с маскированием секретов. Не передавайте журнал без проверки его содержимого.</p>
 <div class="actions journal-navigation" role="group" aria-label="Страницы журнала">
 <button id="journal-first" type="button">Первая</button><button id="journal-prev" type="button" disabled>Предыдущая</button>

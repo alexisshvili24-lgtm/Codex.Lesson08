@@ -39,7 +39,9 @@ class StaticContract(unittest.TestCase):
         for x in ("chat", "prompt", "settings", "new-chat", "booking", "schedule", "cost", "mic", "send", "start-session", "end-session", "tts", "voice"):
             self.assertIn(x, p.ids)
     def test_scope_and_tokens(self):
-        self.assertEqual(self.js.count("fetch("), 8)
+        self.assertEqual(self.js.count("fetch("), 9)
+        self.assertIn('fetch("/api/settings/journal/clear"',self.js)
+        self.assertIn('id="journal-clear"',self.html)
         self.assertIn('fetch("/api/dialogs/tts"',self.js)
         self.assertEqual(self.js.count("createObjectURL("),1)
         self.assertIn("revokeObjectURL(",self.js)

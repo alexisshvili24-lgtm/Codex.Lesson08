@@ -772,11 +772,13 @@
   setStatus("models-status","idle","Выбор изменён. Нажмите «Сохранить назначения».");
  });
  byId("voice").addEventListener("change",()=>setStatus("models-status","idle","Выбор изменён. Нажмите «Сохранить назначения»."));
- let journalSequence=0,journalPage=1,journalPages=0,journalSnapshot=null,journalBusy=false;
+ let journalSequence=0,journalPage=1,journalPages=0,journalSnapshot=null,journalBusy=false,journalClearing=false;
  function journalControls(){
-  const ready=journalSnapshot!==null&&journalPages>0&&!journalBusy;
-  byId("journal-first").disabled=journalBusy||(ready&&journalPage===1);
-  byId("journal-refresh").disabled=journalBusy;
+  const busy=journalBusy||journalClearing;
+  const ready=journalSnapshot!==null&&journalPages>0&&!busy;
+  byId("journal-clear").disabled=busy;
+  byId("journal-first").disabled=busy||(ready&&journalPage===1);
+  byId("journal-refresh").disabled=busy;
   byId("journal-prev").disabled=!ready||journalPage<=1;
   byId("journal-next").disabled=!ready||journalPage>=journalPages;
   byId("journal-last").disabled=!ready||journalPage>=journalPages;
@@ -792,7 +794,7 @@
   journalControls();
  }
  async function loadJournal(number,fresh=false){
-  if(view!=="settings"||!byId("journal-panel").open||journalBusy)return;
+  if(view!=="settings"||!byId("journal-panel").open||journalBusy||journalClearing)return;
   if(fresh){journalSnapshot=null;journalPages=0;journalPage=1;number=1;}
   const sequence=++journalSequence;
   const params=new URLSearchParams({page:String(number)});
@@ -827,6 +829,28 @@
    if(sequence===journalSequence){journalBusy=false;journalControls();}
   }
  }
+ async function clearJournal(){
+  if(journalBusy||journalClearing||view!=="settings"||!byId("journal-panel").open)return;
+  if(!window.confirm("Удалить все прежние записи диагностического журнала? Диалоги, бронирования, настройки, ключ и расходы сохранятся. Отменить удаление нельзя."))return;
+  journalClearing=true;journalControls();
+  setStatus("journal-status","pending","Очищаю журнал…");
+  let error=null;
+  try{
+   const response=await fetch("/api/settings/journal/clear",{method:"POST",headers:{"X-Journal-Clear":"confirm"},cache:"no-store"});
+   const payload=await response.json();
+   if(!response.ok||!payload.ok||payload.data?.cleared!==true)throw Error(payload.error?.message||"Очистка не подтверждена.");
+  }catch(exc){error=exc;}
+  finally{journalClearing=false;journalControls();}
+  if(view!=="settings"||!byId("journal-panel").open)return;
+  if(error){
+   journalSequence++;journalSnapshot=null;journalPages=0;journalPage=1;
+   byId("journal-events").textContent="";
+   journalControls();setStatus("journal-status","error",error.message||"Не удалось подтвердить очистку. Обновите журнал.");
+   return;
+  }
+  resetJournal();
+  await loadJournal(1,true);
+ }
  function goJournal(){
   if(byId("journal-go").disabled)return;
   const number=Number(byId("journal-page").value);
@@ -841,6 +865,7 @@
  });
  byId("journal-first").addEventListener("click",()=>loadJournal(1));
  byId("journal-refresh").addEventListener("click",()=>loadJournal(1,true));
+ byId("journal-clear").addEventListener("click",clearJournal);
  byId("journal-prev").addEventListener("click",()=>{if(journalPage>1)loadJournal(journalPage-1);});
  byId("journal-next").addEventListener("click",()=>{if(journalPage<journalPages)loadJournal(journalPage+1);});
  byId("journal-last").addEventListener("click",()=>{if(journalPages>0)loadJournal(journalPages);});

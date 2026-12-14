@@ -168,3 +168,67 @@ class JournalViewTests(unittest.TestCase):
         self.assertEqual(int(h[b"content-length"]), len(raw))
         self.assertEqual([json.loads(line)["i"] for line in raw.splitlines()], list(range(5)))
         self.assertEqual(self.cfg.log_path.read_bytes(), before)
+
+
+    @bounded_async
+    async def test_confirmed_clear_restarts_journal_and_invalidates_old_snapshot(self):
+        for i in range(25):
+            self.append({"i":i})
+        first=json.loads((await self.read())[2])["data"]
+        before=self.cfg.log_path.read_bytes()
+        path="/api/settings/journal/clear"
+        valid=self.headers+[(b"origin",b"http://127.0.0.1:8768"),(b"x-journal-clear",b"confirm")]
+        for headers,method,query,body,expected in (
+                (self.headers,"POST",b"",b"",403),
+                (valid[:-1],"POST",b"",b"",422),
+                (self.headers+[(b"origin",b"https://evil.example"),(b"x-journal-clear",b"confirm")],"POST",b"",b"",403),
+                (valid,"GET",b"",b"",405),
+                (valid,"POST",b"path=private",b"",422),
+                (valid,"POST",b"",b"{}",422)):
+            status,h,_=await request(self.app,path,method,body,headers,query)
+            self.assertEqual(status,expected)
+            self.assertEqual(h[b"cache-control"],b"no-store")
+            self.assertEqual(self.cfg.log_path.read_bytes(),before)
+        status,h,raw=await request(self.app,path,"POST",headers=valid)
+        self.assertEqual(status,200)
+        self.assertEqual(h[b"cache-control"],b"no-store")
+        self.assertEqual(json.loads(raw)["data"],{"cleared":True})
+        data=json.loads((await self.read())[2])["data"]
+        self.assertEqual(data["total_events"],1)
+        self.assertEqual(data["events"][0]["step"],"cleared")
+        self.assertEqual(data["events"][0]["response"]["previous_bytes"],len(before))
+        self.assertGreater(data["snapshot"],first["snapshot"])
+        for i in range(30):
+            self.append({"new":i})
+        self.assertEqual((await self.read(f"page=1&snapshot={first['snapshot']}".encode()))[0],422)
+        _,_,raw=await self.read(export=True)
+        records=[json.loads(line) for line in raw.splitlines()]
+        self.assertEqual(len(records),31)
+        self.assertEqual(records[0]["step"],"cleared")
+        self.assertFalse(any("i" in (e.get("request") or {}) for e in records))
+
+    @bounded_async
+    async def test_clear_busy_and_failed_replace_preserve_original(self):
+        from unittest.mock import patch
+        self.append({"i":1})
+        before=self.cfg.log_path.read_bytes()
+        path="/api/settings/journal/clear"
+        headers=self.headers+[(b"origin",b"http://127.0.0.1:8768"),(b"x-journal-clear",b"confirm")]
+        journal=self.app.state.journal
+        _,_,close=journal.prepare_export()
+        try:
+            self.assertEqual((await request(self.app,path,"POST",headers=headers))[0],409)
+        finally:
+            close()
+        async with self.app.state.llm_probe.lock:
+            self.assertEqual((await request(self.app,path,"POST",headers=headers))[0],409)
+        with patch("backend.journal.os.replace",side_effect=PermissionError()):
+            self.assertEqual((await request(self.app,path,"POST",headers=headers))[0],503)
+        self.assertEqual(self.cfg.log_path.read_bytes(),before)
+        self.assertFalse(list(self.cfg.log_path.parent.glob(".journal-clear-*")))
+        with self.cfg.log_path.open("ab") as stream:
+            stream.write(b"broken-json\n")
+        self.assertEqual((await self.read(export=True))[0],503)
+        self.assertEqual((await request(self.app,path,"POST",headers=headers))[0],200)
+        self.assertEqual((await self.read(export=True))[0],200)
+        self.assertEqual(journal.read_events()[0]["step"],"cleared")
