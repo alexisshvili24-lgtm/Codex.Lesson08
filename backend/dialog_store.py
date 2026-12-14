@@ -126,6 +126,8 @@ class DialogStore:
                     VALUES(?,?,?,?) ON CONFLICT(dialog_id) DO UPDATE SET slots_json=excluded.slots_json,
                     day_reference=excluded.day_reference,availability_checked=excluded.availability_checked""",
                     (ctx.dialog_id,json.dumps(slots,ensure_ascii=False),reference,int(checked)))
+                # A non-confirming turn consumes the previous offer; any new offer gets a new ID.
+                self.db.execute(conn,ctx,"DELETE FROM booking_proposals WHERE dialog_id=?",(ctx.dialog_id,))
                 if proposal_args is not None:
                     args=parse_args("create_reservation",proposal_args).model_dump(mode="json")
                     now=self.now()
