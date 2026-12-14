@@ -198,7 +198,7 @@ def observe_listener_release(port):
 
 
 @contextmanager
-def server(root):
+def server(root, *, release_probe=True):
     port = free_port()
     log = root / "server-output.txt"
     print("SERVER_PORT=%d" % port, flush=True)
@@ -239,7 +239,10 @@ def server(root):
                     proc.kill()
                     proc.wait(timeout=5)
             check("owned_process_stopped", proc.poll() is not None)
-            observe_listener_release(port)
+            if release_probe:
+                observe_listener_release(port)
+            else:
+                print("IMMEDIATE_RELEASE_NOT_RETESTED: historical task-36 FAIL remains open", flush=True)
 
 
 def read_records(raw):
@@ -381,16 +384,87 @@ def corrupt():
     return 0
 
 
+def clear_http():
+    """Only the new task-37 HTTP route, using an owned isolated server."""
+    with fresh("c38-") as root:
+        path = root / "events.jsonl"
+        db = root / "restaurant.sqlite3"
+        # This is not a retry of the historical socket-connect release check.
+        # The owned process must exit; TESTER separately records LISTENING state.
+        with server(root, release_probe=False) as port:
+            dialog = payload(port, "/api/dialogs", "POST", value={})
+            check("created_isolated_dialog", bool(dialog.get("id")))
+            for i in range(25):
+                append_fixture(path, i)
+            first = journal_page(port)
+            before = path.read_bytes()
+            db_before = db.read_bytes()
+            origin = "http://127.0.0.1:%d" % port
+            valid = {"Origin": origin, "X-Journal-Clear": "confirm"}
+            clear = JOURNAL + "/clear"
+            cases = (
+                ("missing_origin", "POST", clear, {"X-Journal-Clear": "confirm"}, None, 403, "ORIGIN_REJECTED"),
+                ("wrong_origin", "POST", clear, {**valid, "Origin": "https://invalid.example"}, None, 403, "ORIGIN_REJECTED"),
+                ("wrong_host", "POST", clear, {**valid, "Host": "invalid.example"}, None, 403, "HOST_REJECTED"),
+                ("missing_confirmation", "POST", clear, {"Origin": origin}, None, 422, "INVALID_INPUT"),
+                ("wrong_method", "GET", clear, valid, None, 405, "METHOD_NOT_ALLOWED"),
+                ("unexpected_query", "POST", clear + "?path=private", valid, None, 422, "INVALID_INPUT"),
+                ("unexpected_body", "POST", clear, valid, b"{}", 422, "INVALID_INPUT"),
+            )
+            for label, method, route, headers, body, status, code in cases:
+                h, raw = request(port, method, route, headers=headers, body=body,
+                                 status=status, label="clear_reject_" + label)
+                err = json.loads(raw)
+                check("clear_reject_contract_" + label, h.get("cache-control") == "no-store"
+                      and err["ok"] is False and err["error"]["code"] == code)
+                check("clear_reject_preserves_files_" + label,
+                      path.read_bytes() == before and db.read_bytes() == db_before)
+            h, raw = request(port, "POST", clear, headers=valid, label="confirmed_clear_http")
+            result = json.loads(raw)
+            check("clear_response", h.get("cache-control") == "no-store" and
+                  result["ok"] is True and result["data"] == {"cleared": True})
+            records = read_records(path.read_bytes())
+            check("clear_only_new_audit", len(records) == 1 and
+                  records[0]["component"] == "journal" and records[0]["operation"] == "clear" and
+                  records[0]["step"] == "cleared" and records[0]["response"]["previous_bytes"] == len(before))
+            check("clear_preserves_db_bytes", db.read_bytes() == db_before)
+            current = journal_page(port)
+            check("fresh_snapshot", current["total_events"] == 1 and
+                  current["snapshot"] > first["snapshot"] and current["events"][0]["step"] == "cleared")
+            append_fixture(path, 99)
+            after_append = path.read_bytes()
+            h, raw = request(port, "GET", JOURNAL + "?page=1&snapshot=%d" % first["snapshot"],
+                             status=422, label="old_snapshot_invalid_after_clear")
+            check("old_snapshot_error", json.loads(raw)["error"]["code"] == "INVALID_CURSOR")
+            h, raw = request(port, "GET", EXPORT, label="new_journal_export")
+            exported = read_records(raw)
+            check("new_export_headers", h.get("cache-control") == "no-store" and
+                  h.get("content-disposition") == 'attachment; filename="events.jsonl"' and
+                  int(h["content-length"]) == len(raw))
+            check("new_export_exact_records", len(exported) == 2 and
+                  exported[0]["step"] == "cleared" and exported[1]["i"] == 99 and
+                  exported[1]["api_key"] == "[REDACTED]" and FIXTURE_SECRET.encode() not in raw)
+            check("read_export_preserves_files", path.read_bytes() == after_append and db.read_bytes() == db_before)
+            dialogs = payload(port, "/api/dialogs")
+            check("dialog_survived_clear", any(d["id"] == dialog["id"] for d in dialogs))
+            # Inspect only event types, never publish real journal lines.
+            check("no_paid_requests", not any(e.get("component") in {"llm", "stt", "tts"} and
+                  e.get("step") == "request" for e in read_records(before) + read_records(path.read_bytes())))
+            print("CLEAR_HTTP_SCENARIOS_PASS", flush=True)
+    print("CLEAR_HTTP_AND_OWN_PROCESS_STOP_PASS", flush=True)
+    return 0
+
+
 if __name__ == "__main__":
     try:
-        if len(sys.argv) != 2 or sys.argv[1] not in ("probe", "http", "corrupt"):
-            raise ValueError("Choose probe, http or corrupt")
+        if len(sys.argv) != 2 or sys.argv[1] not in ("probe", "http", "corrupt", "clear"):
+            raise ValueError("Choose probe, http, corrupt or clear")
         check("approved_python_version", sys.version_info[:3] == (3, 14, 10) and sys.prefix != sys.base_prefix and
               sys.dont_write_bytecode)
         check("required_isolation", all(os.environ.get(k) for k in ("LESSON08_DB_PATH", "LESSON08_LOG_PATH", "TEMP")))
         assert_isolated(Path(os.environ["LESSON08_DB_PATH"]))
         assert_isolated(Path(os.environ["LESSON08_LOG_PATH"]))
-        raise SystemExit({"probe": probe, "http": live, "corrupt": corrupt}[sys.argv[1]]())
+        raise SystemExit({"probe": probe, "http": live, "corrupt": corrupt, "clear": clear_http}[sys.argv[1]]())
     except Exception as exc:
         # Fixed test labels are safe; do not dump arbitrary exception messages.
         print("DIAGNOSTIC_FAILURE " + json.dumps(safe_error(exc)), file=sys.stderr, flush=True)

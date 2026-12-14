@@ -21,9 +21,8 @@
   availability_checked:true,reservation:null,costs:zero(),turns:[{turn_id:"b".repeat(32),user_text:"Столик на среду",reply_text:"Учебная синтетическая реплика",state:"completed",error_code:null}]}];
  let prompt="Первоначальный учебный промпт",releaseTurn=null,failTurn=false,turnKeyError=null,bookingFlow=false;
  let cancelReplyFailure=false,nextReservationId=21,lastTurnDialogId=null;
- let failCheck=false, failTransport=false, pending=null, holdCheck=false, failModels=false, consent=true, releaseProbe=null;
+ let failCheck=false, failTransport=false, pending=null, holdCheck=false, failModels=false, probeConsent=true, releaseProbe=null;
  let journalFail=false,journalRelease=null,journalHold=false,journalCleared=false,clearFail=false,clearConsent=false;
- window.confirm=()=>clearConsent;
  // Deliberately replace microphone APIs before the real app runs.
  // A fixture never requests actual microphone permission or audio.
  const sttCalls=[],turnTexts=[],streams=[],recorders=[];
@@ -251,7 +250,22 @@
   }
   throw Error("Unexpected fixture route");
  };
- window.confirm=()=>consent;
+ // One confirmation dispatcher for all actual application prompts.
+ // Independent decisions; a later assignment must never overwrite journal consent.
+ const confirmations=[];
+ const confirmationKinds=new Map([
+  ["Удалить сохранённый ключ Polza? История расходов приложения останется.","key"],
+  ["Выполнить платную проверку DeepSeek? Два модельных запроса, при транспортной ошибке один повтор каждого. Расходы будут учтены в приложении.","probe"],
+  ["Удалить все прежние записи диагностического журнала? Диалоги, бронирования, настройки, ключ и расходы сохранятся. Отменить удаление нельзя.","journal"]
+ ]);
+ let keyConsent=true;
+ window.confirm=message=>{
+  const kind=confirmationKinds.get(message);
+  if(!kind)throw Error("Unexpected confirmation prompt");
+  const accepted=kind==="key"?keyConsent:kind==="probe"?probeConsent:clearConsent;
+  confirmations.push({kind,accepted});
+  return accepted;
+ };
  const el=id=>document.getElementById(id);
  const nav=name=>document.querySelector('.pages button[data-view="'+name+'"]');
  const reads=()=>calls.filter(x=>x.url==="/api/settings"&&x.method==="GET").length;
@@ -350,7 +364,12 @@
    input(replacement);el("save-key").click();await idle();
    assert(el("api-key").value===""&&el("key-usage").textContent==="—","replacement kept old check/secret");
    status("connection-status","idle");
-   el("delete-key").click();await idle();status("settings-status","success");
+   const deleteBefore=count("/api/settings/key","DELETE"),confirmBefore=confirmations.length;
+   keyConsent=false;el("delete-key").click();await idle();
+   assert(count("/api/settings/key","DELETE")===deleteBefore,"declined key deletion sent request");
+   assert(confirmations.length===confirmBefore+1&&confirmations.at(-1).kind==="key"&&confirmations.at(-1).accepted===false,"key confirmation was not independently declined");
+   keyConsent=true;el("delete-key").click();await idle();status("settings-status","success");
+   assert(count("/api/settings/key","DELETE")===deleteBefore+1&&confirmations.length===confirmBefore+2&&confirmations.at(-1).kind==="key"&&confirmations.at(-1).accepted===true,"key deletion consent not observed");
    assert(el("check-key").disabled&&el("delete-key").disabled,"delete did not disable actions");
    input(key);el("save-key").click();await idle();el("check-key").click();await idle();
    status("connection-status","success");
@@ -369,10 +388,13 @@
    nav("settings").click();await idle();
    assert(count("/api/settings/llm-probe","POST")===0,"implicit paid request");
    assert(!el("llm-probe").disabled,"configured key did not enable probe");
-   consent=false;el("llm-probe").click();await idle();
+   const confirmBefore=confirmations.length;
+   probeConsent=false;el("llm-probe").click();await idle();
    assert(count("/api/settings/llm-probe","POST")===0,"declined payment still called provider");
-   consent=true;const checkBefore=checks(),draft=el("tts").value;
+   assert(confirmations.length===confirmBefore+1&&confirmations.at(-1).kind==="probe"&&confirmations.at(-1).accepted===false,"paid confirmation was not independently declined");
+   probeConsent=true;const checkBefore=checks(),draft=el("tts").value;
    el("llm-probe").click();await idle();status("probe-status","pending");
+   assert(confirmations.length===confirmBefore+2&&confirmations.at(-1).kind==="probe"&&confirmations.at(-1).accepted===true,"paid confirmation was not independently accepted");
    assert(el("llm-probe").disabled&&el("delete-key").disabled,"pending probe permits duplicate or key change");
    visibleText("probe-text","Ресторан открыт");
    assert(typeof releaseProbe==="function","partial output did not arrive before final");
@@ -621,11 +643,21 @@
    el("journal-panel").open=true;
    if(typeof HTMLDetailsElement==="undefined")el("journal-panel").dispatchEvent(new Event("toggle"));
    await idle();visibleText("journal-events","literal text");
+   const confirmBefore=confirmations.length,oldText=el("journal-events").textContent;
+   const oldReads=calls.filter(x=>x.url.startsWith("/api/settings/journal?")).length;
+   // Prior paid/key consent remains true; journal consent must stay false.
+   assert(probeConsent===true&&keyConsent===true,"independent consent precondition");
    clearConsent=false;el("journal-clear").click();await idle();
+   assert(confirmations.length===confirmBefore+1&&confirmations.at(-1).kind==="journal"&&confirmations.at(-1).accepted===false,"journal confirmation was not independently declined");
    assert(count("/api/settings/journal/clear","POST")===before,"cancel sent destructive request");
+   assert(!journalCleared&&el("journal-events").textContent===oldText&&calls.filter(x=>x.url.startsWith("/api/settings/journal?")).length===oldReads,"decline changed journal or triggered refresh");
+   status("journal-status","success");
    clearConsent=true;clearFail=true;el("journal-clear").click();await idle();
+   assert(confirmations.length===confirmBefore+2&&confirmations.at(-1).kind==="journal"&&confirmations.at(-1).accepted===true,"failed clear did not request consent");
+   assert(count("/api/settings/journal/clear","POST")===before+1&&!journalCleared,"failed clear was not isolated");
    status("journal-status","error");visibleText("journal-status","Очистка недоступна");
    clearFail=false;el("journal-clear").click();await idle();
+   assert(confirmations.length===confirmBefore+3&&confirmations.at(-1).kind==="journal"&&confirmations.at(-1).accepted===true,"successful clear did not request consent again");
    status("journal-status","success");visibleText("journal-events","cleared");
    visibleText("journal-status","Всего событий: 1");
    assert(!el("journal-events").textContent.includes("literal text"),"old journal retained");
