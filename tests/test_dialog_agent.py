@@ -252,11 +252,82 @@ class DialogTests(unittest.TestCase):
             self.assertEqual([x["state"] for x in d["turns"]],["error","error"])
 
     @bounded_async
+    async def test_reply_order_replays_real_tomorrow_single_content_frame(self):
+        # Minimal synthetic reconstruction of the owner-observed incident:
+        # only public contract fields, no actual provider IDs/logs or secrets.
+        monday=datetime(2026,12,14,9,42,tzinfo=ZoneInfo("Asia/Yekaterinburg"))
+        self.app.state.dialog_agent.store.now=lambda:monday
+        self.app.state.restaurant_mcp.tools.clock=lambda:monday
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            self.queue("visit",slots(),"На какой день планируете визит?")
+            self.result(await self.turn(ident,"Привет. Я хочу забронировать столик."))
+            s=slots(weekday=1,day_offset=1)
+            text="Сколько будет гостей?"
+            self.queue("visit",s,text,"get_day_schedule",{"weekday":1})
+            raw=json.dumps({"action":"visit","slots":s,"reply_text":text},ensure_ascii=False)
+            self.responses[-1]=Response([delta({"content":raw}),delta({},"stop"),
+                                        usage("0.00345678912"),b"data: [DONE]\n\n"])
+            events=await self.turn(ident,"Давай на завтра.")
+            d=self.result(events)
+            self.assertEqual([e["text"] for e in events if e["type"]=="text"],[text])
+            self.assertEqual(events[-1]["text_updates"],1)
+            self.assertEqual(d["turns"][-1]["reply_text"],text)
+            self.assertEqual(d["turns"][-1]["state"],"completed")
+            self.assertEqual(d["slots"],s)
+            self.assertEqual(d["costs"]["total_rub"],"0.01172839293")
+            self.assertEqual(d["costs"]["count"],5)
+            self.assertEqual(len(self.calls),5)
+            self.assertEqual(self.query("SELECT COUNT(*) AS n FROM reservations"),[{"n":20}])
+            self.assertFalse(self.responses)
+
+    @bounded_async
+    async def test_reply_order_streams_late_field_and_rejects_changed_slots(self):
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            s=slots()
+            self.queue("info",s,EXPECTED,"get_restaurant_info",{})
+            head=json.dumps({"action":"info","slots":s},ensure_ascii=False)[:-1]+',"reply_text":'
+            quoted=json.dumps(EXPECTED,ensure_ascii=False)
+            self.responses[-1]=Response([delta({"content":head+quoted[:12]}),
+                delta({"content":quoted[12:30]}),delta({"content":quoted[30:]+"}"}),
+                delta({},"stop"),usage("0.00345678912"),b"data: [DONE]\n\n"])
+            events=await self.turn(ident,"Какие часы работы?")
+            d=self.result(events)
+            texts=[e["text"] for e in events if e["type"]=="text"]
+            self.assertGreaterEqual(len(texts),2)
+            self.assertEqual(texts[-1],EXPECTED)
+            self.assertTrue(all(EXPECTED.startswith(x) for x in texts))
+            self.assertEqual(d["turns"][-1]["state"],"completed")
+            # Correct text cannot authorize changed structured fields.
+            self.queue("info",s,EXPECTED,"get_restaurant_info",{})
+            self.responses[-1]=Response(json_frames({"action":"info","slots":slots(name="Подмена"),
+                                                      "reply_text":EXPECTED},cost="0.00345678912"))
+            events=await self.turn(ident,"Какие часы работы?")
+            self.assertEqual(events[-1]["code"],"LLM_FACT_MISMATCH")
+            d=await self.good("/api/dialogs/get","POST",{"dialog_id":ident})
+            self.assertEqual(d["turns"][-1]["state"],"error")
+            self.assertIsNone(d["turns"][-1]["reply_text"])
+            self.assertEqual(d["slots"],s)
+            self.assertEqual(d["costs"]["count"],6)
+            self.assertEqual(len(self.calls),6)
+            failed=[x for x in self.app.state.journal.read_events()
+                    if x["component"]=="dialog" and x["step"]=="failed"]
+            self.assertEqual(failed[-1]["error"]["validation"],{
+                "action_matches":True,"slots_match":False,"reply_text_matches":True,
+                "stream_matches":True,"safe_prefix":True})
+            self.assertEqual(self.query("SELECT COUNT(*) AS n FROM reservations"),[{"n":20}])
+
+    @bounded_async
     async def test_wrong_facts_never_stream_or_persist_as_reply(self):
         async with self.app.router.lifespan_context(self.app):
             await self.save()
             ident=(await self.create())["id"]
             self.queue("info",slots(),"Все столики свободны. Бронь создана.","get_restaurant_info",{})
+            self.responses[-1]=Response(json_frames({"action":"info","slots":slots(),
+                "reply_text":"Все столики свободны. Бронь создана."},cost="0.00345678912"))
             events=await self.turn(ident,"Какие столы?")
             self.assertEqual(events[-1]["code"],"LLM_FACT_MISMATCH")
             self.assertFalse(any(e["type"]=="text" and "Бронь создана" in e["text"] for e in events))

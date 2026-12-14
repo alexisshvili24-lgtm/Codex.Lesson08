@@ -322,6 +322,7 @@ class DialogAgent:
             confirmation=False
             cancellation=False
             code="TURN_INTERRUPTED"
+            mismatch=None
             try:
                 self.protect_text(http_ctx,inp.dialog_id)
                 self.protect_text(http_ctx,inp.turn_id)
@@ -486,7 +487,7 @@ class DialogAgent:
                 self.audit(ctx,"grounding","ok",response={"reply_text":expected,"plan":plan.model_dump(mode="json")},next_action="reply")
                 # Only a prefix of authoritative text may be forwarded. The
                 # model performs real generation; no timer/typewriter fallback.
-                system=base+"\nВерни один JSON строго по схеме "+json.dumps(Reply.model_json_schema(),ensure_ascii=False)+". Первое поле reply_text. Сохрани action и slots строго как в плане "+plan.model_dump_json()+". Текст reply_text верни в точности: "+json.dumps(expected,ensure_ascii=False)+". Не изменяй факты, не добавляй утверждения и инструменты."
+                system=base+"\nВерни один JSON строго по схеме "+json.dumps(Reply.model_json_schema(),ensure_ascii=False)+". По возможности первым передай reply_text для раннего вывода; порядок полей не является условием валидности. Сохрани action и slots строго как в плане "+plan.model_dump_json()+". Текст reply_text верни в точности: "+json.dumps(expected,ensure_ascii=False)+". Не изменяй факты, не добавляй утверждения и инструменты."
                 final_messages=[{"role":"system","content":system},*history,*continuation]
                 yield encode("status",phase="reply",message="Подготавливаю ответ…")
                 final=None
@@ -514,8 +515,12 @@ class DialogAgent:
                 if final is None or final.finish!="stop":
                     raise LLMError("LLM_JSON_CONTRACT","Не получен итоговый JSON.")
                 reply=parse_plan(Reply,final.content)
-                if (reply.action!=plan.action or reply.slots!=plan.slots or reply.reply_text!=expected
-                    or shown!=expected or bad):
+                checks={"action_matches":reply.action==plan.action,
+                        "slots_match":reply.slots==plan.slots,
+                        "reply_text_matches":reply.reply_text==expected,
+                        "stream_matches":shown==expected,"safe_prefix":not bad}
+                if not all(checks.values()):
+                    mismatch=checks
                     raise LLMError("LLM_FACT_MISMATCH","Ответ модели не совпадает с проверенным контекстом.")
                 if self.store.now().date()!=now.date():
                     raise LLMError("TURN_DATE_CHANGED","Во время ответа изменился день. Уточните дату новой репликой.")
@@ -548,7 +553,8 @@ class DialogAgent:
                     except (JournalUnavailable,DatabaseError,sqlite3.Error):
                         code,message="TURN_STATE_UNKNOWN","Не удалось подтвердить сохранение ошибки; откройте историю."
                 try:
-                    self.audit(ctx,"failed","error",error={"code":code,"original_code":original_code,"booking_committed":write_verified,"write_kind":"cancel" if cancellation else "create" if confirmation else None,"source":"dialog","location":error_location(exc)},next_action="stop")
+                    self.audit(ctx,"failed","error",error={"code":code,"original_code":original_code,"booking_committed":write_verified,"write_kind":"cancel" if cancellation else "create" if confirmation else None,"source":"dialog","location":error_location(exc),
+                        **({"validation":mismatch} if mismatch is not None else {})},next_action="stop")
                 except JournalUnavailable:
                     code,message="JOURNAL_UNAVAILABLE","Журнал недоступен. Новые вызовы остановлены."
                 yield self.error_event(code,message)

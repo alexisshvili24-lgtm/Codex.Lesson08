@@ -359,7 +359,15 @@ class ProbeTests(unittest.TestCase):
     def test_prefix_and_exact_decimal_contract(self):
         self.assertEqual(reply_prefix(r'{"reply_text":"\u0420\u04'),"Р")
         self.assertEqual(reply_prefix(r'{"reply_text":"Ресторан открыт'),"Ресторан открыт")
-        self.assertEqual(reply_prefix(r'{"action":"info","reply_text":"bad'),"")
+        self.assertEqual(reply_prefix(r'{"action":"info","reply_text":"bad'),"bad")
+        self.assertEqual(reply_prefix(r'{"slots":{"name":"reply_text","reply_text":"nested"},"action":"visit","reply_text":"Сколь'),"Сколь")
+        self.assertEqual(reply_prefix(r'{"slots":{"reply_text":"nested"}'),"")
+        self.assertEqual(reply_prefix(r'{"action":"visit","slots":{"name":"x\"}'),"")
+        self.assertEqual(reply_prefix(r'{"action":"visit","reply_text":"\uD83D'),"")
+        self.assertEqual(reply_prefix(r'{"action":"visit","reply_text":"\uD83D\uDE00'),"😀")
+        self.assertEqual(reply_prefix(r'{"slots":{},"reply_text":"а\"б\\в"}'), 'а"б\\в')
+        self.assertEqual(reply_prefix(r'{"action":"visit","reply_text":null}'),"")
+        self.assertEqual(reply_prefix(r'{"reply\u005ftext":"да"}'),"да")
         self.assertEqual(cost_from_usage({"cost_rub":Decimal("0.0000123456789")}).cost_rub,
                          Decimal("0.0000123456789"))
         self.assertEqual(cost_from_usage({"cost_rub":Decimal("NaN")}).cost_status,"unknown")

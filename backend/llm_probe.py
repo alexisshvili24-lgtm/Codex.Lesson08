@@ -77,14 +77,45 @@ def expected_reply(data):
 
 
 def reply_prefix(source):
-    """Decode only the first JSON string value (reply_text), including
-    split escape sequences. Never emit schema, reasoning or tool fragments.
-    The probe compares every decoded prefix to authoritative MCP facts.
+    """Extract a top-level reply_text string from actual cumulative JSON.
+
+    Skip complete preceding values with the JSON decoder, not a substring
+    search: nested fields and quoted text cannot become the displayed reply.
+    Incomplete fields wait for more data. The caller still checks each prefix
+    against authoritative facts and strictly validates the final whole object.
     """
-    match=re.match(r'^\s*\{\s*"reply_text"\s*:\s*"',source)
-    if not match:
+    opening=re.match(r"\s*\{",source)
+    if not opening:
         return ""
-    rest=source[match.end():]
+    decoder=json.JSONDecoder()
+    pos=opening.end()
+    while pos<len(source):
+        pos=re.compile(r"\s*").match(source,pos).end()
+        try:
+            key,pos=decoder.raw_decode(source,pos)
+        except (ValueError,RecursionError):
+            return ""
+        if not isinstance(key,str):
+            return ""
+        pos=re.compile(r"\s*").match(source,pos).end()
+        if source[pos:pos+1]!=":":
+            return ""
+        pos=re.compile(r"\s*").match(source,pos+1).end()
+        if key=="reply_text":
+            if source[pos:pos+1]!='"':
+                return ""
+            break
+        try:
+            _,pos=decoder.raw_decode(source,pos)
+        except (ValueError,RecursionError):
+            return ""
+        pos=re.compile(r"\s*").match(source,pos).end()
+        if source[pos:pos+1]!=",":
+            return ""
+        pos+=1
+    else:
+        return ""
+    rest=source[pos+1:]
     end=0
     while end<len(rest):
         char=rest[end]
@@ -102,7 +133,13 @@ def reply_prefix(source):
         else:
             end+=1
     try:
-        return json.loads('"'+rest[:end]+'"')
+        value=json.loads('"'+rest[:end]+'"')
+        # A supplementary character may arrive as two split JSON escapes.
+        if rest[end:end+1]!='"' and value and 0xD800<=ord(value[-1])<=0xDBFF:
+            value=value[:-1]
+        if any(0xD800<=ord(char)<=0xDFFF for char in value):
+            raise ValueError("Unpaired surrogate")
+        return value
     except (ValueError,UnicodeError):
         raise LLMError("LLM_FORMAT","Некорректная строка reply_text.") from None
 
@@ -192,7 +229,7 @@ class CompatibilityProbe:
                 second_messages=[{"role":"system","content":SYSTEM+
                     "\nИнструмент уже выполнен. Больше не вызывай инструменты. "
                     "Для точной проверки JSON верни reply_text в точности: "+expected+
-                    ' Затем "action":"info" и "slots":{}. Порядок полей: reply_text, action, slots.'},
+                    ' Затем "action":"info" и "slots":{}. Желательно reply_text первым для раннего вывода; порядок полей не является условием валидности.'},
                     messages[1],first.assistant_message(),
                     {"role":"tool","tool_call_id":call["id"],
                      "content":json.dumps(tool_data,ensure_ascii=False,separators=(",",":"))}]
