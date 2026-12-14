@@ -1,0 +1,19 @@
+BROWSER_FIXTURE_BUILDER=PASS
+COMMAND=python -B tests/build_settings_ui_fixture.py --output <new file under external TEST_ROOT>
+OUTPUT=Fixture prepared: html
+
+ISOLATED_CUA=NOT_EXECUTED
+ATTEMPT=foreground fixture server at 127.0.0.1:18769 was active
+OBSERVED=Browser Use cannot open local fixture URL: net::ERR_CONNECTION_TIMED_OUT
+
+HEADLESS_CHROME=NOT_EXECUTED
+COMMAND=installed Chrome --headless=new --window-size=1440,900 --virtual-time-budget=30000 --dump-dom
+OBSERVED=no DOM regression marker and no observable exit code in the command result; no browser assertion was accepted
+
+VIEWPORT_320=NOT_EXECUTED
+BROWSER_ZOOM_200=NOT_EXECUTED
+KEYBOARD_NAVIGATION=NOT_EXECUTED
+LIVE_JOURNAL_EXPORT_IN_BROWSER=NOT_EXECUTED
+SYSTEM_INPUT_CAPTURE=NOT_USED
+OWN_FOREGROUND_SERVER=STOPPED
+TEMP_ROOT=ABSENT_AFTER_STOP

@@ -1,0 +1,139 @@
+MODE=sandbox
+ISOLATED=True
+3.14.10 3.50.4
+PINS=PASS
+PRECHECK_EXIT=0
+No broken requirements found.
+PIP_CHECK_EXIT=0
+COMMAND=python -B tests/task35_diagnostics.py http
+PASS approved_python_version
+PASS required_isolation
+PASS filesystem_preflight
+PATH_LENGTHS base=144 root=157 nested_file=181
+SERVER_PORT=18768
+PASS own_server_started
+PASS own_server_health
+PASS health_stage10
+PASS health_no_store
+PASS own_startup_audit
+PASS GET /api/settings/journal
+PASS api_no_store
+PASS api_success
+PASS first_page_counts
+PASS GET /api/settings/journal
+PASS api_no_store
+PASS api_success
+PASS stable_numbered_page
+PASS GET /api/settings/journal
+PASS api_no_store
+PASS api_success
+PASS stable_numbered_page
+PASS GET /api/settings/journal
+PASS api_no_store
+PASS api_success
+PASS stable_numbered_page
+PASS GET /api/settings/journal
+PASS api_no_store
+PASS api_success
+PASS stable_numbered_page
+PASS GET /api/settings/journal
+PASS api_no_store
+PASS api_success
+PASS stable_numbered_page
+PASS GET /api/settings/journal
+PASS api_no_store
+PASS api_success
+PASS stable_numbered_page
+PASS GET /api/settings/journal
+PASS api_no_store
+PASS api_success
+PASS stable_numbered_page
+PASS GET /api/settings/journal
+PASS api_no_store
+PASS api_success
+PASS stable_numbered_page
+PASS GET /api/settings/journal
+PASS api_no_store
+PASS api_success
+PASS stable_numbered_page
+PASS GET /api/settings/journal
+PASS api_no_store
+PASS api_success
+PASS stable_numbered_page
+PASS all_pages_newest_first
+PASS GET /api/settings/journal
+PASS api_no_store
+PASS api_success
+PASS direct_first_page
+PASS invalid_page
+PASS invalid_page
+PASS invalid_page
+PASS invalid_page
+PASS foreign_host
+PASS foreign_origin
+PASS read_only_method
+PASS foreign_host
+PASS foreign_origin
+PASS read_only_method
+PASS export_rejects_query
+PASS navigation_no_recursive_audit
+PASS GET /api/settings/journal
+PASS api_no_store
+PASS api_success
+PASS old_snapshot_stable
+PASS GET /api/settings/journal
+PASS api_no_store
+PASS api_success
+PASS refresh_new_event
+PASS full_export
+PASS export_headers
+PASS export_full_chronology
+PASS export_utf8_and_redaction
+PASS export_no_mutation
+PASS GET /api/settings
+PASS api_no_store
+PASS api_success
+PASS defaults_absent_off
+PASS static_index.html
+PASS asset_exact_no_store
+PASS static_app.js
+PASS asset_exact_no_store
+PASS static_styles.css
+PASS asset_exact_no_store
+PASS POST /api/dialogs
+PASS api_no_store
+PASS api_success
+PASS POST /api/dialogs/tts
+PASS tts_no_fresh_grant
+PASS POST /api/dialogs/tts
+PASS POST /api/dialogs/tts
+PASS POST /api/dialogs/tts
+PASS POST /api/dialogs/tts
+PASS POST /api/dialogs/stt
+PASS stt_no_key
+PASS POST /api/dialogs/stt
+PASS POST /api/dialogs/stt
+PASS POST /api/dialogs/stt
+PASS POST /api/dialogs/stt
+PASS POST /api/dialogs/stt
+PASS POST /api/dialogs/stt
+PASS POST /api/dialogs/get
+PASS api_no_store
+PASS api_success
+PASS no_paid_turns
+PASS private_path
+PASS private_path
+PASS private_path
+PASS private_path
+PASS private_path
+PASS private_path
+PASS private_path
+PASS private_path
+PASS stt_metadata_only
+PASS no_raw_audio_or_base64
+PASS no_audio_files
+PASS no_model_requests
+PASS owned_process_stopped
+CHECK_FAILED owned_listener_released
+DIAGNOSTIC_FAILURE {"type": "AssertionError", "errno": null, "winerror": null, "frames": [{"file": "task35_diagnostics.py", "function": "<module>", "line": 354}, {"file": "task35_diagnostics.py", "function": "live", "line": 326}, {"file": "contextlib.py", "function": "__exit__", "line": 148}, {"file": "task35_diagnostics.py", "function": "server", "line": 211}, {"file": "task35_diagnostics.py", "function": "check", "line": 36}]}
+TEST_EXIT=1

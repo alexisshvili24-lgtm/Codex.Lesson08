@@ -1,0 +1,70 @@
+MODE=sandbox
+PRECHECK start
+ISOLATED=True
+3.14.10 3.50.4
+PINS=PASS
+PRECHECK_EXIT=0
+No broken requirements found.
+PIP_CHECK_EXIT=0
+COMMAND=python -B tests/task35_diagnostics.py probe
+PASS approved_python_version
+PASS required_isolation
+PASS filesystem_preflight
+PATH_LENGTHS base=145 root=158 nested_file=182
+RUNNER Python 3.14.10, deadline 120s
+RUNNER: loading tests
+RUNNER: discovered 16 cases
+TIMING_START test_llm_probe.ProbeTests.test_explicit_consent_missing_key_and_origin
+test_explicit_consent_missing_key_and_origin (test_llm_probe.ProbeTests.test_explicit_consent_missing_key_and_origin) ... ok
+TIMING_END test_llm_probe.ProbeTests.test_explicit_consent_missing_key_and_origin seconds=1.240
+TIMING_START test_llm_probe.ProbeTests.test_explicit_http_error_even_broken_body_never_retries
+test_explicit_http_error_even_broken_body_never_retries (test_llm_probe.ProbeTests.test_explicit_http_error_even_broken_body_never_retries) ... ok
+TIMING_END test_llm_probe.ProbeTests.test_explicit_http_error_even_broken_body_never_retries seconds=2.081
+TIMING_START test_llm_probe.ProbeTests.test_final_http_audit_failure_does_not_emit_success
+test_final_http_audit_failure_does_not_emit_success (test_llm_probe.ProbeTests.test_final_http_audit_failure_does_not_emit_success) ... ok
+TIMING_END test_llm_probe.ProbeTests.test_final_http_audit_failure_does_not_emit_success seconds=2.933
+TIMING_START test_llm_probe.ProbeTests.test_forbidden_write_tool_never_executed
+test_forbidden_write_tool_never_executed (test_llm_probe.ProbeTests.test_forbidden_write_tool_never_executed) ... ok
+TIMING_END test_llm_probe.ProbeTests.test_forbidden_write_tool_never_executed seconds=2.500
+TIMING_START test_llm_probe.ProbeTests.test_invalid_json_does_not_retry_and_cost_is_preserved
+test_invalid_json_does_not_retry_and_cost_is_preserved (test_llm_probe.ProbeTests.test_invalid_json_does_not_retry_and_cost_is_preserved) ... ok
+TIMING_END test_llm_probe.ProbeTests.test_invalid_json_does_not_retry_and_cost_is_preserved seconds=3.059
+TIMING_START test_llm_probe.ProbeTests.test_key_deleted_between_calls_stops_second_paid_step
+test_key_deleted_between_calls_stops_second_paid_step (test_llm_probe.ProbeTests.test_key_deleted_between_calls_stops_second_paid_step) ... ok
+TIMING_END test_llm_probe.ProbeTests.test_key_deleted_between_calls_stops_second_paid_step seconds=2.446
+TIMING_START test_llm_probe.ProbeTests.test_missing_usage_is_unknown_not_free
+test_missing_usage_is_unknown_not_free (test_llm_probe.ProbeTests.test_missing_usage_is_unknown_not_free) ... ok
+TIMING_END test_llm_probe.ProbeTests.test_missing_usage_is_unknown_not_free seconds=3.014
+TIMING_START test_llm_probe.ProbeTests.test_partial_text_forwarded_before_provider_finishes
+test_partial_text_forwarded_before_provider_finishes (test_llm_probe.ProbeTests.test_partial_text_forwarded_before_provider_finishes) ... ok
+TIMING_END test_llm_probe.ProbeTests.test_partial_text_forwarded_before_provider_finishes seconds=2.664
+TIMING_START test_llm_probe.ProbeTests.test_prefix_and_exact_decimal_contract
+test_prefix_and_exact_decimal_contract (test_llm_probe.ProbeTests.test_prefix_and_exact_decimal_contract) ... ok
+TIMING_END test_llm_probe.ProbeTests.test_prefix_and_exact_decimal_contract seconds=0.013
+TIMING_START test_llm_probe.ProbeTests.test_real_mcp_streaming_json_and_exact_costs
+test_real_mcp_streaming_json_and_exact_costs (test_llm_probe.ProbeTests.test_real_mcp_streaming_json_and_exact_costs) ... ok
+TIMING_END test_llm_probe.ProbeTests.test_real_mcp_streaming_json_and_exact_costs seconds=3.135
+TIMING_START test_llm_probe.ProbeTests.test_replay_does_not_charge_again
+test_replay_does_not_charge_again (test_llm_probe.ProbeTests.test_replay_does_not_charge_again) ... ok
+TIMING_END test_llm_probe.ProbeTests.test_replay_does_not_charge_again seconds=2.687
+TIMING_START test_llm_probe.ProbeTests.test_second_transport_failure_stops
+test_second_transport_failure_stops (test_llm_probe.ProbeTests.test_second_transport_failure_stops) ... ok
+TIMING_END test_llm_probe.ProbeTests.test_second_transport_failure_stops seconds=2.939
+TIMING_START test_llm_probe.ProbeTests.test_secret_reflection_in_provider_metadata_is_not_returned
+test_secret_reflection_in_provider_metadata_is_not_returned (test_llm_probe.ProbeTests.test_secret_reflection_in_provider_metadata_is_not_returned) ... ok
+TIMING_END test_llm_probe.ProbeTests.test_secret_reflection_in_provider_metadata_is_not_returned seconds=1.958
+TIMING_START test_llm_probe.ProbeTests.test_single_chunk_does_not_prove_progressive_text
+test_single_chunk_does_not_prove_progressive_text (test_llm_probe.ProbeTests.test_single_chunk_does_not_prove_progressive_text) ... ok
+TIMING_END test_llm_probe.ProbeTests.test_single_chunk_does_not_prove_progressive_text seconds=3.126
+TIMING_START test_llm_probe.ProbeTests.test_task15_launch_and_fixed_endpoint_contract
+test_task15_launch_and_fixed_endpoint_contract (test_llm_probe.ProbeTests.test_task15_launch_and_fixed_endpoint_contract) ... ok
+TIMING_END test_llm_probe.ProbeTests.test_task15_launch_and_fixed_endpoint_contract seconds=0.045
+TIMING_START test_llm_probe.ProbeTests.test_transport_retry_is_one_separate_unknown_attempt
+test_transport_retry_is_one_separate_unknown_attempt (test_llm_probe.ProbeTests.test_transport_retry_is_one_separate_unknown_attempt) ... ok
+TIMING_END test_llm_probe.ProbeTests.test_transport_retry_is_one_separate_unknown_attempt seconds=3.158
+
+----------------------------------------------------------------------
+Ran 16 tests in 37.000s
+
+OK
+TEST_EXIT=0
