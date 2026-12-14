@@ -1,0 +1,7 @@
+ISOLATED=True
+Python 3.14.10
+Interpreter verified
+SQLite: 3.50.4
+Pinned dependencies verified
+No broken requirements found.
+Fixture prepared: html

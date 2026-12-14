@@ -1,0 +1,4 @@
+Browser harness: isolated in-app browser, hidden tab.
+Offline fixture: stage10-final-ui.html; fixture SHA-256 9344461E61C5266B015ECFD9D17AE3A1776B443C221E8BFB11A65898F2837498.
+Fixture builder: PASS; python -B tests/build_settings_ui_fixture.py --output <fresh-temp-root>/stage10-final-ui.html.
+Fresh foreground loopback server started on port 62890 in an owned process/session. Navigation to http://127.0.0.1:62890/stage10-final-ui.html returned net::ERR_CONNECTION_TIMED_OUT in the isolated in-app browser. Browser DOM scenarios (31), viewport 1440/320, zoom 200%, keyboard/focus and long-text checks: NOT_EXECUTED. No static substitute used. Owned server was stopped; listener on port 62890 was absent after shutdown.
