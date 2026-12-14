@@ -1,0 +1,85 @@
+{
+  "episode": {
+    "at": "2026-12-15T04:27:51.907788+00:00",
+    "episode_id": "946a8775-8d53-4d12-b9ed-fe03fc5bab07",
+    "facts": {
+      "actions_taken": [],
+      "actual": {
+        "diagnostic": null,
+        "findings": 1,
+        "last_confirmed_step": "TESTER_RESULT_VALIDATED"
+      },
+      "attempt_id": "e1143a0a-d06e-44fa-ac79-670b5a2d7d74",
+      "cause": null,
+      "code": "PARTIAL_REPORT",
+      "component": "managed_git",
+      "consequences": [
+        "Доказательства неполны. Оценка не подтверждена."
+      ],
+      "continuation": "SAFE",
+      "delivery_id": null,
+      "dispatch_id": "5aebde59-c045-4aa7-b3ab-891dbfb6cf6b",
+      "expected": "PINNED_WORKTREE_AND_DECLARED_REPORTS",
+      "level": "WARN",
+      "objects": [
+        {
+          "diagnostic": "Codex IAB получил net::ERR_CONNECTION_TIMED_OUT к собственному loopback backend. Headless Chrome с временным профилем не предоставил доступный DevTools endpoint через изолированные инструменты. Не использовались профиль пользователя, системный ввод или обходы; UI сценарии и TD-01–TD-05 не проверены.",
+          "name": "real_browser_ui_and_td_matrix",
+          "status": "NOT_EXECUTED"
+        }
+      ],
+      "operation": "report_validation",
+      "pr": 39,
+      "project_id": "project-05578ecb1c17",
+      "recovery": "Сверить причины TESTER и решить, нужны ли проверки.",
+      "result_reliability": "INCOMPLETE",
+      "run_id": "1e1d3c6a-a79a-4509-8d8a-f23547404541",
+      "symptom": "Не выполнялись перечисленные проверки."
+    },
+    "kind": "PROBLEM",
+    "links": [
+      "f3eb8318-3286-4196-bcb9-7b2b34247ee7"
+    ],
+    "occurrence_id": "bd61260398d5eb7acbcef297c14bf0039751456162da18cb90237875e1b53c02",
+    "ordinal": 40,
+    "project_id": "project-05578ecb1c17"
+  },
+  "events": [
+    {
+      "at": "2026-12-15T04:27:51.907788+00:00",
+      "attempt": "7776e9bb57f64055af1c9e8e2ece03f0",
+      "authorized": null,
+      "category": "WARNING",
+      "details": {
+        "bytes": 1354,
+        "component": "managed",
+        "data": {
+          "findings": [
+            {
+              "diagnostic": "Codex IAB получил net::ERR_CONNECTION_TIMED_OUT к собственному loopback backend. Headless Chrome с временным профилем не предоставил доступный DevTools endpoint через изолированные инструменты. Не использовались профиль пользователя, системный ввод или обходы; UI сценарии и TD-01–TD-05 не проверены.",
+              "name": "real_browser_ui_and_td_matrix",
+              "status": "NOT_EXECUTED"
+            }
+          ]
+        },
+        "level": "WARN",
+        "operation_id": "7776e9bb57f64055af1c9e8e2ece03f0",
+        "schema": 1,
+        "sha256": "a4f9832fd1950567ae6cdc9eafbbe4f7cc07106097548e13de904d67c8512cd2",
+        "version": "V0.3"
+      },
+      "elapsed_ms": null,
+      "event": "MANAGED_REPORT_DIAGNOSTIC",
+      "event_uid": "f3eb8318-3286-4196-bcb9-7b2b34247ee7",
+      "http_status": null,
+      "id": 36059,
+      "operation": "advance",
+      "project": "project-05578ecb1c17",
+      "reason": "PARTIAL_REPORT",
+      "related_attempt": "e1143a0a-d06e-44fa-ac79-670b5a2d7d74",
+      "stage": "inventory"
+    }
+  ],
+  "missing_event_ids": [],
+  "schema": "cbm-diagnostic-episode/1"
+}
