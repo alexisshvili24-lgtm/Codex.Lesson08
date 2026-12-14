@@ -1,0 +1,85 @@
+{
+  "episode": {
+    "at": "2026-12-14T12:56:05.419441+00:00",
+    "episode_id": "f2995bdc-3c8e-46a7-87b0-b09c1698bc3e",
+    "facts": {
+      "actions_taken": [],
+      "actual": {
+        "diagnostic": null,
+        "findings": 1,
+        "last_confirmed_step": "TESTER_RESULT_VALIDATED"
+      },
+      "attempt_id": "2ce47eca-c77c-40db-80d6-b24d24a8d52c",
+      "cause": null,
+      "code": "PARTIAL_REPORT",
+      "component": "managed_git",
+      "consequences": [
+        "Доказательства неполны. Оценка не подтверждена."
+      ],
+      "continuation": "SAFE",
+      "delivery_id": null,
+      "dispatch_id": "952da9f6-8d57-4a3a-9420-81244015127a",
+      "expected": "PINNED_WORKTREE_AND_DECLARED_REPORTS",
+      "level": "WARN",
+      "objects": [
+        {
+          "diagnostic": "CUA browser URL policy rejected the local file:// fixture, allowed only HTTP/HTTPS, and prohibited alternate browser surfaces or workarounds. No UI scenarios or application requests were made.",
+          "name": "Browser UI scenarios",
+          "status": "NOT_EXECUTED"
+        }
+      ],
+      "operation": "report_validation",
+      "pr": 36,
+      "project_id": "project-05578ecb1c17",
+      "recovery": "Сверить причины TESTER и решить, нужны ли проверки.",
+      "result_reliability": "INCOMPLETE",
+      "run_id": "95720b58-1da3-447b-be27-ae006e0e3035",
+      "symptom": "Не выполнялись перечисленные проверки."
+    },
+    "kind": "PROBLEM",
+    "links": [
+      "2ea0f904-a86d-4220-bf20-82822388c774"
+    ],
+    "occurrence_id": "dd781a9e9136c12e6eb469797c0045f1c57a31a19ba35cdb58c37d91f96caa39",
+    "ordinal": 23,
+    "project_id": "project-05578ecb1c17"
+  },
+  "events": [
+    {
+      "at": "2026-12-14T12:56:05.419441+00:00",
+      "attempt": "1a12691731a84a08ab730f60d32314e1",
+      "authorized": null,
+      "category": "WARNING",
+      "details": {
+        "bytes": 402,
+        "component": "managed",
+        "data": {
+          "findings": [
+            {
+              "diagnostic": "CUA browser URL policy rejected the local file:// fixture, allowed only HTTP/HTTPS, and prohibited alternate browser surfaces or workarounds. No UI scenarios or application requests were made.",
+              "name": "Browser UI scenarios",
+              "status": "NOT_EXECUTED"
+            }
+          ]
+        },
+        "level": "WARN",
+        "operation_id": "1a12691731a84a08ab730f60d32314e1",
+        "schema": 1,
+        "sha256": "609c48fb6cdbde231791b3f0d6e65a6e20d30f5948d4efe45d1dff8e2cc7a294",
+        "version": "V0.3"
+      },
+      "elapsed_ms": null,
+      "event": "MANAGED_REPORT_DIAGNOSTIC",
+      "event_uid": "2ea0f904-a86d-4220-bf20-82822388c774",
+      "http_status": null,
+      "id": 25294,
+      "operation": "advance",
+      "project": "project-05578ecb1c17",
+      "reason": "PARTIAL_REPORT",
+      "related_attempt": "2ce47eca-c77c-40db-80d6-b24d24a8d52c",
+      "stage": "inventory"
+    }
+  ],
+  "missing_event_ids": [],
+  "schema": "cbm-diagnostic-episode/1"
+}
