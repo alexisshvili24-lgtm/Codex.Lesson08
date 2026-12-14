@@ -1,0 +1,15 @@
+PASS TTS fresh grant required :: expected=409 TTS_NOT_FRESH observed=409 TTS_NOT_FRESH
+PASS TTS rejects arbitrary client text :: expected=422 observed=422
+PASS TTS rejects extra query :: expected=422 observed=422
+PASS TTS rejects foreign Host :: expected=403 observed=403
+PASS TTS rejects foreign Origin :: expected=403 observed=403
+PASS valid RIFF STT without key :: expected=409 KEY_MISSING observed=409 KEY_MISSING
+PASS STT invalid MIME :: expected=415 observed=415
+PASS STT empty container :: expected=422 observed=422
+PASS STT malformed container :: expected=422 observed=422
+PASS STT extra query :: expected=422 observed=422
+PASS STT rejects foreign Host :: expected=403 observed=403
+PASS STT rejects foreign Origin :: expected=403 observed=403
+PASS audit request.body exact metadata shape :: keys=mime,omitted,size_bytes; omitted=audio_bytes; size=16; mime=audio/wav
+PASS audit excludes exact raw/Base64 RIFF payload
+PASS owned backend stopped; listener released

@@ -1,0 +1,7 @@
+PASS corrected settings defaults: key_state=absent, TTS off, voice null
+PASS catalog voice candidates explicitly unverified
+PASS fresh synthetic dialog: empty turns, zero cost
+PASS TTS no-fresh-turn: 409 TTS_NOT_FRESH (confirmed by 12-live-http-refined.log)
+PASS valid synthetic RIFF STT/no key: 409 KEY_MISSING (confirmed by 12-live-http-refined.log)
+PASS owned backend listener released
+The initial follow-up harness printed stale response fields after subsequent requests; its first STT case also used a nonexistent dialog. Corrected exact observations are recorded in 12-live-http-refined.log. No application files were changed.

@@ -1,0 +1,4 @@
+Browser availability: NOT_EXECUTED for live browser scenarios.
+An isolated in-app browser tab was created for the freshly generated offline fixture URL http://127.0.0.1:8769/stage11-ui.html. The browser returned net::ERR_CONNECTION_TIMED_OUT while connecting to 127.0.0.1:8769. No user browser profile, system input, real microphone, external network, or tunnel was used.
+The browser tool did not render the fixture, so the real-DOM 31-scenario run, responsive viewports (1440 and 320 px), 200% zoom, keyboard/focus, long-text layout, reduced-motion, contrast, and TD-01 through TD-05 were not executed. Node's 31 synthetic DOM-model tests are separate evidence and are not represented as browser results.
+Owned fixture server was stopped; ports 8768 and 8769 were verified free.

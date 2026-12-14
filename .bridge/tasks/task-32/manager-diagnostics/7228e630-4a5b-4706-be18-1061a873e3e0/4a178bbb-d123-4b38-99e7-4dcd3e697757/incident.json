@@ -1,0 +1,165 @@
+{
+  "episode": {
+    "at": "2026-12-14T01:32:00.803635+00:00",
+    "episode_id": "4a178bbb-d123-4b38-99e7-4dcd3e697757",
+    "facts": {
+      "actions_taken": [],
+      "actual": {
+        "diagnostic": null,
+        "findings": 9,
+        "last_confirmed_step": "TESTER_RESULT_VALIDATED"
+      },
+      "attempt_id": "7228e630-4a5b-4706-be18-1061a873e3e0",
+      "cause": null,
+      "code": "PARTIAL_REPORT",
+      "component": "managed_git",
+      "consequences": [
+        "Доказательства неполны. Оценка не подтверждена."
+      ],
+      "continuation": "SAFE",
+      "delivery_id": null,
+      "dispatch_id": "ef31713a-dcde-4a17-ada4-e0327f268acc",
+      "expected": "PINNED_WORKTREE_AND_DECLARED_REPORTS",
+      "level": "WARN",
+      "objects": [
+        {
+          "diagnostic": "Isolated in-app browser returned net::ERR_CONNECTION_TIMED_OUT opening the fresh fixture at 127.0.0.1:8769.",
+          "name": "browser_offline_dom_31",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "Fixture did not render because the isolated browser could not connect to loopback.",
+          "name": "browser_responsive_layout_1440_320_and_zoom_200",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "Fixture did not render because the isolated browser could not connect to loopback.",
+          "name": "browser_keyboard_focus_contrast_long_text_reduced_motion",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "Browser-backed TD check was unavailable after loopback connection timed out.",
+          "name": "TD_01",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "Browser-backed TD check was unavailable after loopback connection timed out.",
+          "name": "TD_02",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "Browser-backed TD check was unavailable after loopback connection timed out.",
+          "name": "TD_03",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "Browser-backed TD check was unavailable after loopback connection timed out.",
+          "name": "TD_04",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "Browser-backed TD check was unavailable after loopback connection timed out.",
+          "name": "TD_05",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "Explicitly outside this TESTER attempt; no real credentials, paid calls, microphone, audio playback or owner acceptance used.",
+          "name": "real_provider_paid_audio_device_and_owner_acceptance",
+          "status": "NOT_EXECUTED"
+        }
+      ],
+      "operation": "report_validation",
+      "pr": 32,
+      "project_id": "project-05578ecb1c17",
+      "recovery": "Сверить причины TESTER и решить, нужны ли проверки.",
+      "result_reliability": "INCOMPLETE",
+      "run_id": "fd3eb5be-dd43-4613-ac27-fb1a39adae5f",
+      "symptom": "Не выполнялись перечисленные проверки."
+    },
+    "kind": "PROBLEM",
+    "links": [
+      "5c240317-5f32-444a-be6a-b1aa6447560a"
+    ],
+    "occurrence_id": "c608ad55f84d5a8900f297b7be6aa9d607a6bdca2c2482f6860d4072b4da81df",
+    "ordinal": 17,
+    "project_id": "project-05578ecb1c17"
+  },
+  "events": [
+    {
+      "at": "2026-12-14T01:32:00.803635+00:00",
+      "attempt": "7acde3cdb7e8486eb7c0d2e29f3db96a",
+      "authorized": null,
+      "category": "WARNING",
+      "details": {
+        "bytes": 1584,
+        "component": "managed",
+        "data": {
+          "findings": [
+            {
+              "diagnostic": "Isolated in-app browser returned net::ERR_CONNECTION_TIMED_OUT opening the fresh fixture at 127.0.0.1:8769.",
+              "name": "browser_offline_dom_31",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "Fixture did not render because the isolated browser could not connect to loopback.",
+              "name": "browser_responsive_layout_1440_320_and_zoom_200",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "Fixture did not render because the isolated browser could not connect to loopback.",
+              "name": "browser_keyboard_focus_contrast_long_text_reduced_motion",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "Browser-backed TD check was unavailable after loopback connection timed out.",
+              "name": "TD_01",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "Browser-backed TD check was unavailable after loopback connection timed out.",
+              "name": "TD_02",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "Browser-backed TD check was unavailable after loopback connection timed out.",
+              "name": "TD_03",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "Browser-backed TD check was unavailable after loopback connection timed out.",
+              "name": "TD_04",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "Browser-backed TD check was unavailable after loopback connection timed out.",
+              "name": "TD_05",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "Explicitly outside this TESTER attempt; no real credentials, paid calls, microphone, audio playback or owner acceptance used.",
+              "name": "real_provider_paid_audio_device_and_owner_acceptance",
+              "status": "NOT_EXECUTED"
+            }
+          ]
+        },
+        "level": "WARN",
+        "operation_id": "7acde3cdb7e8486eb7c0d2e29f3db96a",
+        "schema": 1,
+        "sha256": "4c220f2b383ee021010f25de7a50810c7084b9b1138d032386fefa385708375d",
+        "version": "V0.3"
+      },
+      "elapsed_ms": null,
+      "event": "MANAGED_REPORT_DIAGNOSTIC",
+      "event_uid": "5c240317-5f32-444a-be6a-b1aa6447560a",
+      "http_status": null,
+      "id": 16489,
+      "operation": "advance",
+      "project": "project-05578ecb1c17",
+      "reason": "PARTIAL_REPORT",
+      "related_attempt": "7228e630-4a5b-4706-be18-1061a873e3e0",
+      "stage": "inventory"
+    }
+  ],
+  "missing_event_ids": [],
+  "schema": "cbm-diagnostic-episode/1"
+}

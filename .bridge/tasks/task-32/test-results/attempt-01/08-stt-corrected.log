@@ -1,0 +1,2 @@
+PASS valid synthetic RIFF reaches missing-key gate :: status=409 code=KEY_MISSING synthetic_dialog=true (True)
+PASS listener released

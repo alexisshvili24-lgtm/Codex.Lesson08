@@ -1,0 +1,31 @@
+PASS health stage 10 and no external calls :: status=200 stage=10 external_calls=False
+FAIL settings absent key TTS off and null voice :: status=200 key_present= tts= voice=
+FAIL catalog voices explicitly unverified :: voices_verified=
+PASS asset / hash and no-store :: status=200 sha_match=True cache=no-store, max-age=0
+PASS asset /app.js hash and no-store :: status=200 sha_match=True cache=no-store, max-age=0
+PASS asset /styles.css hash and no-store :: status=200 sha_match=True cache=no-store, max-age=0
+PASS inactive microphone and hidden disabled speech controls :: inspected delivered HTML/JS markers
+PASS no external scripts or stylesheets :: no external script or stylesheet references
+FAIL synthetic dialog created :: status=200 id_shape=False
+FAIL dialog empty and zero cost :: status=422 messages=0 cost=
+FAIL TTS requires fresh turn :: status=422 code=INVALID_INPUT
+PASS TTS rejects arbitrary text :: status=422
+PASS TTS rejects extra query :: status=422
+PASS TTS rejects foreign Host :: status=403
+PASS TTS rejects foreign Origin :: status=403
+FAIL valid RIFF STT without key returns KEY_MISSING :: status=422 code=STT_AUDIO_INVALID
+PASS STT invalid MIME 415 :: status=415
+PASS STT empty container 422 :: status=422
+PASS STT malformed container 422 :: status=422
+PASS STT extra query 422 :: status=422
+PASS STT rejects foreign Host :: status=403
+PASS STT rejects foreign Origin :: status=403
+PASS private path /logs/events.jsonl is 404 :: status=404
+PASS private path /data/restaurant.sqlite3 is 404 :: status=404
+PASS private path /.git/config is 404 :: status=404
+PASS private path /docs/TZ.md is 404 :: status=404
+PASS private path /backend/main.py is 404 :: status=404
+PASS STT audit has exact metadata-only request shape :: keys=mime,omitted,size_bytes omitted=audio_bytes size=12 mime=audio/wav
+PASS audit excludes raw and Base64 audio :: checked unique valid synthetic payload and its exact Base64
+PASS no generated audio files :: count=0
+PASS own server stopped and listener released :: port 8768 is free
