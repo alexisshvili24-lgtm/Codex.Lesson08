@@ -1,0 +1,7 @@
+LIVE_HTTP=NOT_EXECUTED
+REASON=Required loopback port 8768 was already listening before the isolated server launch.
+ACTION=No request was sent to the existing service and no existing process was stopped.
+BROWSER=NOT_EXECUTED
+REASON=No isolated Task 33 server instance was available for interactive browser checks.
+HEALTH_ASSETS_NO_KEY_API=NOT_EXECUTED
+REASON=These live HTTP checks require the isolated server on the occupied configured port.
