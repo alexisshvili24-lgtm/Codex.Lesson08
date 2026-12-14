@@ -42,7 +42,7 @@
   view=name;["chat","prompt","settings"].forEach(x=>byId(x).hidden=x!==name);
   byId("app-shell").dataset.view=name;byId("context-panel").hidden=name!=="chat";
   navigationButtons.forEach(b=>b.setAttribute("aria-current",String(b.dataset.view===name)));
-  if(name==="settings"){if(entering||!settingsData)loadSettings();if(entering&&byId("journal-panel").open)loadJournal(0);}else byId("api-key").value="";
+  if(name==="settings"){if(entering||!settingsData)loadSettings();if(entering&&byId("journal-panel").open)loadJournal(1,true);}else byId("api-key").value="";
   if(name==="prompt"&&(entering||!promptLoaded))loadPrompt();
   renderList();const heading=byId(name+"-title");if(heading)heading.focus();
  }
