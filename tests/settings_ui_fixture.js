@@ -72,10 +72,12 @@
   const method=options.method||"GET";
   calls.push({url,method});
   if(url.startsWith("/api/settings/journal?")&&method==="GET"){
-   const offset=Number(new URLSearchParams(url.split("?")[1]).get("offset"));
+   const params=new URLSearchParams(url.split("?")[1]),page=Number(params.get("page"));
+   if(page<1||page>3||(page>1&&params.get("snapshot")!=="100"))throw Error("Invalid journal navigation");
    if(journalHold)await new Promise(resolve=>{journalRelease=resolve;});
    if(journalFail)return reply(false,"Журнал недоступен.");
-   return reply(true,{offset,events:[{component:"fixture",request:{text:offset?"second page":"<b>literal text</b>"}}],next_offset:offset?null:20});
+   return reply(true,{page,total_pages:3,total_events:41,snapshot:100,
+    events:[{component:"fixture",request:{text:page===1?"<b>literal text</b>":page===2?"second page":"last page"}}]});
   }
   if(url.startsWith("/api/schedule?")){
    const weekday=Number(new URLSearchParams(url.split("?")[1]).get("weekday"));
@@ -550,8 +552,18 @@
    el("journal-panel").open=true;el("journal-panel").dispatchEvent(new Event("toggle"));await idle();
    visibleText("journal-events","<b>literal text</b>");status("journal-status","success");
    assert(el("journal-events").children.length===0,"journal created HTML elements");
+   visibleText("journal-status","Страница 1 из 3");visibleText("journal-status","Всего событий: 41");
+   assert(el("journal-prev").disabled&&!el("journal-next").disabled,"first page boundaries");
+   assert(el("journal-export").tagName==="A"&&el("journal-export").hasAttribute("href"),"export link missing");
    el("journal-next").click();await idle();
-   visibleText("journal-events","second page");assert(el("journal-next").disabled,"end cursor still enabled");
+   visibleText("journal-events","second page");visibleText("journal-status","Страница 2 из 3");
+   el("journal-last").click();await idle();visibleText("journal-events","last page");
+   assert(el("journal-next").disabled&&el("journal-last").disabled,"last page boundaries");
+   el("journal-page").value="1";el("journal-go").click();await idle();visibleText("journal-events","literal text");
+   el("journal-next").click();await idle();el("journal-prev").click();await idle();visibleText("journal-events","literal text");
+   el("journal-page").value="99";el("journal-go").click();await idle();status("journal-status","error");
+   el("journal-last").click();await idle();el("journal-refresh").click();await idle();
+   visibleText("journal-status","Страница 1 из 3");
    journalFail=true;el("journal-refresh").click();await idle();
    status("journal-status","error");assert(!el("journal-events").textContent,"stale journal shown after error");
    journalFail=false;el("journal-first").click();await idle();
@@ -561,7 +573,7 @@
   });
   await step("late journal response cannot reappear after navigation",async()=>{
    const beforeTurns=count("/api/dialogs/turn","POST");
-   const beforeReads=count("/api/settings/journal?offset=0","GET");
+   const beforeReads=count("/api/settings/journal?page=1","GET");
    assert(!el("settings").hidden&&el("chat").hidden,"scenario must start in settings");
    journalRelease=null;journalHold=true;
    el("journal-panel").open=true;
@@ -570,7 +582,7 @@
    if(typeof HTMLDetailsElement==="undefined")el("journal-panel").dispatchEvent(new Event("toggle"));
    await idle();
    assert(typeof journalRelease==="function","journal request not pending");
-   assert(count("/api/settings/journal?offset=0","GET")===beforeReads+1,"expected one pending journal read");
+   assert(count("/api/settings/journal?page=1","GET")===beforeReads+1,"expected one pending journal read");
    status("journal-status","pending");
    const release=journalRelease;
    const target=dialogs[0];
@@ -589,7 +601,7 @@
    // Positive control: the viewer still loads a fresh page on return.
    nav("settings").click();await idle();
    assert(!el("settings").hidden,"settings did not reopen");
-   assert(count("/api/settings/journal?offset=0","GET")===beforeReads+2,"fresh read missing on return");
+   assert(count("/api/settings/journal?page=1","GET")===beforeReads+2,"fresh read missing on return");
    visibleText("journal-events","literal text");status("journal-status","success");
    assert(count("/api/dialogs/turn","POST")===beforeTurns,"navigation or journal read triggered a paid turn");
    el("journal-panel").open=false;

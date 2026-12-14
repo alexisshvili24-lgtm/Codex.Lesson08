@@ -18,8 +18,8 @@ class JournalViewTests(unittest.TestCase):
         self.app = create_app(self.cfg, ("known-fixture-value",))
         self.headers = [(b"host", b"127.0.0.1:8768")]
 
-    async def read(self, query=b"", headers=None, method="GET"):
-        return await request(self.app, "/api/settings/journal", method,
+    async def read(self, query=b"", headers=None, method="GET", export=False):
+        return await request(self.app, "/api/settings/journal/export" if export else "/api/settings/journal", method,
                              headers=self.headers if headers is None else headers, query=query)
 
     def append(self, value):
@@ -31,7 +31,7 @@ class JournalViewTests(unittest.TestCase):
         status, headers, raw = await self.read()
         self.assertEqual(status, 200)
         self.assertEqual(headers[b"cache-control"], b"no-store")
-        self.assertEqual(json.loads(raw)["data"], {"events": [], "offset": 0, "next_offset": None})
+        self.assertEqual(json.loads(raw)["data"], {"events": [], "page": 1, "total_pages": 0, "total_events": 0, "snapshot": 0})
         self.assertFalse(self.cfg.log_path.exists())
         self.append({"text": "Привет\nмир", "api_key": "synthetic-only"})
         before = self.cfg.log_path.read_bytes()
@@ -46,19 +46,21 @@ class JournalViewTests(unittest.TestCase):
 
     @bounded_async
     async def test_pagination_utf8_and_invalid_cursor(self):
-        for i in range(21):
+        for i in range(41):
             self.append({"i": i, "text": "Столик"})
         before = self.cfg.log_path.read_bytes()
         status, _, raw = await self.read()
         self.assertEqual(status, 200)
         first = json.loads(raw)["data"]
-        self.assertEqual([e["request"]["i"] for e in first["events"]], list(range(20)))
-        status, _, raw = await self.read(f"offset={first['next_offset']}".encode())
-        self.assertEqual(status, 200)
-        second = json.loads(raw)["data"]
-        self.assertEqual([e["request"]["i"] for e in second["events"]], [20])
-        self.assertIsNone(second["next_offset"])
-        for query in (b"offset=1", b"offset=-1", b"offset=99999999", b"path=private", b"offset=0&offset=0"):
+        self.assertEqual((first["page"], first["total_pages"], first["total_events"]), (1, 3, 41))
+        self.assertEqual([e["request"]["i"] for e in first["events"]], list(range(40, 20, -1)))
+        for number, expected in ((2, list(range(20, 0, -1))), (3, [0]), (1, list(range(40, 20, -1)))):
+            status, _, raw = await self.read(f"page={number}&snapshot={first['snapshot']}".encode())
+            self.assertEqual(status, 200)
+            data = json.loads(raw)["data"]
+            self.assertEqual([e["request"]["i"] for e in data["events"]], expected)
+        for query in (b"page=0", b"page=-1", b"page=4", b"snapshot=1", b"snapshot=99999999",
+                      b"path=private", b"page=1&page=1", b"snapshot=0&snapshot=0", b"offset=0"):
             status, _, raw = await self.read(query)
             self.assertEqual(status, 422)
             self.assertFalse(json.loads(raw)["ok"])
@@ -74,8 +76,16 @@ class JournalViewTests(unittest.TestCase):
             self.assertEqual(status, 403)
             self.assertEqual(h[b"cache-control"], b"no-store")
             self.assertNotIn(b"private fixture", raw)
-        status, _, _ = await self.read(method="POST")
-        self.assertEqual(status, 405)
+        for export in (False, True):
+            for headers in ([], [(b"host", b"evil.example")],
+                            self.headers + [(b"origin", b"https://evil.example")]):
+                status, h, raw = await self.read(headers=headers, export=export)
+                self.assertEqual(status, 403)
+                self.assertEqual(h[b"cache-control"], b"no-store")
+                self.assertNotIn(b"private fixture", raw)
+            status, _, _ = await self.read(method="POST", export=export)
+            self.assertEqual(status, 405)
+        self.assertEqual((await self.read(query=b"path=private", export=True))[0], 422)
         self.assertEqual(self.cfg.log_path.read_bytes(), before)
         status, _, raw = await request(self.app, "/logs/events.jsonl")
         self.assertEqual(status, 404)
@@ -96,4 +106,65 @@ class JournalViewTests(unittest.TestCase):
         self.assertEqual(headers[b"cache-control"], b"no-store")
         self.assertEqual(json.loads(raw)["error"]["code"], "JOURNAL_UNAVAILABLE")
         self.assertNotIn(b"broken-json", raw)
+        self.assertEqual(self.cfg.log_path.read_bytes(), before)
+
+    @bounded_async
+    async def test_snapshot_stays_stable_and_refresh_includes_appends(self):
+        for i in range(21):
+            self.append({"i": i})
+        first = json.loads((await self.read())[2])["data"]
+        self.append({"i": 21})
+        second = json.loads((await self.read(f"page=2&snapshot={first['snapshot']}".encode()))[2])["data"]
+        self.assertEqual(second["total_events"], 21)
+        self.assertEqual([e["request"]["i"] for e in second["events"]], [0])
+        fresh = json.loads((await self.read())[2])["data"]
+        self.assertEqual(fresh["total_events"], 22)
+        self.assertEqual(fresh["events"][0]["request"]["i"], 21)
+        self.assertGreater(fresh["snapshot"], first["snapshot"])
+
+    @bounded_async
+    async def test_export_all_redacted_and_read_only(self):
+        status, h, raw = await self.read(export=True)
+        self.assertEqual((status, raw), (200, b""))
+        self.assertEqual(h[b"content-length"], b"0")
+        self.assertFalse(self.cfg.log_path.exists())
+        records = [{"i": i, "text": "Привет\nмир", "api_key": "synthetic-only",
+                    "echo": "known-fixture-value", "audio": "unsafe-audio"} for i in range(41)]
+        self.cfg.log_path.write_text("".join(json.dumps(r, ensure_ascii=False)+"\n" for r in records), encoding="utf-8")
+        before = self.cfg.log_path.read_bytes()
+        status, h, raw = await self.read(export=True)
+        self.assertEqual(status, 200)
+        self.assertEqual(h[b"cache-control"], b"no-store")
+        self.assertTrue(h[b"content-type"].startswith(b"application/x-ndjson"))
+        self.assertEqual(h[b"content-disposition"], b'attachment; filename="events.jsonl"')
+        self.assertEqual(int(h[b"content-length"]), len(raw))
+        result = [json.loads(line) for line in raw.splitlines()]
+        self.assertEqual([r["i"] for r in result], list(range(41)))
+        self.assertEqual(result[-1]["text"], "Привет\nмир")
+        self.assertEqual(result[0]["api_key"], "[REDACTED]")
+        for secret in (b"synthetic-only", b"known-fixture-value", b"unsafe-audio"):
+            self.assertNotIn(secret, raw)
+        self.assertEqual(self.cfg.log_path.read_bytes(), before)
+        with self.cfg.log_path.open("ab") as stream:
+            stream.write(b"broken-json\n")
+        status, h, raw = await self.read(export=True)
+        self.assertEqual(status, 503)
+        self.assertNotIn(b"content-disposition", h)
+        self.assertNotIn(b"broken-json", raw)
+
+    @bounded_async
+    async def test_byte_bounded_pages_and_export_larger_than_one_page(self):
+        records = [{"i": i, "text": "x"*900000+"Ж"} for i in range(5)]
+        self.cfg.log_path.write_text("".join(json.dumps(r, ensure_ascii=False)+"\n" for r in records), encoding="utf-8")
+        before = self.cfg.log_path.read_bytes()
+        first = json.loads((await self.read())[2])["data"]
+        self.assertEqual((first["total_pages"], first["total_events"]), (2, 5))
+        self.assertEqual([r["i"] for r in first["events"]], [4, 3, 2, 1])
+        last = json.loads((await self.read(f"page=2&snapshot={first['snapshot']}".encode()))[2])["data"]
+        self.assertEqual([r["i"] for r in last["events"]], [0])
+        status, h, raw = await self.read(export=True)
+        self.assertEqual(status, 200)
+        self.assertGreater(len(raw), 4*1024*1024)
+        self.assertEqual(int(h[b"content-length"]), len(raw))
+        self.assertEqual([json.loads(line)["i"] for line in raw.splitlines()], list(range(5)))
         self.assertEqual(self.cfg.log_path.read_bytes(), before)

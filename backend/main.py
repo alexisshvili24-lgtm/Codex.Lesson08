@@ -11,6 +11,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException
+from starlette.background import BackgroundTask
 
 from .config import APP_VERSION, Config
 from .contracts import Operation
@@ -68,7 +69,7 @@ class AuditAPI:
         # The journal's own read operation is deliberately excluded from
         # audit writes (TZ section 11). Do not log its response into itself.
         # Apply its separate local-only boundary even when the journal fails.
-        if path == "/api/settings/journal":
+        if path in ("/api/settings/journal", "/api/settings/journal/export"):
             headers = dict(scope.get("headers", []))
             host = headers.get(b"host", b"")
             origin = headers.get(b"origin")
@@ -433,18 +434,37 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
             return JSONResponse(failure(ctx,"DB_UNAVAILABLE","Не удалось сохранить или прочитать настройки.","sqlite"),status_code=503)
 
     @app.get("/api/settings/journal")
-    def journal_page(request: Request, offset: int = Query(default=0, ge=0, le=2**53-1)):
+    def journal_page(request: Request, page: int = Query(default=1, ge=1, le=2**53-1),
+                     snapshot: int | None = Query(default=None, ge=0, le=2**53-1)):
         ctx = request.state.operation
-        if any(key != "offset" for key in request.query_params) or len(request.query_params.getlist("offset")) > 1:
-            return JSONResponse(failure(ctx, "INVALID_INPUT", "Допустим только курсор журнала.", "validation"),
+        if any(key not in ("page", "snapshot") for key in request.query_params) or any(
+                len(request.query_params.getlist(key)) > 1 for key in ("page", "snapshot")):
+            return JSONResponse(failure(ctx, "INVALID_INPUT", "Допустимы только номер страницы и снимок журнала.", "validation"),
                                 status_code=422)
         try:
-            return success(ctx, journal.read_page(offset))
+            return success(ctx, journal.read_page(page, snapshot))
         except JournalCursorInvalid:
-            return JSONResponse(failure(ctx, "INVALID_CURSOR", "Курсор устарел или недопустим. Откройте начало журнала.", "journal"),
+            return JSONResponse(failure(ctx, "INVALID_CURSOR", "Страница или снимок недоступны. Обновите журнал.", "journal"),
                                 status_code=422)
         except JournalUnavailable:
             return JSONResponse(failure(ctx, "JOURNAL_UNAVAILABLE", "Не удалось прочитать журнал. Проверьте файл и доступ.", "journal"),
+                                status_code=503)
+
+    @app.get("/api/settings/journal/export")
+    def journal_export(request: Request):
+        ctx = request.state.operation
+        if request.query_params:
+            return JSONResponse(failure(ctx, "INVALID_INPUT", "Выгрузка не принимает параметры.", "validation"),
+                                status_code=422)
+        try:
+            body, length, close = journal.prepare_export()
+            return StreamingResponse(body, media_type="application/x-ndjson",
+                                     headers={"Content-Disposition": 'attachment; filename="events.jsonl"',
+                                              "Content-Length": str(length),
+                                              "X-Content-Type-Options": "nosniff"},
+                                     background=BackgroundTask(close))
+        except JournalUnavailable:
+            return JSONResponse(failure(ctx, "JOURNAL_UNAVAILABLE", "Не удалось выгрузить журнал. Проверьте файл и доступ.", "journal"),
                                 status_code=503)
 
     @app.get("/api/settings")

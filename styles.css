@@ -81,3 +81,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--subtle);padding
 
 /* Recording is announced by text and aria-pressed, not color alone. */
 .icon-button[aria-pressed="true"]{background:var(--error-bg);color:var(--error);border-color:var(--error)}
+
+.journal-navigation{align-items:center}
+#journal-page{width:7rem;max-width:100%;min-height:var(--control)}
+.journal-download{display:inline-flex;align-items:center;min-height:var(--control);padding:var(--s2) var(--s3);border:var(--line) solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--accent);font-weight:600;overflow-wrap:anywhere;max-width:100%}
+.journal-download:hover{background:var(--accent-soft)}

@@ -133,50 +133,133 @@ class Journal:
         except Exception as exc:
             raise self._fail(exc) from None
 
-    def read_page(self, offset: int = 0):
-        """Read a bounded forward page of the configured JSONL, without writing.
-        
-        The append-only file is held under the existing writer lock. Offsets
-        are byte boundaries, not filenames; no arbitrary seek into a record.
+    MAX_RECORD_BYTES = 4 * 1024 * 1024
+    MAX_PAGE_BYTES = 4 * 1024 * 1024
+    PAGE_EVENTS = 20
+
+    def _decode_record(self, line, secrets):
+        if len(line) > self.MAX_RECORD_BYTES or not line.endswith(b"\n"):
+            raise ValueError("Incomplete or oversized journal record")
+        item = json.loads(line.decode("utf-8"), parse_constant=lambda value: (
+            _ for _ in ()).throw(ValueError("Nonfinite journal number")))
+        if not isinstance(item, dict):
+            raise ValueError("Invalid journal record")
+        return redact(item, secrets)
+
+    def _reverse_records(self, stream, end):
+        """Read complete records backwards in bounded chunks, not the entire file."""
+        if end == 0:
+            return
+        position, pending, trailing = end, b"", True
+        while position:
+            size = min(65536, position)
+            position -= size
+            stream.seek(position)
+            chunk = stream.read(size)
+            if len(chunk) != size:
+                raise ValueError("Journal changed during read")
+            parts = (chunk + pending).split(b"\n")
+            pending = parts[0]
+            for part in reversed(parts[1:]):
+                if trailing:
+                    if part:
+                        raise ValueError("Incomplete journal record")
+                    trailing = False
+                    continue
+                line = part + b"\n"
+                if len(line) > self.MAX_RECORD_BYTES:
+                    raise ValueError("Oversized journal record")
+                yield line
+            if len(pending) >= self.MAX_RECORD_BYTES:
+                raise ValueError("Oversized journal record")
+        if trailing:
+            raise ValueError("Incomplete journal record")
+        yield pending + b"\n"
+
+    def read_page(self, page=1, snapshot=None):
+        """Numbered newest-first pages on one append-only byte snapshot.
+
+        Each page has at most 20 records and a bounded source byte budget.
+        Count actual pages using the same grouping as the selected page.
+        Memory is bounded independently of the size of the full journal.
         """
-        max_bytes = 4 * 1024 * 1024
         try:
             with self.lock:
                 try:
                     stream = self.config.log_path.open("rb")
                 except FileNotFoundError:
-                    if offset:
-                        raise JournalCursorInvalid("Invalid journal cursor")
-                    return {"events": [], "offset": 0, "next_offset": None}
+                    if page != 1 or snapshot not in (None, 0):
+                        raise JournalCursorInvalid("Invalid journal page or snapshot")
+                    return {"events": [], "page": 1, "total_pages": 0,
+                            "total_events": 0, "snapshot": 0}
                 with stream:
                     size = os.fstat(stream.fileno()).st_size
-                    if offset < 0 or offset > size:
-                        raise JournalCursorInvalid("Invalid journal cursor")
-                    if offset:
-                        stream.seek(offset - 1)
+                    end = size if snapshot is None else snapshot
+                    if page < 1 or end < 0 or end > size:
+                        raise JournalCursorInvalid("Invalid journal page or snapshot")
+                    if end:
+                        stream.seek(end - 1)
                         if stream.read(1) != b"\n":
-                            raise JournalCursorInvalid("Invalid journal cursor")
-                    stream.seek(offset)
+                            if snapshot is not None:
+                                raise JournalCursorInvalid("Invalid journal snapshot")
+                            raise ValueError("Incomplete journal record")
                     events = []
-                    consumed = 0
-                    while len(events) < 20 and stream.tell() < size:
-                        position = stream.tell()
-                        line = stream.readline(max_bytes + 1)
-                        if len(line) > max_bytes or not line.endswith(b"\n"):
-                            raise ValueError("Incomplete or oversized journal record")
-                        if consumed + len(line) > max_bytes:
-                            stream.seek(position)
-                            break
-                        item = json.loads(line.decode("utf-8"), parse_constant=lambda value: (
-                            _ for _ in ()).throw(ValueError("Nonfinite journal number")))
-                        if not isinstance(item, dict):
-                            raise ValueError("Invalid journal record")
-                        events.append(redact(item, self.known_secrets))
-                        consumed += len(line)
-                    end = stream.tell()
-                    return {"events": events, "offset": offset,
-                            "next_offset": end if end < size else None}
+                    total, number, used, count = 0, 0, 0, 0
+                    secrets = tuple(self.known_secrets)
+                    for line in self._reverse_records(stream, end):
+                        if not number or count == self.PAGE_EVENTS or used + len(line) > self.MAX_PAGE_BYTES:
+                            number += 1
+                            used, count = 0, 0
+                        count += 1
+                        used += len(line)
+                        total += 1
+                        if number == page:
+                            events.append(self._decode_record(line, secrets))
+                    if page > max(1, number):
+                        raise JournalCursorInvalid("Invalid journal page")
+                    return {"events": events, "page": page, "total_pages": number,
+                            "total_events": total, "snapshot": end}
         except JournalCursorInvalid:
             raise
         except Exception as exc:
+            raise self._fail(exc) from None
+
+    def _export_lines(self, stream, end, secrets):
+        while stream.tell() < end:
+            line = stream.readline(min(self.MAX_RECORD_BYTES + 1, end - stream.tell()))
+            item = self._decode_record(line, secrets)
+            yield (json.dumps(item, ensure_ascii=False, allow_nan=False,
+                              separators=(",", ":")) + "\n").encode("utf-8")
+
+    def prepare_export(self):
+        """Validate a full chronological snapshot before starting an attachment.
+
+        The original file is not sent verbatim: apply the same defensive
+        redaction as the viewer. No new journal or temporary export file.
+        The writer lock is not held while the client receives the download.
+        The known Content-Length prevents an interrupted export looking complete.
+        """
+        stream = None
+        try:
+            with self.lock:
+                try:
+                    stream = self.config.log_path.open("rb")
+                except FileNotFoundError:
+                    return iter(()), 0, lambda: None
+                end = os.fstat(stream.fileno()).st_size
+                secrets = tuple(self.known_secrets)
+                length = sum(len(line) for line in self._export_lines(stream, end, secrets))
+                stream.seek(0)
+
+            def body():
+                try:
+                    yield from self._export_lines(stream, end, secrets)
+                except Exception as exc:
+                    raise self._fail(exc) from None
+                finally:
+                    stream.close()
+            return body(), length, stream.close
+        except Exception as exc:
+            if stream is not None:
+                stream.close()
             raise self._fail(exc) from None

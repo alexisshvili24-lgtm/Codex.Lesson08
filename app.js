@@ -772,48 +772,79 @@
   setStatus("models-status","idle","Выбор изменён. Нажмите «Сохранить назначения».");
  });
  byId("voice").addEventListener("change",()=>setStatus("models-status","idle","Выбор изменён. Нажмите «Сохранить назначения»."));
- let journalSequence=0,journalOffset=0,journalNext=null;
- function resetJournal(){
-  journalSequence++;journalOffset=0;journalNext=null;
-  byId("journal-events").textContent="";
-  byId("journal-next").disabled=true;
-  byId("journal-first").disabled=false;byId("journal-refresh").disabled=false;
-  setStatus("journal-status","idle","");
+ let journalSequence=0,journalPage=1,journalPages=0,journalSnapshot=null,journalBusy=false;
+ function journalControls(){
+  const ready=journalSnapshot!==null&&journalPages>0&&!journalBusy;
+  byId("journal-first").disabled=journalBusy||(ready&&journalPage===1);
+  byId("journal-refresh").disabled=journalBusy;
+  byId("journal-prev").disabled=!ready||journalPage<=1;
+  byId("journal-next").disabled=!ready||journalPage>=journalPages;
+  byId("journal-last").disabled=!ready||journalPage>=journalPages;
+  byId("journal-go").disabled=!ready;
+  const input=byId("journal-page");
+  input.disabled=!ready;input.setAttribute("max",String(Math.max(1,journalPages)));
+  input.value=String(journalPage);
  }
- async function loadJournal(offset){
-  if(view!=="settings"||!byId("journal-panel").open)return;
-  const sequence=++journalSequence;
+ function resetJournal(){
+  journalSequence++;journalPage=1;journalPages=0;journalSnapshot=null;journalBusy=false;
   byId("journal-events").textContent="";
-  byId("journal-next").disabled=true;
-  byId("journal-first").disabled=true;byId("journal-refresh").disabled=true;
-  setStatus("journal-status","pending","Читаю журнал…");
+  setStatus("journal-status","idle","");
+  journalControls();
+ }
+ async function loadJournal(number,fresh=false){
+  if(view!=="settings"||!byId("journal-panel").open||journalBusy)return;
+  if(fresh){journalSnapshot=null;journalPages=0;journalPage=1;number=1;}
+  const sequence=++journalSequence;
+  const params=new URLSearchParams({page:String(number)});
+  if(journalSnapshot!==null)params.set("snapshot",String(journalSnapshot));
+  journalBusy=true;byId("journal-events").textContent="";
+  journalControls();setStatus("journal-status","pending","Читаю журнал…");
   try{
-   const response=await fetch("/api/settings/journal?offset="+encodeURIComponent(offset),{cache:"no-store"});
+   const response=await fetch("/api/settings/journal?"+params.toString(),{cache:"no-store"});
    const payload=await response.json();
    if(sequence!==journalSequence)return;
    if(!response.ok||!payload.ok)throw Error(payload.error?.message||"Журнал недоступен.");
-   const page=payload.data;
-   if(!page||page.offset!==offset||!Array.isArray(page.events)||page.events.length>20||
-      (page.next_offset!==null&&(!Number.isSafeInteger(page.next_offset)||page.next_offset<=offset)))throw Error("Некорректная страница журнала.");
-   journalOffset=offset;journalNext=page.next_offset;
-   byId("journal-events").textContent=page.events.map(event=>JSON.stringify(event,null,2)).join("\n\n");
-   setStatus("journal-status","success",page.events.length?
-     "Событий на странице: "+page.events.length+(journalNext===null?". Конец журнала.":". Есть следующая страница."):
-     "Журнал пуст.");
-   byId("journal-next").disabled=journalNext===null;
+   const data=payload.data;
+   if(!data||data.page!==number||!Array.isArray(data.events)||data.events.length>20||
+      !Number.isSafeInteger(data.total_pages)||data.total_pages<0||
+      !Number.isSafeInteger(data.total_events)||data.total_events<0||
+      !Number.isSafeInteger(data.snapshot)||data.snapshot<0||
+      (journalSnapshot!==null&&journalSnapshot!==data.snapshot)||
+      number>Math.max(1,data.total_pages)||
+      (data.total_pages===0&&(data.total_events!==0||data.events.length!==0))||
+      (data.total_pages>0&&(!data.events.length||data.total_events<data.total_pages||data.events.length>data.total_events)))
+    throw Error("Некорректная страница журнала.");
+   journalPage=number;journalPages=data.total_pages;journalSnapshot=data.snapshot;
+   byId("journal-events").textContent=data.events.map(event=>JSON.stringify(event,null,2)).join("\n\n");
+   setStatus("journal-status","success",journalPages?
+    "Страница "+journalPage+" из "+journalPages+" · Всего событий: "+data.total_events+" · На странице: "+data.events.length:
+    "Журнал пуст. Всего событий: 0.");
   }catch(error){
    if(sequence!==journalSequence)return;
-   journalNext=null;
+   journalPage=1;journalPages=0;journalSnapshot=null;
    setStatus("journal-status","error",error.message||"Не удалось прочитать журнал.");
   }finally{
-   if(sequence===journalSequence){byId("journal-first").disabled=false;byId("journal-refresh").disabled=false;}
+   if(sequence===journalSequence){journalBusy=false;journalControls();}
   }
  }
+ function goJournal(){
+  if(byId("journal-go").disabled)return;
+  const number=Number(byId("journal-page").value);
+  if(!Number.isSafeInteger(number)||number<1||number>journalPages){
+   setStatus("journal-status","error","Введите номер от 1 до "+journalPages+".");
+   return;
+  }
+  loadJournal(number);
+ }
  byId("journal-panel").addEventListener("toggle",()=>{
-  if(byId("journal-panel").open)loadJournal(0);else resetJournal();
+  if(byId("journal-panel").open)loadJournal(1,true);else resetJournal();
  });
- byId("journal-first").addEventListener("click",()=>loadJournal(0));
- byId("journal-refresh").addEventListener("click",()=>loadJournal(journalOffset));
- byId("journal-next").addEventListener("click",()=>{if(journalNext!==null)loadJournal(journalNext);});
+ byId("journal-first").addEventListener("click",()=>loadJournal(1));
+ byId("journal-refresh").addEventListener("click",()=>loadJournal(1,true));
+ byId("journal-prev").addEventListener("click",()=>{if(journalPage>1)loadJournal(journalPage-1);});
+ byId("journal-next").addEventListener("click",()=>{if(journalPage<journalPages)loadJournal(journalPage+1);});
+ byId("journal-last").addEventListener("click",()=>{if(journalPages>0)loadJournal(journalPages);});
+ byId("journal-go").addEventListener("click",goJournal);
+ byId("journal-page").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();goJournal();}});
  chatControls();loadDialogs();
 })();

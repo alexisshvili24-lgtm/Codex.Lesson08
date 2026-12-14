@@ -52,7 +52,10 @@ class StaticContract(unittest.TestCase):
         self.assertIn('"pagehide"',self.js)
         self.assertIn('aria-pressed="false"',self.html)
         self.assertIn('id="voice-status"',self.html)
-        self.assertIn('fetch("/api/settings/journal?offset="+encodeURIComponent(offset)',self.js)
+        self.assertIn('fetch("/api/settings/journal?"+params.toString()',self.js)
+        self.assertIn('href="/api/settings/journal/export"',self.html)
+        for ident in ("journal-prev","journal-next","journal-page","journal-go","journal-last","journal-export"):
+            self.assertIn('id="'+ident+'"',self.html)
         self.assertIn('fetch("/api/dialogs/turn"',self.js)
         self.assertIn("fetch(dialogPaths[action],options)",self.js)
         self.assertIn('fetch("/api/settings/llm-probe"',self.js)
@@ -140,6 +143,10 @@ class StaticContract(unittest.TestCase):
         previous=json.loads((ROOT/".bridge/tasks/task-31/run.json").read_text(encoding="utf-8"))
         current=json.loads((ROOT/".bridge/tasks/task-32/run.json").read_text(encoding="utf-8"))
         self.assertEqual(current,{**previous,"task":32,"branch":"bridge/task-32","worktree":"task-32"})
+
+        previous=json.loads((ROOT/".bridge/tasks/task-32/run.json").read_text(encoding="utf-8"))
+        current=json.loads((ROOT/".bridge/tasks/task-33/run.json").read_text(encoding="utf-8"))
+        self.assertEqual(current,{**previous,"task":33,"branch":"bridge/task-33","worktree":"task-33"})
 
     def test_run_contract(self):
         p = ROOT / ".bridge/tasks/task-1/run.json"
