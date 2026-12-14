@@ -32,6 +32,7 @@ FIXTURE_SECRET = "synthetic-only-task35"
 
 def check(name, condition):
     if not condition:
+        print("CHECK_FAILED " + name, file=sys.stderr, flush=True)
         raise AssertionError(name)
     print("PASS " + name, flush=True)
 
@@ -146,8 +147,9 @@ def request(port, method, path, *, status=200, headers=None, value=None, body=No
         if len(data) > 16 * 1024 * 1024:
             raise RuntimeError("Diagnostic response exceeded bound")
         if response.status != status:
-            raise AssertionError((label or path) + ": expected status %d, received %d" %
-                                 (status, response.status))
+            safe_label = label or (method + " " + path.split("?")[0])
+            print("HTTP_STATUS_FAILED %s expected=%d actual=%d" % (safe_label, status, response.status), file=sys.stderr, flush=True)
+            raise AssertionError(safe_label)
         check(label or (method + " " + path.split("?")[0]), True)
         return h, data
     finally:
