@@ -4,6 +4,7 @@ Run with the approved interpreter, -B and a fresh authorized short TEMP.
 No real keys, external requests, or access to the owner's server.
 """
 import base64
+import errno
 from contextlib import contextmanager
 from decimal import Decimal
 import http.client
@@ -164,6 +165,38 @@ def payload(port, path, method="GET", **kwargs):
     return value["data"]
 
 
+def observe_listener_release(port):
+    """Distinguish a delayed release from an unverified connection failure.
+
+    The caller has already confirmed its own child's exit. No HTTP request,
+    no other process termination and no change to system network settings.
+    A timeout or permission error is not proof of release.
+    """
+    deadline = time.monotonic() + 10
+    refused = {errno.ECONNREFUSED, getattr(errno, "WSAECONNREFUSED", 10061)}
+    consecutive = 0
+    attempts = 0
+    started = time.monotonic()
+    while time.monotonic() < deadline:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.settimeout(min(1.0, max(0.05, deadline - time.monotonic())))
+            try:
+                code = sock.connect_ex(("127.0.0.1", port))
+            except OSError as exc:
+                print("RELEASE_SOCKET_ERROR " + json.dumps(safe_error(exc)), flush=True)
+                code = None
+        attempts += 1
+        print("RELEASE_OBSERVATION " + json.dumps({"attempt": attempts,
+                    "elapsed_seconds": round(time.monotonic() - started, 3),
+                    "connect_ex": code}), flush=True)
+        consecutive = consecutive + 1 if code in refused else 0
+        if consecutive >= 2:
+            check("owned_listener_released", True)
+            return
+        time.sleep(min(.25, max(0, deadline - time.monotonic())))
+    check("owned_listener_released", False)
+
+
 @contextmanager
 def server(root):
     port = free_port()
@@ -206,9 +239,7 @@ def server(root):
                     proc.kill()
                     proc.wait(timeout=5)
             check("owned_process_stopped", proc.poll() is not None)
-            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-                sock.settimeout(2)
-                check("owned_listener_released", sock.connect_ex(("127.0.0.1", port)) != 0)
+            observe_listener_release(port)
 
 
 def read_records(raw):
@@ -326,7 +357,14 @@ def live():
         with server(root) as port:
             journal_checks(port, path)
             application_checks(port, root)
-    with fresh("c35-") as root:
+    corrupt()
+    print("LIVE_HTTP_ALL_PASS", flush=True)
+    return 0
+
+
+def corrupt():
+    """Run the previously blocked case independently of the successful HTTP block."""
+    with fresh("c36-") as root:
         with server(root) as port:
             path = root / "events.jsonl"
             with path.open("ab") as stream:
@@ -338,20 +376,21 @@ def live():
             check("no_partial_attachment", "content-disposition" not in h and b"broken-json" not in raw and
                   json.loads(raw)["error"]["code"] == "JOURNAL_UNAVAILABLE")
             check("corrupt_source_preserved", path.read_bytes() == before)
-    print("LIVE_HTTP_ALL_PASS", flush=True)
+            check("corrupt_export_no_store", h.get("cache-control") == "no-store")
+    print("CORRUPT_HTTP_AND_RELEASE_PASS", flush=True)
     return 0
 
 
 if __name__ == "__main__":
     try:
-        if len(sys.argv) != 2 or sys.argv[1] not in ("probe", "http"):
-            raise ValueError("Choose probe or http")
+        if len(sys.argv) != 2 or sys.argv[1] not in ("probe", "http", "corrupt"):
+            raise ValueError("Choose probe, http or corrupt")
         check("approved_python_version", sys.version_info[:3] == (3, 14, 10) and sys.prefix != sys.base_prefix and
               sys.dont_write_bytecode)
         check("required_isolation", all(os.environ.get(k) for k in ("LESSON08_DB_PATH", "LESSON08_LOG_PATH", "TEMP")))
         assert_isolated(Path(os.environ["LESSON08_DB_PATH"]))
         assert_isolated(Path(os.environ["LESSON08_LOG_PATH"]))
-        raise SystemExit(probe() if sys.argv[1] == "probe" else live())
+        raise SystemExit({"probe": probe, "http": live, "corrupt": corrupt}[sys.argv[1]]())
     except Exception as exc:
         # Fixed test labels are safe; do not dump arbitrary exception messages.
         print("DIAGNOSTIC_FAILURE " + json.dumps(safe_error(exc)), file=sys.stderr, flush=True)
