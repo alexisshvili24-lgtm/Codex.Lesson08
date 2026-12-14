@@ -1,0 +1,21 @@
+PREFLIGHT
+ISOLATED=True
+3.14.10 3.50.4
+PINS=PASS
+PREFLIGHT_EXIT=0
+PIP_CHECK
+No broken requirements found.
+PIP_EXIT=0
+COMMAND=test_dialog_agent.DialogTests.test_extraction_schema_and_calendar_business_rules
+RUNNER Python 3.14.10, deadline 120s
+RUNNER: loading tests
+RUNNER: discovered 1 cases
+TIMING_START test_dialog_agent.DialogTests.test_extraction_schema_and_calendar_business_rules
+test_extraction_schema_and_calendar_business_rules (test_dialog_agent.DialogTests.test_extraction_schema_and_calendar_business_rules) ... ok
+TIMING_END test_dialog_agent.DialogTests.test_extraction_schema_and_calendar_business_rules seconds=0.017
+
+----------------------------------------------------------------------
+Ran 1 test in 0.017s
+
+OK
+TEST_EXIT=0

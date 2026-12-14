@@ -1,0 +1,105 @@
+{
+  "episode": {
+    "at": "2026-12-14T15:20:46.048255+00:00",
+    "episode_id": "b0a9ce9d-4dd6-40da-ae76-3c216607a959",
+    "facts": {
+      "actions_taken": [],
+      "actual": {
+        "diagnostic": null,
+        "findings": 3,
+        "last_confirmed_step": "TESTER_RESULT_VALIDATED"
+      },
+      "attempt_id": "d30aa08f-42dc-48c6-aad1-86dd9bb421a5",
+      "cause": null,
+      "code": "PARTIAL_REPORT",
+      "component": "managed_git",
+      "consequences": [
+        "Доказательства неполны. Оценка не подтверждена."
+      ],
+      "continuation": "SAFE",
+      "delivery_id": null,
+      "dispatch_id": "482b7529-b82f-43af-b393-a36e276283bf",
+      "expected": "PINNED_WORKTREE_AND_DECLARED_REPORTS",
+      "level": "WARN",
+      "objects": [
+        {
+          "diagnostic": "The prepared runner stopped at the first failure; the remaining 12 voice/TTS scenarios did not run.",
+          "name": "DOM-model scenarios after failed confirmation step",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "The isolated browser URL policy rejects local file:// fixtures, allows only HTTP/HTTPS, and prohibits alternate browser surfaces or workarounds. User-profile browsers were not used.",
+          "name": "Real browser UI scenarios",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "No standalone live-HTTP runner/scenario was supplied; ASGI and Node results are not treated as live HTTP. Manual acceptance remains for the owner; no real keys, paid requests, or devices were used.",
+          "name": "Live HTTP and owner manual acceptance",
+          "status": "NOT_EXECUTED"
+        }
+      ],
+      "operation": "report_validation",
+      "pr": 37,
+      "project_id": "project-05578ecb1c17",
+      "recovery": "Сверить причины TESTER и решить, нужны ли проверки.",
+      "result_reliability": "INCOMPLETE",
+      "run_id": "2df9b39b-c1c0-4338-aa6f-470166791b1a",
+      "symptom": "Не выполнялись перечисленные проверки."
+    },
+    "kind": "PROBLEM",
+    "links": [
+      "bf2fc8e1-bb30-410b-bf9c-fdc49596d962"
+    ],
+    "occurrence_id": "e715a0942f125cb1e9f6297d7c3dbb58b8b2a6c0a38d86053b588d3331ad602b",
+    "ordinal": 28,
+    "project_id": "project-05578ecb1c17"
+  },
+  "events": [
+    {
+      "at": "2026-12-14T15:20:46.048255+00:00",
+      "attempt": "aec14a35e5e7413da7189dad251f7c7e",
+      "authorized": null,
+      "category": "WARNING",
+      "details": {
+        "bytes": 883,
+        "component": "managed",
+        "data": {
+          "findings": [
+            {
+              "diagnostic": "The prepared runner stopped at the first failure; the remaining 12 voice/TTS scenarios did not run.",
+              "name": "DOM-model scenarios after failed confirmation step",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "The isolated browser URL policy rejects local file:// fixtures, allows only HTTP/HTTPS, and prohibits alternate browser surfaces or workarounds. User-profile browsers were not used.",
+              "name": "Real browser UI scenarios",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "No standalone live-HTTP runner/scenario was supplied; ASGI and Node results are not treated as live HTTP. Manual acceptance remains for the owner; no real keys, paid requests, or devices were used.",
+              "name": "Live HTTP and owner manual acceptance",
+              "status": "NOT_EXECUTED"
+            }
+          ]
+        },
+        "level": "WARN",
+        "operation_id": "aec14a35e5e7413da7189dad251f7c7e",
+        "schema": 1,
+        "sha256": "7728021ad25d5537eb4bc0fb5591fd2adfff7d748ac4cdbcbac895b5770d47fd",
+        "version": "V0.3"
+      },
+      "elapsed_ms": null,
+      "event": "MANAGED_REPORT_DIAGNOSTIC",
+      "event_uid": "bf2fc8e1-bb30-410b-bf9c-fdc49596d962",
+      "http_status": null,
+      "id": 30036,
+      "operation": "advance",
+      "project": "project-05578ecb1c17",
+      "reason": "PARTIAL_REPORT",
+      "related_attempt": "d30aa08f-42dc-48c6-aad1-86dd9bb421a5",
+      "stage": "inventory"
+    }
+  ],
+  "missing_event_ids": [],
+  "schema": "cbm-diagnostic-episode/1"
+}
