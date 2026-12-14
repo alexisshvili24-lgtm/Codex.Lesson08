@@ -1,0 +1,30 @@
+PREFLIGHT
+ISOLATED=True
+3.14.10 3.50.4
+PINS=PASS
+PREFLIGHT_EXIT=0
+PIP_CHECK
+No broken requirements found.
+PIP_EXIT=0
+COMMAND=tests/run_suite.py --case test_preview_contract --timeout 120 --timings
+RUNNER Python 3.14.10, deadline 120s
+RUNNER: loading tests
+RUNNER: discovered 4 cases
+TIMING_START test_preview_contract.PreviewContract.test_asset_allowlist
+test_asset_allowlist (test_preview_contract.PreviewContract.test_asset_allowlist) ... ok
+TIMING_END test_preview_contract.PreviewContract.test_asset_allowlist seconds=0.000
+TIMING_START test_preview_contract.PreviewContract.test_loopback_url_contract
+test_loopback_url_contract (test_preview_contract.PreviewContract.test_loopback_url_contract) ... ok
+TIMING_END test_preview_contract.PreviewContract.test_loopback_url_contract seconds=0.000
+TIMING_START test_preview_contract.PreviewContract.test_snapshot_matches_worktree
+test_snapshot_matches_worktree (test_preview_contract.PreviewContract.test_snapshot_matches_worktree) ... ok
+TIMING_END test_preview_contract.PreviewContract.test_snapshot_matches_worktree seconds=0.002
+TIMING_START test_preview_contract.PreviewContract.test_task_5_launch_contract
+test_task_5_launch_contract (test_preview_contract.PreviewContract.test_task_5_launch_contract) ... ok
+TIMING_END test_preview_contract.PreviewContract.test_task_5_launch_contract seconds=0.002
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.005s
+
+OK
+TEST_EXIT=0

@@ -1,0 +1,6 @@
+Real browser availability attempt
+Instrument: Codex in-app browser, isolated tab; no system browser or user profile used.
+Backend: own synthetic backend, fresh isolated DB/log paths, Python 3.14.10; shell health endpoint returned ready on port 18768.
+Browser navigation: http://127.0.0.1:18768 returned net::ERR_CONNECTION_REFUSED.
+Status: NOT_EXECUTED. The browser could not reach the shell's loopback service across the tool isolation boundary. No alternate host, user browser, file:// URL, or other policy workaround was attempted. Browser confirmation, refresh/export, keyboard/focus, viewport/zoom, contrast, and TD-01–TD-05 were not checked in a real browser.
+Own backend PID 26548 was stopped. A later listener check found zero listeners. Its transient sandbox temp directory was not reachable from the cleanup shell's distinct temp root and was left to the sandbox's lifecycle cleanup; no project files were written there.

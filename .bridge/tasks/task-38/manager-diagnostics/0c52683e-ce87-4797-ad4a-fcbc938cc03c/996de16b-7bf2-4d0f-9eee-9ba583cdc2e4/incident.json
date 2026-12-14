@@ -1,0 +1,85 @@
+{
+  "episode": {
+    "at": "2026-12-14T15:36:55.797319+00:00",
+    "episode_id": "996de16b-7bf2-4d0f-9eee-9ba583cdc2e4",
+    "facts": {
+      "actions_taken": [],
+      "actual": {
+        "diagnostic": null,
+        "findings": 1,
+        "last_confirmed_step": "TESTER_RESULT_VALIDATED"
+      },
+      "attempt_id": "0c52683e-ce87-4797-ad4a-fcbc938cc03c",
+      "cause": null,
+      "code": "PARTIAL_REPORT",
+      "component": "managed_git",
+      "consequences": [
+        "Доказательства неполны. Оценка не подтверждена."
+      ],
+      "continuation": "SAFE",
+      "delivery_id": null,
+      "dispatch_id": "82918f31-67c2-4e1a-b1ce-98c93e0d48f5",
+      "expected": "PINNED_WORKTREE_AND_DECLARED_REPORTS",
+      "level": "WARN",
+      "objects": [
+        {
+          "diagnostic": "Codex in-app browser вернул net::ERR_CONNECTION_REFUSED для собственного loopback backend. Обход изоляции и пользовательские браузеры не использовались; реальные UI и TD-01–TD-05 не проверены.",
+          "name": "real_browser_ui_and_td_matrix",
+          "status": "NOT_EXECUTED"
+        }
+      ],
+      "operation": "report_validation",
+      "pr": 38,
+      "project_id": "project-05578ecb1c17",
+      "recovery": "Сверить причины TESTER и решить, нужны ли проверки.",
+      "result_reliability": "INCOMPLETE",
+      "run_id": "32474036-d0b7-4335-8d90-32529a7cab12",
+      "symptom": "Не выполнялись перечисленные проверки."
+    },
+    "kind": "PROBLEM",
+    "links": [
+      "41cb51de-1255-42d0-9e63-5da4f12eac8c"
+    ],
+    "occurrence_id": "19d95ff0cda68a1513d3709a0011f13bc17bdf7cbe5872ff5eab0e5903cb22c7",
+    "ordinal": 30,
+    "project_id": "project-05578ecb1c17"
+  },
+  "events": [
+    {
+      "at": "2026-12-14T15:36:55.797319+00:00",
+      "attempt": "5c50dcd2c54943808521e09f9ed69683",
+      "authorized": null,
+      "category": "WARNING",
+      "details": {
+        "bytes": 891,
+        "component": "managed",
+        "data": {
+          "findings": [
+            {
+              "diagnostic": "Codex in-app browser вернул net::ERR_CONNECTION_REFUSED для собственного loopback backend. Обход изоляции и пользовательские браузеры не использовались; реальные UI и TD-01–TD-05 не проверены.",
+              "name": "real_browser_ui_and_td_matrix",
+              "status": "NOT_EXECUTED"
+            }
+          ]
+        },
+        "level": "WARN",
+        "operation_id": "5c50dcd2c54943808521e09f9ed69683",
+        "schema": 1,
+        "sha256": "b455c2b5c37243e209f70529ccda4c44c19d94d40280c9c024678d0e3c9f4dd4",
+        "version": "V0.3"
+      },
+      "elapsed_ms": null,
+      "event": "MANAGED_REPORT_DIAGNOSTIC",
+      "event_uid": "41cb51de-1255-42d0-9e63-5da4f12eac8c",
+      "http_status": null,
+      "id": 30850,
+      "operation": "advance",
+      "project": "project-05578ecb1c17",
+      "reason": "PARTIAL_REPORT",
+      "related_attempt": "0c52683e-ce87-4797-ad4a-fcbc938cc03c",
+      "stage": "inventory"
+    }
+  ],
+  "missing_event_ids": [],
+  "schema": "cbm-diagnostic-episode/1"
+}
