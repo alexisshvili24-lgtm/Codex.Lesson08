@@ -1,0 +1,19 @@
+PRE_ISOLATION=True PYTHON=True PINS=True PIP_CHECK=True
+ISOLATED=True
+Python 3.14.10
+PINNED_RUNTIME=PASS
+No broken requirements found.
+
+COMMAND=python -B tests/run_suite.py --case test_dialog_agent.DialogTests.test_reply_order_replays_real_tomorrow_single_content_frame --timings --timeout 120
+EXIT=0
+RUNNER Python 3.14.10, deadline 120s
+RUNNER: loading tests
+RUNNER: discovered 1 cases
+TIMING_START test_dialog_agent.DialogTests.test_reply_order_replays_real_tomorrow_single_content_frame
+test_reply_order_replays_real_tomorrow_single_content_frame (test_dialog_agent.DialogTests.test_reply_order_replays_real_tomorrow_single_content_frame) ... ok
+TIMING_END test_dialog_agent.DialogTests.test_reply_order_replays_real_tomorrow_single_content_frame seconds=8.090
+
+----------------------------------------------------------------------
+Ran 1 test in 8.090s
+
+OK

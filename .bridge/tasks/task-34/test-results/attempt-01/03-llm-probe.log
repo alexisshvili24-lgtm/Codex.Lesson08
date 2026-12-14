@@ -1,0 +1,792 @@
+PRE_ISOLATION=True PYTHON=True PINS=True PIP_CHECK=True
+ISOLATED=True
+Python 3.14.10
+PINNED_RUNTIME=PASS
+No broken requirements found.
+
+COMMAND=python -B tests/run_suite.py --case test_llm_probe --timings --timeout 120
+EXIT=1
+RUNNER Python 3.14.10, deadline 120s
+RUNNER: loading tests
+RUNNER: discovered 16 cases
+TIMING_START test_llm_probe.ProbeTests.test_explicit_consent_missing_key_and_origin
+test_explicit_consent_missing_key_and_origin (test_llm_probe.ProbeTests.test_explicit_consent_missing_key_and_origin) ... {"level": "CRITICAL", "code": "JOURNAL_UNAVAILABLE", "reason_type": "FileNotFoundError"}
+ERROR
+TIMING_END test_llm_probe.ProbeTests.test_explicit_consent_missing_key_and_origin seconds=0.033
+TIMING_START test_llm_probe.ProbeTests.test_explicit_http_error_even_broken_body_never_retries
+test_explicit_http_error_even_broken_body_never_retries (test_llm_probe.ProbeTests.test_explicit_http_error_even_broken_body_never_retries) ... {"level": "CRITICAL", "code": "JOURNAL_UNAVAILABLE", "reason_type": "FileNotFoundError"}
+ERROR
+TIMING_END test_llm_probe.ProbeTests.test_explicit_http_error_even_broken_body_never_retries seconds=0.020
+TIMING_START test_llm_probe.ProbeTests.test_final_http_audit_failure_does_not_emit_success
+test_final_http_audit_failure_does_not_emit_success (test_llm_probe.ProbeTests.test_final_http_audit_failure_does_not_emit_success) ... {"level": "CRITICAL", "code": "JOURNAL_UNAVAILABLE", "reason_type": "FileNotFoundError"}
+ERROR
+TIMING_END test_llm_probe.ProbeTests.test_final_http_audit_failure_does_not_emit_success seconds=0.019
+TIMING_START test_llm_probe.ProbeTests.test_forbidden_write_tool_never_executed
+test_forbidden_write_tool_never_executed (test_llm_probe.ProbeTests.test_forbidden_write_tool_never_executed) ... {"level": "CRITICAL", "code": "JOURNAL_UNAVAILABLE", "reason_type": "FileNotFoundError"}
+ERROR
+TIMING_END test_llm_probe.ProbeTests.test_forbidden_write_tool_never_executed seconds=0.020
+TIMING_START test_llm_probe.ProbeTests.test_invalid_json_does_not_retry_and_cost_is_preserved
+test_invalid_json_does_not_retry_and_cost_is_preserved (test_llm_probe.ProbeTests.test_invalid_json_does_not_retry_and_cost_is_preserved) ... {"level": "CRITICAL", "code": "JOURNAL_UNAVAILABLE", "reason_type": "FileNotFoundError"}
+ERROR
+TIMING_END test_llm_probe.ProbeTests.test_invalid_json_does_not_retry_and_cost_is_preserved seconds=0.021
+TIMING_START test_llm_probe.ProbeTests.test_key_deleted_between_calls_stops_second_paid_step
+test_key_deleted_between_calls_stops_second_paid_step (test_llm_probe.ProbeTests.test_key_deleted_between_calls_stops_second_paid_step) ... {"level": "CRITICAL", "code": "JOURNAL_UNAVAILABLE", "reason_type": "FileNotFoundError"}
+ERROR
+TIMING_END test_llm_probe.ProbeTests.test_key_deleted_between_calls_stops_second_paid_step seconds=0.017
+TIMING_START test_llm_probe.ProbeTests.test_missing_usage_is_unknown_not_free
+test_missing_usage_is_unknown_not_free (test_llm_probe.ProbeTests.test_missing_usage_is_unknown_not_free) ... {"level": "CRITICAL", "code": "JOURNAL_UNAVAILABLE", "reason_type": "FileNotFoundError"}
+ERROR
+TIMING_END test_llm_probe.ProbeTests.test_missing_usage_is_unknown_not_free seconds=0.023
+TIMING_START test_llm_probe.ProbeTests.test_partial_text_forwarded_before_provider_finishes
+test_partial_text_forwarded_before_provider_finishes (test_llm_probe.ProbeTests.test_partial_text_forwarded_before_provider_finishes) ... {"level": "CRITICAL", "code": "JOURNAL_UNAVAILABLE", "reason_type": "FileNotFoundError"}
+ERROR
+TIMING_END test_llm_probe.ProbeTests.test_partial_text_forwarded_before_provider_finishes seconds=0.018
+TIMING_START test_llm_probe.ProbeTests.test_prefix_and_exact_decimal_contract
+test_prefix_and_exact_decimal_contract (test_llm_probe.ProbeTests.test_prefix_and_exact_decimal_contract) ... ok
+TIMING_END test_llm_probe.ProbeTests.test_prefix_and_exact_decimal_contract seconds=0.023
+TIMING_START test_llm_probe.ProbeTests.test_real_mcp_streaming_json_and_exact_costs
+test_real_mcp_streaming_json_and_exact_costs (test_llm_probe.ProbeTests.test_real_mcp_streaming_json_and_exact_costs) ... {"level": "CRITICAL", "code": "JOURNAL_UNAVAILABLE", "reason_type": "FileNotFoundError"}
+ERROR
+TIMING_END test_llm_probe.ProbeTests.test_real_mcp_streaming_json_and_exact_costs seconds=0.023
+TIMING_START test_llm_probe.ProbeTests.test_replay_does_not_charge_again
+test_replay_does_not_charge_again (test_llm_probe.ProbeTests.test_replay_does_not_charge_again) ... {"level": "CRITICAL", "code": "JOURNAL_UNAVAILABLE", "reason_type": "FileNotFoundError"}
+ERROR
+TIMING_END test_llm_probe.ProbeTests.test_replay_does_not_charge_again seconds=0.018
+TIMING_START test_llm_probe.ProbeTests.test_second_transport_failure_stops
+test_second_transport_failure_stops (test_llm_probe.ProbeTests.test_second_transport_failure_stops) ... {"level": "CRITICAL", "code": "JOURNAL_UNAVAILABLE", "reason_type": "FileNotFoundError"}
+ERROR
+TIMING_END test_llm_probe.ProbeTests.test_second_transport_failure_stops seconds=0.017
+TIMING_START test_llm_probe.ProbeTests.test_secret_reflection_in_provider_metadata_is_not_returned
+test_secret_reflection_in_provider_metadata_is_not_returned (test_llm_probe.ProbeTests.test_secret_reflection_in_provider_metadata_is_not_returned) ... {"level": "CRITICAL", "code": "JOURNAL_UNAVAILABLE", "reason_type": "FileNotFoundError"}
+ERROR
+TIMING_END test_llm_probe.ProbeTests.test_secret_reflection_in_provider_metadata_is_not_returned seconds=0.016
+TIMING_START test_llm_probe.ProbeTests.test_single_chunk_does_not_prove_progressive_text
+test_single_chunk_does_not_prove_progressive_text (test_llm_probe.ProbeTests.test_single_chunk_does_not_prove_progressive_text) ... {"level": "CRITICAL", "code": "JOURNAL_UNAVAILABLE", "reason_type": "FileNotFoundError"}
+ERROR
+TIMING_END test_llm_probe.ProbeTests.test_single_chunk_does_not_prove_progressive_text seconds=0.019
+TIMING_START test_llm_probe.ProbeTests.test_task15_launch_and_fixed_endpoint_contract
+test_task15_launch_and_fixed_endpoint_contract (test_llm_probe.ProbeTests.test_task15_launch_and_fixed_endpoint_contract) ... ok
+TIMING_END test_llm_probe.ProbeTests.test_task15_launch_and_fixed_endpoint_contract seconds=0.013
+TIMING_START test_llm_probe.ProbeTests.test_transport_retry_is_one_separate_unknown_attempt
+test_transport_retry_is_one_separate_unknown_attempt (test_llm_probe.ProbeTests.test_transport_retry_is_one_separate_unknown_attempt) ... {"level": "CRITICAL", "code": "JOURNAL_UNAVAILABLE", "reason_type": "FileNotFoundError"}
+ERROR
+TIMING_END test_llm_probe.ProbeTests.test_transport_retry_is_one_separate_unknown_attempt seconds=0.019
+
+======================================================================
+ERROR: test_explicit_consent_missing_key_and_origin (test_llm_probe.ProbeTests.test_explicit_consent_missing_key_and_origin)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "WORKTREE\tests\test_backend.py", line 27, in run
+    asyncio.run(execute(), debug=False)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\base_events.py", line 720, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "WORKTREE\tests\test_backend.py", line 26, in execute
+    await asyncio.wait_for(test(self), timeout=30)
+  File "TEST_RUNTIME\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "WORKTREE\tests\test_llm_probe.py", line 226, in test_explicit_consent_missing_key_and_origin
+    async with self.app.router.lifespan_context(self.app):
+               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\main.py", line 349, in lifespan
+    database.initialize(context)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 121, in initialize
+    with self.connection(context, create=True) as conn:
+         ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "WORKTREE\backend\database.py", line 63, in connection
+    self.event(context, "connect", "started", request={"create": create},
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               next_action="open")
+               ^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 30, in event
+    self.journal.write(level=kwargs.pop("level", "INFO"), component="sql",
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       operation=kwargs.pop("operation", "sqlite"), step=step,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       context=context, result=result, **kwargs)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\journal.py", line 123, in write
+    raise self._fail(exc) from None
+backend.journal.JournalUnavailable: �� ������� �������� ��� ��������� ��������������� ������.
+
+======================================================================
+ERROR: test_explicit_http_error_even_broken_body_never_retries (test_llm_probe.ProbeTests.test_explicit_http_error_even_broken_body_never_retries)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "WORKTREE\tests\test_backend.py", line 27, in run
+    asyncio.run(execute(), debug=False)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\base_events.py", line 720, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "WORKTREE\tests\test_backend.py", line 26, in execute
+    await asyncio.wait_for(test(self), timeout=30)
+  File "TEST_RUNTIME\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "WORKTREE\tests\test_llm_probe.py", line 266, in test_explicit_http_error_even_broken_body_never_retries
+    async with self.app.router.lifespan_context(self.app):
+               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\main.py", line 349, in lifespan
+    database.initialize(context)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 121, in initialize
+    with self.connection(context, create=True) as conn:
+         ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "WORKTREE\backend\database.py", line 63, in connection
+    self.event(context, "connect", "started", request={"create": create},
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               next_action="open")
+               ^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 30, in event
+    self.journal.write(level=kwargs.pop("level", "INFO"), component="sql",
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       operation=kwargs.pop("operation", "sqlite"), step=step,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       context=context, result=result, **kwargs)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\journal.py", line 123, in write
+    raise self._fail(exc) from None
+backend.journal.JournalUnavailable: �� ������� �������� ��� ��������� ��������������� ������.
+
+======================================================================
+ERROR: test_final_http_audit_failure_does_not_emit_success (test_llm_probe.ProbeTests.test_final_http_audit_failure_does_not_emit_success)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "WORKTREE\tests\test_backend.py", line 27, in run
+    asyncio.run(execute(), debug=False)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\base_events.py", line 720, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "WORKTREE\tests\test_backend.py", line 26, in execute
+    await asyncio.wait_for(test(self), timeout=30)
+  File "TEST_RUNTIME\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "WORKTREE\tests\test_llm_probe.py", line 334, in test_final_http_audit_failure_does_not_emit_success
+    async with self.app.router.lifespan_context(self.app):
+               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\main.py", line 349, in lifespan
+    database.initialize(context)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 121, in initialize
+    with self.connection(context, create=True) as conn:
+         ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "WORKTREE\backend\database.py", line 63, in connection
+    self.event(context, "connect", "started", request={"create": create},
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               next_action="open")
+               ^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 30, in event
+    self.journal.write(level=kwargs.pop("level", "INFO"), component="sql",
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       operation=kwargs.pop("operation", "sqlite"), step=step,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       context=context, result=result, **kwargs)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\journal.py", line 123, in write
+    raise self._fail(exc) from None
+backend.journal.JournalUnavailable: �� ������� �������� ��� ��������� ��������������� ������.
+
+======================================================================
+ERROR: test_forbidden_write_tool_never_executed (test_llm_probe.ProbeTests.test_forbidden_write_tool_never_executed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "WORKTREE\tests\test_backend.py", line 27, in run
+    asyncio.run(execute(), debug=False)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\base_events.py", line 720, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "WORKTREE\tests\test_backend.py", line 26, in execute
+    await asyncio.wait_for(test(self), timeout=30)
+  File "TEST_RUNTIME\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "WORKTREE\tests\test_llm_probe.py", line 284, in test_forbidden_write_tool_never_executed
+    async with self.app.router.lifespan_context(self.app):
+               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\main.py", line 349, in lifespan
+    database.initialize(context)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 121, in initialize
+    with self.connection(context, create=True) as conn:
+         ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "WORKTREE\backend\database.py", line 63, in connection
+    self.event(context, "connect", "started", request={"create": create},
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               next_action="open")
+               ^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 30, in event
+    self.journal.write(level=kwargs.pop("level", "INFO"), component="sql",
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       operation=kwargs.pop("operation", "sqlite"), step=step,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       context=context, result=result, **kwargs)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\journal.py", line 123, in write
+    raise self._fail(exc) from None
+backend.journal.JournalUnavailable: �� ������� �������� ��� ��������� ��������������� ������.
+
+======================================================================
+ERROR: test_invalid_json_does_not_retry_and_cost_is_preserved (test_llm_probe.ProbeTests.test_invalid_json_does_not_retry_and_cost_is_preserved)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "WORKTREE\tests\test_backend.py", line 27, in run
+    asyncio.run(execute(), debug=False)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\base_events.py", line 720, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "WORKTREE\tests\test_backend.py", line 26, in execute
+    await asyncio.wait_for(test(self), timeout=30)
+  File "TEST_RUNTIME\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "WORKTREE\tests\test_llm_probe.py", line 275, in test_invalid_json_does_not_retry_and_cost_is_preserved
+    async with self.app.router.lifespan_context(self.app):
+               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\main.py", line 349, in lifespan
+    database.initialize(context)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 121, in initialize
+    with self.connection(context, create=True) as conn:
+         ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "WORKTREE\backend\database.py", line 63, in connection
+    self.event(context, "connect", "started", request={"create": create},
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               next_action="open")
+               ^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 30, in event
+    self.journal.write(level=kwargs.pop("level", "INFO"), component="sql",
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       operation=kwargs.pop("operation", "sqlite"), step=step,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       context=context, result=result, **kwargs)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\journal.py", line 123, in write
+    raise self._fail(exc) from None
+backend.journal.JournalUnavailable: �� ������� �������� ��� ��������� ��������������� ������.
+
+======================================================================
+ERROR: test_key_deleted_between_calls_stops_second_paid_step (test_llm_probe.ProbeTests.test_key_deleted_between_calls_stops_second_paid_step)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "WORKTREE\tests\test_backend.py", line 27, in run
+    asyncio.run(execute(), debug=False)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\base_events.py", line 720, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "WORKTREE\tests\test_backend.py", line 26, in execute
+    await asyncio.wait_for(test(self), timeout=30)
+  File "TEST_RUNTIME\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "WORKTREE\tests\test_llm_probe.py", line 315, in test_key_deleted_between_calls_stops_second_paid_step
+    async with self.app.router.lifespan_context(self.app):
+               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\main.py", line 349, in lifespan
+    database.initialize(context)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 121, in initialize
+    with self.connection(context, create=True) as conn:
+         ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "WORKTREE\backend\database.py", line 63, in connection
+    self.event(context, "connect", "started", request={"create": create},
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               next_action="open")
+               ^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 30, in event
+    self.journal.write(level=kwargs.pop("level", "INFO"), component="sql",
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       operation=kwargs.pop("operation", "sqlite"), step=step,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       context=context, result=result, **kwargs)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\journal.py", line 123, in write
+    raise self._fail(exc) from None
+backend.journal.JournalUnavailable: �� ������� �������� ��� ��������� ��������������� ������.
+
+======================================================================
+ERROR: test_missing_usage_is_unknown_not_free (test_llm_probe.ProbeTests.test_missing_usage_is_unknown_not_free)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "WORKTREE\tests\test_backend.py", line 27, in run
+    asyncio.run(execute(), debug=False)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\base_events.py", line 720, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "WORKTREE\tests\test_backend.py", line 26, in execute
+    await asyncio.wait_for(test(self), timeout=30)
+  File "TEST_RUNTIME\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "WORKTREE\tests\test_llm_probe.py", line 324, in test_missing_usage_is_unknown_not_free
+    async with self.app.router.lifespan_context(self.app):
+               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\main.py", line 349, in lifespan
+    database.initialize(context)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 121, in initialize
+    with self.connection(context, create=True) as conn:
+         ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "WORKTREE\backend\database.py", line 63, in connection
+    self.event(context, "connect", "started", request={"create": create},
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               next_action="open")
+               ^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 30, in event
+    self.journal.write(level=kwargs.pop("level", "INFO"), component="sql",
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       operation=kwargs.pop("operation", "sqlite"), step=step,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       context=context, result=result, **kwargs)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\journal.py", line 123, in write
+    raise self._fail(exc) from None
+backend.journal.JournalUnavailable: �� ������� �������� ��� ��������� ��������������� ������.
+
+======================================================================
+ERROR: test_partial_text_forwarded_before_provider_finishes (test_llm_probe.ProbeTests.test_partial_text_forwarded_before_provider_finishes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "WORKTREE\tests\test_backend.py", line 27, in run
+    asyncio.run(execute(), debug=False)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\base_events.py", line 720, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "WORKTREE\tests\test_backend.py", line 26, in execute
+    await asyncio.wait_for(test(self), timeout=30)
+  File "TEST_RUNTIME\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "WORKTREE\tests\test_llm_probe.py", line 187, in test_partial_text_forwarded_before_provider_finishes
+    async with self.app.router.lifespan_context(self.app):
+               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\main.py", line 349, in lifespan
+    database.initialize(context)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 121, in initialize
+    with self.connection(context, create=True) as conn:
+         ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "WORKTREE\backend\database.py", line 63, in connection
+    self.event(context, "connect", "started", request={"create": create},
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               next_action="open")
+               ^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 30, in event
+    self.journal.write(level=kwargs.pop("level", "INFO"), component="sql",
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       operation=kwargs.pop("operation", "sqlite"), step=step,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       context=context, result=result, **kwargs)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\journal.py", line 123, in write
+    raise self._fail(exc) from None
+backend.journal.JournalUnavailable: �� ������� �������� ��� ��������� ��������������� ������.
+
+======================================================================
+ERROR: test_real_mcp_streaming_json_and_exact_costs (test_llm_probe.ProbeTests.test_real_mcp_streaming_json_and_exact_costs)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "WORKTREE\tests\test_backend.py", line 27, in run
+    asyncio.run(execute(), debug=False)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\base_events.py", line 720, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "WORKTREE\tests\test_backend.py", line 26, in execute
+    await asyncio.wait_for(test(self), timeout=30)
+  File "TEST_RUNTIME\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "WORKTREE\tests\test_llm_probe.py", line 152, in test_real_mcp_streaming_json_and_exact_costs
+    async with self.app.router.lifespan_context(self.app):
+               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\main.py", line 349, in lifespan
+    database.initialize(context)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 121, in initialize
+    with self.connection(context, create=True) as conn:
+         ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "WORKTREE\backend\database.py", line 63, in connection
+    self.event(context, "connect", "started", request={"create": create},
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               next_action="open")
+               ^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 30, in event
+    self.journal.write(level=kwargs.pop("level", "INFO"), component="sql",
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       operation=kwargs.pop("operation", "sqlite"), step=step,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       context=context, result=result, **kwargs)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\journal.py", line 123, in write
+    raise self._fail(exc) from None
+backend.journal.JournalUnavailable: �� ������� �������� ��� ��������� ��������������� ������.
+
+======================================================================
+ERROR: test_replay_does_not_charge_again (test_llm_probe.ProbeTests.test_replay_does_not_charge_again)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "WORKTREE\tests\test_backend.py", line 27, in run
+    asyncio.run(execute(), debug=False)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\base_events.py", line 720, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "WORKTREE\tests\test_backend.py", line 26, in execute
+    await asyncio.wait_for(test(self), timeout=30)
+  File "TEST_RUNTIME\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "WORKTREE\tests\test_llm_probe.py", line 304, in test_replay_does_not_charge_again
+    async with self.app.router.lifespan_context(self.app):
+               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\main.py", line 349, in lifespan
+    database.initialize(context)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 121, in initialize
+    with self.connection(context, create=True) as conn:
+         ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "WORKTREE\backend\database.py", line 63, in connection
+    self.event(context, "connect", "started", request={"create": create},
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               next_action="open")
+               ^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 30, in event
+    self.journal.write(level=kwargs.pop("level", "INFO"), component="sql",
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       operation=kwargs.pop("operation", "sqlite"), step=step,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       context=context, result=result, **kwargs)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\journal.py", line 123, in write
+    raise self._fail(exc) from None
+backend.journal.JournalUnavailable: �� ������� �������� ��� ��������� ��������������� ������.
+
+======================================================================
+ERROR: test_second_transport_failure_stops (test_llm_probe.ProbeTests.test_second_transport_failure_stops)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "WORKTREE\tests\test_backend.py", line 27, in run
+    asyncio.run(execute(), debug=False)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\base_events.py", line 720, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "WORKTREE\tests\test_backend.py", line 26, in execute
+    await asyncio.wait_for(test(self), timeout=30)
+  File "TEST_RUNTIME\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "WORKTREE\tests\test_llm_probe.py", line 257, in test_second_transport_failure_stops
+    async with self.app.router.lifespan_context(self.app):
+               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\main.py", line 349, in lifespan
+    database.initialize(context)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 121, in initialize
+    with self.connection(context, create=True) as conn:
+         ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "WORKTREE\backend\database.py", line 63, in connection
+    self.event(context, "connect", "started", request={"create": create},
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               next_action="open")
+               ^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 30, in event
+    self.journal.write(level=kwargs.pop("level", "INFO"), component="sql",
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       operation=kwargs.pop("operation", "sqlite"), step=step,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       context=context, result=result, **kwargs)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\journal.py", line 123, in write
+    raise self._fail(exc) from None
+backend.journal.JournalUnavailable: �� ������� �������� ��� ��������� ��������������� ������.
+
+======================================================================
+ERROR: test_secret_reflection_in_provider_metadata_is_not_returned (test_llm_probe.ProbeTests.test_secret_reflection_in_provider_metadata_is_not_returned)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "WORKTREE\tests\test_backend.py", line 27, in run
+    asyncio.run(execute(), debug=False)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\base_events.py", line 720, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "WORKTREE\tests\test_backend.py", line 26, in execute
+    await asyncio.wait_for(test(self), timeout=30)
+  File "TEST_RUNTIME\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "WORKTREE\tests\test_llm_probe.py", line 353, in test_secret_reflection_in_provider_metadata_is_not_returned
+    async with self.app.router.lifespan_context(self.app):
+               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\main.py", line 349, in lifespan
+    database.initialize(context)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 121, in initialize
+    with self.connection(context, create=True) as conn:
+         ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "WORKTREE\backend\database.py", line 63, in connection
+    self.event(context, "connect", "started", request={"create": create},
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               next_action="open")
+               ^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 30, in event
+    self.journal.write(level=kwargs.pop("level", "INFO"), component="sql",
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       operation=kwargs.pop("operation", "sqlite"), step=step,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       context=context, result=result, **kwargs)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\journal.py", line 123, in write
+    raise self._fail(exc) from None
+backend.journal.JournalUnavailable: �� ������� �������� ��� ��������� ��������������� ������.
+
+======================================================================
+ERROR: test_single_chunk_does_not_prove_progressive_text (test_llm_probe.ProbeTests.test_single_chunk_does_not_prove_progressive_text)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "WORKTREE\tests\test_backend.py", line 27, in run
+    asyncio.run(execute(), debug=False)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\base_events.py", line 720, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "WORKTREE\tests\test_backend.py", line 26, in execute
+    await asyncio.wait_for(test(self), timeout=30)
+  File "TEST_RUNTIME\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "WORKTREE\tests\test_llm_probe.py", line 295, in test_single_chunk_does_not_prove_progressive_text
+    async with self.app.router.lifespan_context(self.app):
+               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\main.py", line 349, in lifespan
+    database.initialize(context)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 121, in initialize
+    with self.connection(context, create=True) as conn:
+         ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "WORKTREE\backend\database.py", line 63, in connection
+    self.event(context, "connect", "started", request={"create": create},
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               next_action="open")
+               ^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 30, in event
+    self.journal.write(level=kwargs.pop("level", "INFO"), component="sql",
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       operation=kwargs.pop("operation", "sqlite"), step=step,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       context=context, result=result, **kwargs)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\journal.py", line 123, in write
+    raise self._fail(exc) from None
+backend.journal.JournalUnavailable: �� ������� �������� ��� ��������� ��������������� ������.
+
+======================================================================
+ERROR: test_transport_retry_is_one_separate_unknown_attempt (test_llm_probe.ProbeTests.test_transport_retry_is_one_separate_unknown_attempt)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "WORKTREE\tests\test_backend.py", line 27, in run
+    asyncio.run(execute(), debug=False)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\asyncio\base_events.py", line 720, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "WORKTREE\tests\test_backend.py", line 26, in execute
+    await asyncio.wait_for(test(self), timeout=30)
+  File "TEST_RUNTIME\Python314\Lib\asyncio\tasks.py", line 486, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "WORKTREE\tests\test_llm_probe.py", line 243, in test_transport_retry_is_one_separate_unknown_attempt
+    async with self.app.router.lifespan_context(self.app):
+               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\main.py", line 349, in lifespan
+    database.initialize(context)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 121, in initialize
+    with self.connection(context, create=True) as conn:
+         ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "TEST_RUNTIME\Python314\Lib\contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "WORKTREE\backend\database.py", line 63, in connection
+    self.event(context, "connect", "started", request={"create": create},
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               next_action="open")
+               ^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\database.py", line 30, in event
+    self.journal.write(level=kwargs.pop("level", "INFO"), component="sql",
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       operation=kwargs.pop("operation", "sqlite"), step=step,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                       context=context, result=result, **kwargs)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "WORKTREE\backend\journal.py", line 123, in write
+    raise self._fail(exc) from None
+backend.journal.JournalUnavailable: �� ������� �������� ��� ��������� ��������������� ������.
+
+----------------------------------------------------------------------
+Ran 16 tests in 0.320s
+
+FAILED (errors=14)
