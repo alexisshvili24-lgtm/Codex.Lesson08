@@ -1,0 +1,10 @@
+Task-43, attempt 01.
+HEAD d65add6c180933c2b88f32da726c0bf2580f0355; ancestry base/source exit 0; status, diff HEAD, cached and protected diff empty.
+Rules SHA256 match. run.json task/branch/worktree 43; launch/stop inherited from task-42; backend/__main__.py exists.
+Python 3.14.10, SQLite 3.50.4, isolated TEMP, pins PASS, pip check PASS.
+python -B -m unittest discover -s tests -p test_*.py -v
+Exit 1. Stopwatch 728.1056931s. Ran 193 tests in 716.963s; failures=1.
+test_static_ui.test_scope_and_tokens: self.assertEqual(self.js.count("fetch("), 9) at test_static_ui.py:46; actual 10, expected 9.
+Task-43 stop, deadline, financial and write regression tests passed in discovery.
+Both UI builders exit 0; Node 33/33 PASS, exit 0. DOM model only. Stop exact generation passed.
+Real browser/provider/voice reserved for owner acceptance; no real calls. Historical browser timeouts not new attempts.

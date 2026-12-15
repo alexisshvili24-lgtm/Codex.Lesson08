@@ -1,0 +1,85 @@
+{
+  "episode": {
+    "at": "2026-12-15T18:53:43.948913+00:00",
+    "episode_id": "c9685858-576f-4d7b-8b8f-5d7c72ca3ed1",
+    "facts": {
+      "actions_taken": [],
+      "actual": {
+        "diagnostic": null,
+        "findings": 1,
+        "last_confirmed_step": "TESTER_RESULT_VALIDATED"
+      },
+      "attempt_id": "0b84d0ef-debe-4a40-9c53-6f8cb99d4e14",
+      "cause": null,
+      "code": "PARTIAL_REPORT",
+      "component": "managed_git",
+      "consequences": [
+        "Доказательства неполны. Оценка не подтверждена."
+      ],
+      "continuation": "SAFE",
+      "delivery_id": null,
+      "dispatch_id": "34be8af8-4b89-4148-9a12-439498f12093",
+      "expected": "PINNED_WORKTREE_AND_DECLARED_REPORTS",
+      "level": "WARN",
+      "objects": [
+        {
+          "diagnostic": "Reserved for owner manual acceptance by task; no real calls.",
+          "name": "Real browser and provider",
+          "status": "NOT_EXECUTED"
+        }
+      ],
+      "operation": "report_validation",
+      "pr": 43,
+      "project_id": "project-05578ecb1c17",
+      "recovery": "Сверить причины TESTER и решить, нужны ли проверки.",
+      "result_reliability": "INCOMPLETE",
+      "run_id": "7b1ec167-948b-40ac-9004-2920a352f941",
+      "symptom": "Не выполнялись перечисленные проверки."
+    },
+    "kind": "PROBLEM",
+    "links": [
+      "da1bdc65-be00-412f-9a8e-49c576272ca9"
+    ],
+    "occurrence_id": "542f4e57891b4443197a2873f6901822a2ad6d941cb0f8df1500da1672b68b37",
+    "ordinal": 47,
+    "project_id": "project-05578ecb1c17"
+  },
+  "events": [
+    {
+      "at": "2026-12-15T18:53:43.948913+00:00",
+      "attempt": "2097c49c7f0c4cb18e0dc265e9e92be7",
+      "authorized": null,
+      "category": "WARNING",
+      "details": {
+        "bytes": 275,
+        "component": "managed",
+        "data": {
+          "findings": [
+            {
+              "diagnostic": "Reserved for owner manual acceptance by task; no real calls.",
+              "name": "Real browser and provider",
+              "status": "NOT_EXECUTED"
+            }
+          ]
+        },
+        "level": "WARN",
+        "operation_id": "2097c49c7f0c4cb18e0dc265e9e92be7",
+        "schema": 1,
+        "sha256": "6417b39ed316d19091d7d9d720108d01839d6453359805684b9103cd2817bc36",
+        "version": "V0.3"
+      },
+      "elapsed_ms": null,
+      "event": "MANAGED_REPORT_DIAGNOSTIC",
+      "event_uid": "da1bdc65-be00-412f-9a8e-49c576272ca9",
+      "http_status": null,
+      "id": 51093,
+      "operation": "advance",
+      "project": "project-05578ecb1c17",
+      "reason": "PARTIAL_REPORT",
+      "related_attempt": "0b84d0ef-debe-4a40-9c53-6f8cb99d4e14",
+      "stage": "inventory"
+    }
+  ],
+  "missing_event_ids": [],
+  "schema": "cbm-diagnostic-episode/1"
+}
