@@ -56,6 +56,20 @@ class MemorySource:
         return self.keys[instance_id]
 
 
+class SyntheticKeyMetadata:
+    """Injected metadata transport: never makes a real network request."""
+    def __init__(self):
+        self.calls=[]
+        self.usage=Decimal("12.345678901")
+        self.failure=None
+
+    def __call__(self,key):
+        self.calls.append(key)
+        if self.failure is not None:
+            raise self.failure
+        return {"usage":self.usage}
+
+
 class SettingsTests(unittest.TestCase):
     def setUp(self):
         tmp=TemporaryDirectory()
@@ -151,7 +165,7 @@ class SettingsTests(unittest.TestCase):
             self.assertEqual(self.good(await self.api(app=app))["key_state"],"configured")
             result=self.good(await self.api("/api/settings/check","POST",{},app=app))
             self.assertEqual(result["key_usage_rub"],"12.345678901")
-        self.assertEqual(self.calls,[KEY_A])
+        self.assertEqual(self.calls,[KEY_A,KEY_A,KEY_A])
         self.assert_no_secrets()
 
     @bounded_async
@@ -171,7 +185,7 @@ class SettingsTests(unittest.TestCase):
             self.bad(await self.api("/api/settings/check","POST",{}),409,"KEY_MISSING")
             await self.save()
             self.assertEqual(self.query("SELECT key_id FROM settings")[0]["key_id"],first["key_id"])
-        self.assertEqual(self.calls,[])
+        self.assertEqual(self.calls,[KEY_A,KEY_A,KEY_B,KEY_A])
         self.assert_no_secrets()
 
     @bounded_async
@@ -190,7 +204,7 @@ class SettingsTests(unittest.TestCase):
             self.assertEqual(self.query("SELECT key_id,key_cipher FROM settings"),first)
             # Explicit removal still possible even if decryption is unavailable.
             self.assertEqual(self.good(await self.api("/api/settings/key","DELETE"))["key_state"],"absent")
-        self.assertEqual(self.calls,[])
+        self.assertEqual(self.calls,[KEY_A])
         self.assert_no_secrets()
 
     @bounded_async
@@ -205,7 +219,7 @@ class SettingsTests(unittest.TestCase):
             self.assertEqual(self.query("SELECT key_cipher FROM settings")[0]["key_cipher"],row["key_cipher"])
             self.vault.keys[row["instance_id"]]=original
             self.assertEqual(self.good(await self.api())["key_state"],"configured")
-        self.assertEqual(self.calls,[])
+        self.assertEqual(self.calls,[KEY_A,KEY_A])
         self.assert_no_secrets()
 
     @bounded_async
@@ -236,7 +250,7 @@ class SettingsTests(unittest.TestCase):
             self.bad(await self.api("/api/settings/check","POST"),422,"INVALID_INPUT")
             self.bad(await self.api("/api/settings/key","DELETE",headers=headers),403,"ORIGIN_REJECTED")
             self.assertEqual(self.good(await self.api())["key_state"],"configured")
-        self.assertEqual(self.calls,[])
+        self.assertEqual(self.calls,[KEY_A,KEY_A])
 
     @bounded_async
     async def test_model_selection_persisted_and_strict_allowlist(self):
@@ -292,7 +306,7 @@ class SettingsTests(unittest.TestCase):
             self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":6}])
             self.assertEqual(self.query("PRAGMA foreign_key_check"),[])
             self.assertEqual(self.query("PRAGMA quick_check"),[{"quick_check":"ok"}])
-        self.assertEqual(self.calls,[])
+        self.assertEqual(self.calls,[KEY_A,KEY_A,KEY_A])
 
     @bounded_async
     async def test_key_check_exact_usage_and_redacted_provider_metadata(self):
@@ -304,9 +318,9 @@ class SettingsTests(unittest.TestCase):
             self.assertEqual(self.query("SELECT key_usage_rub FROM settings"),[{"key_usage_rub":"12.345678901"}])
             self.assertEqual(self.query("SELECT count(*) AS n FROM usage_events"),[{"n":0}])
             self.assertEqual(self.good(await self.api())["key_usage_rub"],"12.345678901")
-        self.assertEqual(self.calls,[KEY_A])
+        self.assertEqual(self.calls,[KEY_A,KEY_A,KEY_A])
         events=[e for e in self.app.state.journal.read_events() if e["component"]=="provider"]
-        self.assertEqual([e["step"] for e in events],["request","response"])
+        self.assertEqual([e["step"] for e in events],["request","response"]*3)
         self.assertEqual(events[0]["operation_id"],events[1]["operation_id"])
         self.assertEqual(events[1]["response"]["metadata"]["usage_rub"],"12.345678901")
         self.assertEqual(events[1]["cost"]["cost_status"],"unknown")
@@ -332,7 +346,43 @@ class SettingsTests(unittest.TestCase):
                 n=len(self.calls)
                 self.bad(await self.api("/api/settings/check","POST",{}),502,code)
                 self.assertEqual(len(self.calls),n+1)
-                self.assertIsNone(self.good(await self.api())["key_usage_rub"])
+                stale=self.good(await self.api())
+                self.assertEqual(stale["key_usage_rub"],"12.345678901")
+                self.assertTrue(stale["key_usage_stale"])
+                self.assertTrue(stale["checked_at"])
+                self.assertEqual(len(self.calls),n+2)
+        self.assert_no_secrets()
+
+    @bounded_async
+    async def test_automatic_metadata_refresh_and_key_replacement(self):
+        async with self.app.router.lifespan_context(self.app):
+            saved=await self.save()
+            self.assertEqual(saved["key_usage_rub"],"12.345678901")
+            self.assertFalse(saved["key_usage_stale"])
+            self.provider_result={"usage":Decimal("12.655678901")}
+            opened=self.good(await self.api())
+            self.assertEqual(opened["key_usage_rub"],"12.655678901")
+            self.assertFalse(opened["key_usage_stale"])
+            self.provider_result=URLError("synthetic outage")
+            stale=self.good(await self.api())
+            self.assertEqual(stale["key_usage_rub"],opened["key_usage_rub"])
+            self.assertEqual(stale["checked_at"],opened["checked_at"])
+            self.assertTrue(stale["key_usage_stale"])
+            old_id=self.query("SELECT key_id FROM settings")[0]["key_id"]
+            changed=await self.save(KEY_B)
+            self.assertIsNone(changed["key_usage_rub"])
+            self.assertIsNone(changed["checked_at"])
+            self.assertTrue(changed["key_usage_stale"])
+            service=self.app.state.settings_service
+            n=len(self.calls)
+            self.assertIsNone(service.refresh_usage(Operation.new(),old_id))
+            self.assertEqual(len(self.calls),n)
+            self.provider_result={"usage":Decimal("0.31")}
+            restored=self.good(await self.api())
+            self.assertEqual(restored["key_usage_rub"],"0.31")
+            self.assertFalse(restored["key_usage_stale"])
+            self.assertEqual(self.query("SELECT count(*) AS n FROM usage_events"),[{"n":0}])
+        self.assertEqual(self.calls,[KEY_A,KEY_A,KEY_A,KEY_B,KEY_B])
         self.assert_no_secrets()
 
     @bounded_async
@@ -374,7 +424,7 @@ class SettingsTests(unittest.TestCase):
         app=self.create()
         async with app.router.lifespan_context(app):
             self.assertEqual(self.good(await self.api(app=app))["costs"]["llm"]["total_rub"],"0.00773456789")
-        self.assertEqual(self.calls,[])
+        self.assertEqual(self.calls,[KEY_A,KEY_A,KEY_A,KEY_B,KEY_B,KEY_A,KEY_A,KEY_A])
         self.assert_no_secrets()
 
     @bounded_async

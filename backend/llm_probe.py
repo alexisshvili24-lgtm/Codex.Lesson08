@@ -196,6 +196,8 @@ class CompatibilityProbe:
                             calls+=1
                             known=known and value["cost"]["cost_status"]=="actual"
                             yield encode("cost",phase="tool_call",**value)
+                        elif kind=="key_usage":
+                            yield encode("key_usage",**value)
                         elif kind=="reset":
                             yield encode("status",phase="retry",message=value["message"])
                         elif kind=="complete":
@@ -243,6 +245,8 @@ class CompatibilityProbe:
                             calls+=1
                             known=known and value["cost"]["cost_status"]=="actual"
                             yield encode("cost",phase="reply",**value)
+                        elif kind=="key_usage":
+                            yield encode("key_usage",**value)
                         elif kind=="reset":
                             shown=""
                             updates=0

@@ -492,7 +492,7 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
 
     @app.get("/api/settings")
     def get_settings(request: Request):
-        return settings_response(request,settings.snapshot)
+        return settings_response(request,settings.refresh_snapshot)
 
     @app.put("/api/settings/key")
     def save_key(data: KeyInput,request: Request):

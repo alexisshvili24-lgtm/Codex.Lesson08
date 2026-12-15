@@ -14,7 +14,7 @@ from backend.contracts import Operation
 from backend.main import create_app
 from backend.stt import URL, HISTORY_URL, MAX_AUDIO
 from test_backend import request, bounded_async
-from test_settings import MemorySource
+from test_settings import MemorySource, SyntheticKeyMetadata
 
 KEY = "synthetic-stt-fixture"
 AUDIO = b"\x1a\x45\xdf\xa3" + b"fixture-audio-not-real-media"
@@ -29,10 +29,11 @@ class STTTests(unittest.TestCase):
         self.cfg = Config(log_path=Path(tmp.name)/"events.jsonl", db_path=Path(tmp.name)/"db.sqlite3")
         self.vault = MemorySource()
         self.responses, self.histories, self.calls = [], [], []
+        self.metadata = SyntheticKeyMetadata()
         self.app = self.new_app()
 
     def new_app(self):
-        return create_app(self.cfg, secret_source=self.vault, stt_transport=self.io)
+        return create_app(self.cfg, secret_source=self.vault, stt_transport=self.io, provider_transport=self.metadata)
 
     @asynccontextmanager
     async def io(self, method, url, key, **kwargs):
@@ -100,6 +101,7 @@ class STTTests(unittest.TestCase):
             self.assertEqual((data["text"],data["fragment_id"]),("hello",fragment))
             self.assertEqual(data["cost"]["cost_rub"],"0.00123456789")
             self.assertEqual(data["dialog_cost"]["total_rub"],"0.00123456789")
+            self.assertEqual(self.metadata.calls,[KEY,KEY])
             self.assertEqual((await self.api("/api/dialogs/get","POST",{"dialog_id":ident}))["turns"],[])
         app=self.new_app()
         async with app.router.lifespan_context(app):

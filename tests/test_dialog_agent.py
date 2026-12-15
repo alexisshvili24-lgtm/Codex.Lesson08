@@ -22,7 +22,7 @@ from backend.main import create_app
 from backend.journal import JournalUnavailable
 from test_backend import bounded_async, request
 from test_llm_probe import Response, delta, usage, KEY, EXPECTED, JSON_HEADERS
-from test_settings import MemorySource
+from test_settings import MemorySource, SyntheticKeyMetadata
 
 NOW=datetime(2026,12,10,10,tzinfo=ZoneInfo("Asia/Yekaterinburg"))
 PATH="/api/dialogs/turn"
@@ -52,10 +52,11 @@ class DialogTests(unittest.TestCase):
         self.vault=MemorySource()
         self.responses=[]
         self.calls=[]
+        self.metadata=SyntheticKeyMetadata()
         self.app=self.new_app()
 
     def new_app(self):
-        app=create_app(self.cfg,secret_source=self.vault,llm_transport=self.transport)
+        app=create_app(self.cfg,secret_source=self.vault,llm_transport=self.transport,provider_transport=self.metadata)
         app.state.dialog_agent.store.now=lambda:NOW
         app.state.restaurant_mcp.tools.clock=lambda:NOW
         return app
@@ -126,6 +127,10 @@ class DialogTests(unittest.TestCase):
             self.assertEqual(len([e for e in events if e["type"]=="cost"]),2)
             self.assertGreaterEqual(len([e for e in events if e["type"]=="text"]),2)
             self.assertEqual([x["tool_choice"] for x in self.calls],["auto","none"])
+            self.assertEqual(self.metadata.calls,[KEY,KEY,KEY])
+            self.assertEqual(len(self.calls[1]["tools"]),1)
+            self.assertNotIn('"title":',json.dumps(self.calls[0]["tools"]))
+            self.assertLess(len(self.calls[1]["messages"][0]["content"]),len(self.calls[0]["messages"][0]["content"]))
             self.assertEqual(self.calls[1]["messages"][-1]["tool_call_id"],"call_dialog")
             self.assertEqual(json.loads(self.calls[1]["messages"][-1]["content"])["data"]["open_hour"],12)
             self.assertTrue(all(set(t["function"]["name"] for t in p["tools"])<=set(READ_TOOLS) for p in self.calls))
@@ -1110,9 +1115,10 @@ class DialogTests(unittest.TestCase):
             for state in (slots(guests=15),slots(guests=2)):
                 self.responses.append(Response(tool_frames("check_availability",{"action":"visit","slots":state})))
                 events=await self.turn(ident,"Хочу столик")
-                self.assertEqual(events[-1]["code"],"LLM_TOOL_REJECTED")
                 if state["guests"]==15:
-                    self.assertEqual(events[-1]["message"],CAPACITY_TEXT)
+                    self.assertEqual(self.result(events)["turns"][-1]["reply_text"],CAPACITY_TEXT)
+                else:
+                    self.assertEqual(events[-1]["code"],"LLM_TOOL_REJECTED")
             self.queue("info",slots(),"Непроверенные часы работы.")
             self.assertEqual((await self.turn(ident,"Какие часы работы?"))[-1]["code"],"LLM_TOOL_REQUIRED")
             self.assertFalse(any(x["component"]=="mcp" and x["operation"]=="tools/call" for x in self.app.state.journal.read_events()))
@@ -1157,6 +1163,72 @@ class DialogTests(unittest.TestCase):
                 self.assertEqual(actual[key],canonical[key])
             self.assertEqual(d["costs"]["count"],2)
 
+
+    @bounded_async
+    async def test_task40_real_oversize_other_single_turn(self):
+        tuesday=datetime(2026,12,15,9,54,tzinfo=ZoneInfo("Asia/Yekaterinburg"))
+        self.app.state.dialog_agent.store.now=lambda:tuesday
+        self.app.state.restaurant_mcp.tools.clock=lambda:tuesday
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            self.queue("other",slots(guests=15,weekday=3,duration_hours=5),
+                FACT_MARKER+" К сожалению, такой компанией я столик организовать не смогу.")
+            result=self.result(await self.turn(ident,"привет. хочу забронировать столик на четверг на 15 человек на пять часов вечером"))
+            self.assertEqual(result["slots"],slots(guests=15,weekday=3,day_offset=2,duration_hours=5))
+            self.assertEqual(result["turns"][-1]["reply_text"],CAPACITY_TEXT)
+            self.assertEqual(result["costs"]["count"],1)
+            self.assertIsNone(result["proposal"])
+            self.assertFalse(result["availability_checked"])
+            self.assertEqual(self.query("SELECT count(*) AS n FROM processed_operations"),[{"n":0}])
+            self.assertFalse(any(x["component"]=="mcp" and x["operation"]=="tools/call" for x in self.app.state.journal.read_events()))
+
+    @bounded_async
+    async def test_task40_other_preserves_slots_after_greeting_and_day(self):
+        tuesday=datetime(2026,12,15,9,55,tzinfo=ZoneInfo("Asia/Yekaterinburg"))
+        self.app.state.dialog_agent.store.now=lambda:tuesday
+        self.app.state.restaurant_mcp.tools.clock=lambda:tuesday
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            self.queue("other",slots(),"Здравствуйте! На какой день?")
+            self.result(await self.turn(ident,"привет"))
+            self.queue("visit",slots(weekday=3),FACT_MARKER+" Сколько гостей?")
+            day=self.result(await self.turn(ident,"четверг"))
+            self.assertEqual(day["slots"],slots(weekday=3,day_offset=2))
+            self.assertEqual(day["turns"][-1]["reply_text"],"Сколько гостей?")
+            self.queue("other",slots(guests=15,weekday=3),FACT_MARKER+" К сожалению, принять группу из 15 человек мы не сможем.")
+            after=self.result(await self.turn(ident,"15 человек"))
+            self.assertEqual(after["slots"],slots(guests=15,weekday=3,day_offset=2))
+            self.assertEqual(after["turns"][-1]["reply_text"],CAPACITY_TEXT)
+            self.assertEqual(len(self.calls),3)
+            self.assertFalse(any(x["component"]=="mcp" and x["operation"]=="tools/call" for x in self.app.state.journal.read_events()))
+            self.assertIsNone(after["proposal"])
+            self.assertIsNone(after["reservation"])
+
+    @bounded_async
+    async def test_task40_metadata_failure_does_not_fail_paid_reply(self):
+        from urllib.error import URLError
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            self.metadata.failure=URLError("synthetic metadata failure")
+            ident=(await self.create())["id"]
+            self.queue("visit",slots(),"На какой день?")
+            result=self.result(await self.turn(ident,"Хочу столик"))
+            self.assertEqual(result["costs"]["count"],1)
+            self.assertEqual(result["turns"][-1]["reply_text"],"На какой день?")
+            self.assertEqual(len(self.calls),1)
+            self.assertEqual(self.metadata.calls,[KEY,KEY])
+            snap=self.app.state.settings_service.snapshot(Operation.new())
+            self.assertTrue(snap["key_usage_stale"])
+            self.assertEqual(snap["key_usage_rub"],"12.345678901")
+            self.metadata.failure=None
+            self.metadata.usage=__import__("decimal").Decimal("13.01")
+            opened=await self.good("/api/settings")
+            self.assertFalse(opened["key_usage_stale"])
+            self.assertEqual(opened["key_usage_rub"],"13.01")
+            self.assertEqual(opened["costs"]["llm"]["count"],1)
+
     def test_strict_slots_and_future_day_contract(self):
         from pydantic import ValidationError
         with self.assertRaises(ValidationError):
@@ -1181,6 +1253,8 @@ class DialogTests(unittest.TestCase):
         old38=json.loads((ROOT/".bridge/tasks/task-38/run.json").read_text(encoding="utf-8"))
         new39=json.loads((ROOT/".bridge/tasks/task-39/run.json").read_text(encoding="utf-8"))
         self.assertEqual(new39,{**old38,"task":39,"branch":"bridge/task-39","worktree":"task-39"})
+        new40=json.loads((ROOT/".bridge/tasks/task-40/run.json").read_text(encoding="utf-8"))
+        self.assertEqual(new40,{**new39,"task":40,"branch":"bridge/task-40","worktree":"task-40"})
 
 
 if __name__=="__main__":

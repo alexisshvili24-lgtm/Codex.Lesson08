@@ -20,7 +20,7 @@ from backend.main import create_app
 from backend.settings import LLM, STT, TTS, ModelInput, SettingsError
 from backend.tts import PolzaTTS, TTSError, CANDIDATE_VOICES, payload_for, URL
 from test_backend import bounded_async
-from test_settings import MemorySource
+from test_settings import MemorySource, SyntheticKeyMetadata
 
 KEY = "synthetic-voice-fixture"
 AUDIO = b"ID3" + b"synthetic-output-not-a-real-recording"
@@ -35,7 +35,8 @@ class TTSTests(unittest.TestCase):
         self.cfg = Config(log_path=Path(tmp.name)/"events.jsonl", db_path=Path(tmp.name)/"db.sqlite3")
         self.vault = MemorySource()
         self.responses, self.calls = [], []
-        self.app = create_app(self.cfg, secret_source=self.vault)
+        self.metadata = SyntheticKeyMetadata()
+        self.app = create_app(self.cfg, secret_source=self.vault, provider_transport=self.metadata)
 
     def adapter(self, app=None):
         app = app or self.app
@@ -105,6 +106,7 @@ class TTSTests(unittest.TestCase):
                 self.responses.append(self.response(selection))
                 result=await self.adapter().run(ctx,voice)
                 self.assertEqual(self.calls[-1],{"model":TTS[selection],"voice":voice,"input":REPLY,"response_format":"mp3"})
+                self.assertEqual(self.metadata.calls,[KEY]*(1+len(self.calls)))
                 self.assertEqual((result.model,result.voice,result.mime,result.audio),(TTS[selection],voice,"audio/mpeg",AUDIO))
                 self.assertEqual(result.cost.cost_rub,Decimal("0.00123456789"))
                 self.assertEqual(result.dialog_cost["total_rub"],"0.00123456789")
@@ -220,7 +222,7 @@ class TTSTests(unittest.TestCase):
             ctx=self.completed()
             self.responses.append(self.response())
             await self.adapter().run(ctx,"alloy")
-        app=create_app(self.cfg,secret_source=self.vault)
+        app=create_app(self.cfg,secret_source=self.vault,provider_transport=self.metadata)
         async with app.router.lifespan_context(app):
             with self.assertRaises(TTSError) as exc:
                 await self.adapter(app).run(ctx,"alloy")

@@ -36,8 +36,12 @@ class StaticContract(unittest.TestCase):
         self.assertEqual(set(p.assets), {"styles.css", "app.js"})
         self.assertIn("Учебный агент · этап 10",self.html)
         self.assertNotIn("Учебный агент · этап 5",self.html)
-        for x in ("chat", "prompt", "settings", "new-chat", "booking", "schedule", "cost", "mic", "send", "start-session", "end-session", "tts", "voice"):
+        for x in ("chat", "prompt", "settings", "new-chat", "booking", "schedule", "cost", "mic", "send", "tts", "voice"):
             self.assertIn(x, p.ids)
+        for x in ("start-session","end-session","session-state"):
+            self.assertNotIn(x,p.ids)
+        self.assertNotIn("Начать сеанс",self.html)
+        self.assertNotIn("Завершить сеанс",self.html)
     def test_scope_and_tokens(self):
         self.assertEqual(self.js.count("fetch("), 9)
         self.assertIn('fetch("/api/settings/journal/clear"',self.js)

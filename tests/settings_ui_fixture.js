@@ -7,7 +7,7 @@
  const key="synthetic-ui-fixture-key";
  const replacement="synthetic-ui-replacement-key";
  const initial=()=>({
-  provider:"polza",key_state:"absent",key_mask:null,key_usage_rub:null,checked_at:null,
+  provider:"polza",key_state:"absent",key_mask:null,key_usage_rub:null,checked_at:null,key_usage_stale:true,
   models:{stt:"ai-sage/gigaam-v3",llm:"deepseek/deepseek-v4.1-flash",tts:"off",voice:null},
   costs:Object.fromEntries(["stt","llm","tts"].map(role=>[role,{total_rub:role==="tts"?"0":null,unknown_count:0,estimated_rub:"0"}])),
   catalog:{tts:[{id:"off",voices:[],voices_verified:false},{id:"flash",voices:["alloy"],voices_verified:false},
@@ -22,6 +22,12 @@
  let prompt="Первоначальный учебный промпт",releaseTurn=null,failTurn=false,turnKeyError=null,bookingFlow=false;
  let cancelReplyFailure=false,nextReservationId=21,lastTurnDialogId=null;
  let failCheck=false, failTransport=false, pending=null, holdCheck=false, failModels=false, probeConsent=true, releaseProbe=null;
+ let providerUsage="20.485";
+ function fakeMetadata(){
+  if(server.key_state!=="configured")return;
+  if(failCheck||failTransport){server.key_usage_stale=true;return;}
+  Object.assign(server,{key_usage_rub:providerUsage,checked_at:"2026-12-10T18:41:19+05:00",key_usage_stale:false});
+ }
  let journalFail=false,journalRelease=null,journalHold=false,journalCleared=false,clearFail=false,clearConsent=false;
  // Deliberately replace microphone APIs before the real app runs.
  // A fixture never requests actual microphone permission or audio.
@@ -204,15 +210,18 @@
     },cancel:async()=>{},releaseLock:()=>{}
    })}};
   }
-  if(url==="/api/settings"&&method==="GET")return reply(true,server);
+  if(url==="/api/settings"&&method==="GET"){fakeMetadata();return reply(true,server);}
   if(url==="/api/settings/key"&&method==="PUT"){
    const supplied=JSON.parse(options.body).api_key;
    if(supplied!==key&&supplied!==replacement)throw Error("Unexpected synthetic key");
-   Object.assign(server,{key_state:"configured",key_mask:"••••••••",key_usage_rub:null,checked_at:null});
+   providerUsage=supplied===key?"20.485":"3.125";
+   Object.assign(server,{key_state:"configured",key_mask:"••••••••",key_usage_rub:null,checked_at:null,key_usage_stale:true});
+   for(const role of ["stt","llm","tts"])server.costs[role]=zero();
+   fakeMetadata();
    return reply(true,server);
   }
   if(url==="/api/settings/key"&&method==="DELETE"){
-   Object.assign(server,{key_state:"absent",key_mask:null,key_usage_rub:null,checked_at:null});
+   Object.assign(server,{key_state:"absent",key_mask:null,key_usage_rub:null,checked_at:null,key_usage_stale:true});
    return reply(true,server);
   }
   if(url==="/api/settings/models"&&method==="PUT"){
@@ -222,14 +231,13 @@
   }
   if(url==="/api/settings/check"&&method==="POST"){
    if(holdCheck){await new Promise(resolve=>{pending=resolve;});holdCheck=false;}
-   if(failTransport)throw Error("Synthetic transport failure");
+   if(failTransport){server.key_usage_stale=true;throw Error("Synthetic transport failure");}
    if(failCheck){
-    server.key_usage_rub=null;server.checked_at=null;
+    server.key_usage_stale=true;
     return reply(false,"Polza отклонила API-ключ.");
    }
    if(server.key_state!=="configured")return reply(false,"Ключ не настроен.");
-   Object.assign(server,{key_usage_rub:"20.485",checked_at:"2026-12-10T18:41:19+05:00"});
-   for(const role of ["stt","llm","tts"])server.costs[role].total_rub="0";
+   fakeMetadata();
    return reply(true,server);
   }
   if(url==="/api/settings/llm-probe"&&method==="POST"){
@@ -242,7 +250,10 @@
      switch(index++){
       case 0:return packet({type:"text",text:"Ресторан открыт"});
       case 1:await new Promise(resolve=>{releaseProbe=resolve;});return packet({type:"cost",cost:{cost_status:"actual",cost_rub:"0.02"},totals:{total_rub:"0.03",unknown_count:0,estimated_rub:"0"}});
-      case 2:return packet({type:"result",text:"Ресторан открыт с 12:00 до 24:00.",all_costs_actual:true,text_updates:2,calls:2});
+      case 2:
+       providerUsage="20.515";fakeMetadata();
+       return packet({type:"key_usage",key_usage_rub:server.key_usage_rub,checked_at:server.checked_at,key_usage_stale:false});
+      case 3:return packet({type:"result",text:"Ресторан открыт с 12:00 до 24:00.",all_costs_actual:true,text_updates:2,calls:2});
       default:return {done:true};
      }
     },cancel:async()=>{},releaseLock:()=>{}
@@ -306,7 +317,8 @@
    assert(count("/api/settings/key","PUT")===1,"save requested more than once");
    assert(el("api-key").value===""&&!el("check-key").disabled,"key not cleared or check blocked");
    visibleText("key-state","••••••••");status("settings-status","success");
-   assert(checks()===0,"saving must not check provider");
+   assert(checks()===0,"saving should not dispatch a second manual check");
+   visibleText("key-usage","20,49 ₽");status("connection-status","success");
   });
   await step("TTS draft is not reset by bubbled clicks",async()=>{
    const before=reads();
@@ -351,19 +363,21 @@
    status("models-status","error");assert(el("tts").value==="mai"&&server.models.tts==="flash","failed save lost draft");
    failModels=false;failCheck=true;el("check-key").click();await idle();
    status("connection-status","error");visibleText("connection-status","Polza отклонила");
-   assert(el("key-usage").textContent==="—"&&el("tts").value==="mai","failed check displayed stale spend or reset draft");
+   visibleText("key-usage","20,49 ₽");visibleText("usage-note","неактуальна");
+   assert(el("tts").value==="mai","failed check reset draft");
    el("model-note").click();await idle();status("connection-status","error");
    failCheck=false;el("check-key").click();await idle();status("connection-status","success");
    failTransport=true;el("check-key").click();await idle();status("connection-status","error");
-   assert(el("key-usage").textContent==="—","transport error kept stale spend");
+   visibleText("key-usage","20,49 ₽");visibleText("usage-note","неактуальна");
    el("save-models").click();await idle();status("models-status","success");status("connection-status","error");
-   assert(el("key-usage").textContent==="—","unrelated save restored stale spend");
+   visibleText("key-usage","20,49 ₽");visibleText("usage-note","неактуальна");
    failTransport=false;el("check-key").click();await idle();status("connection-status","success");
   });
   await step("replace/delete/re-add and navigation clears typed key",async()=>{
    input(replacement);el("save-key").click();await idle();
-   assert(el("api-key").value===""&&el("key-usage").textContent==="—","replacement kept old check/secret");
-   status("connection-status","idle");
+   assert(el("api-key").value==="","replacement retained secret");
+   visibleText("key-usage","3,13 ₽");
+   status("connection-status","success");
    const deleteBefore=count("/api/settings/key","DELETE"),confirmBefore=confirmations.length;
    keyConsent=false;el("delete-key").click();await idle();
    assert(count("/api/settings/key","DELETE")===deleteBefore,"declined key deletion sent request");
@@ -400,6 +414,7 @@
    assert(typeof releaseProbe==="function","partial output did not arrive before final");
    releaseProbe();releaseProbe=null;await idle();
    status("probe-status","success");visibleText("probe-text","24:00");visibleText("llm-usage","0,03 ₽");
+   visibleText("key-usage","20,52 ₽");
    assert(count("/api/settings/llm-probe","POST")===1&&checks()===checkBefore,"unexpected duplicate or key check");
    assert(el("tts").value===draft&&!el("llm-probe").disabled,"draft lost or controls blocked");
   });
@@ -672,11 +687,11 @@
   const submitDraft=async()=>{el("composer").dispatchEvent(new Event("submit",{bubbles:true}));await idle();};
   const tracksReleased=()=>streams.every(s=>s.track.stopped);
   const newVoiceDialog=async()=>{el("new-chat").click();await idle();return dialogs[0].id;};
-  await step("voice session and explicit microphone, two editable fragments and one text turn",async()=>{
+  await step("direct microphone, two editable fragments and one text turn",async()=>{
    const ident=await newVoiceDialog(),before=sttCalls.length,turnBefore=turnTexts.length,perm=permissionCount;
    assert(!el("mic").disabled&&el("send").disabled,"empty composer or mic wrong");
-   el("start-session").click();await idle();visibleText("session-state","активен");
-   assert(permissionCount===perm&&sttCalls.length===before,"starting session requested audio");
+   assert(!el("start-session")&&!el("end-session")&&!el("session-state"),"redundant session controls remain");
+   assert(permissionCount===perm&&sttCalls.length===before,"opening dialog requested audio");
    typeDraft("Мой текст");sttQueue=["первый фрагмент","второй фрагмент"];
    await micClick();assert(recorders.at(-1).state==="recording"&&!streams.at(-1).track.stopped,"capture did not begin");
    assert(sttCalls.length===before&&turnTexts.length===turnBefore,"record start made paid request");
@@ -694,7 +709,7 @@
    releaseTurn();releaseTurn=null;await idle();
    visibleText("messages","Исправленный первый второй фрагмент");visibleText("cost","0,05 ₽");
    assert(tracksReleased()&&el("message").value==="","audio/draft retained after send");
-   el("end-session").click();await idle();visibleText("session-state","Разговор завершён");
+   window.dispatchEvent(new Event("pagehide"));await idle();
    assert(!el("messages").textContent.includes("Мой текст первый фрагмент"),"uncorrected transcript became user turn");
   });
   await step("send during recording waits for recognition, including empty draft",async()=>{
@@ -746,11 +761,10 @@
    assert(el("message").value==="ручной текст"&&sttCalls.length===before&&turnTexts.length===turnBefore&&tracksReleased(),"local capture failure leaked or sent");
    assert(!el("send").disabled,"text fallback blocked");
   });
-  await step("end session and navigation discard unsent capture and stale permission",async()=>{
+  await step("pagehide and navigation discard unsent capture and stale permission",async()=>{
    await newVoiceDialog();const before=sttCalls.length,turnBefore=turnTexts.length;
-   typeDraft("черновик");await micClick();el("end-session").click();await idle();
-   assert(tracksReleased()&&sttCalls.length===before&&el("message").value==="черновик","ending session sent audio or lost draft");
-   visibleText("session-state","Разговор завершён");
+   typeDraft("черновик");await micClick();window.dispatchEvent(new Event("pagehide"));await idle();
+   assert(tracksReleased()&&sttCalls.length===before&&el("message").value==="черновик","pagehide sent audio or lost draft");
    await micClick();nav("settings").click();await idle();
    assert(tracksReleased()&&sttCalls.length===before&&!el("settings").hidden,"leaving chat failed to discard recording");
    selectFixtureDialog(dialogs[0].id);await idle();
@@ -761,7 +775,7 @@
    assert(tracksReleased()&&sttCalls.length===before&&turnTexts.length===turnBefore&&el("message").value==="другой диалог","late microphone permission escaped old session");
    assert(!el("mic").disabled,"late permission left controls blocked");
   });
-  await step("late STT after navigation or end cannot leak text or auto-send",async()=>{
+  await step("late STT after navigation or pagehide cannot leak text or auto-send",async()=>{
    const ident=await newVoiceDialog(),before=sttCalls.length,turnBefore=turnTexts.length;
    sttQueue=["старый голос"];holdStt=true;releaseStt=null;
    await micClick();await submitDraft();assert(typeof releaseStt==="function","STT not pending");
@@ -773,10 +787,10 @@
    assert(dialogs.find(d=>d.id===ident).turns.length===0,"old dialog turn created without consent");
    selectFixtureDialog(ident);await idle();visibleText("cost","0,02 ₽");
    sttQueue=["после завершения"];holdStt=true;releaseStt=null;
-   typeDraft("сохранённый ввод");await micClick();await submitDraft();el("end-session").click();await idle();
+   typeDraft("сохранённый ввод");await micClick();await submitDraft();window.dispatchEvent(new Event("pagehide"));await idle();
    holdStt=false;releaseStt();releaseStt=null;await idle();
    assert(el("message").value==="сохранённый ввод"&&turnTexts.length===turnBefore&&sttCalls.length===before+2,"ended session accepted stale text or auto-sent");
-   visibleText("session-state","Разговор завершён");
+   assert(tracksReleased(),"pagehide retained audio resources");
   });
   await step("overlength combined transcript is not truncated or sent; pagehide releases capture",async()=>{
    await newVoiceDialog();const before=sttCalls.length,turnBefore=turnTexts.length;

@@ -7,7 +7,7 @@
  let dialogs=[],activeDialog=null,view="chat",chatBusy=false,promptBusy=false,promptLoaded=false,scheduleRequest=0;
  const input=byId("message"),send=byId("send");
  const mic=byId("mic");
- const dictation={epoch:0,session:false,ended:false,capture:null,permission:null,pending:null};
+ const dictation={epoch:0,capture:null,permission:null,pending:null};
  const MAX_AUDIO=8*1024*1024,MAX_RECORD_MS=120000;
  const speech={pending:null,player:null};
  const recordTypes=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4","audio/webm","audio/ogg","audio/wav"];
@@ -389,13 +389,10 @@
   const waiting=c?.phase==="permission"||(p&&!pendingHere);
   const queued=(stopping&&c.submit)||(pendingHere&&p.submit);
   send.disabled=unavailable||speaking||!!waiting||!!queued||(!recording&&!stopping&&!pendingHere&&(!input.value.trim()||input.value.length>4000));
-  byId("start-session").disabled=unavailable||speaking||dictation.session||!!dictation.permission||!!p;
-  byId("end-session").disabled=unavailable||(!dictation.session&&!isCurrentSpeech());
   byId("speech-play").hidden=speech.player?.state!=="waiting";
   byId("speech-play").disabled=unavailable||speech.player?.state!=="waiting";
   byId("speech-stop").hidden=!isCurrentSpeech();
   byId("speech-stop").disabled=unavailable||!isCurrentSpeech();
-  byId("session-state").textContent=dictation.session?"Голосовой сеанс активен":dictation.ended?"Разговор завершён":"Голосовой сеанс не начат";
  }
  function stopTracks(stream){
   if(stream)for(const track of stream.getTracks())track.stop();
@@ -417,7 +414,7 @@
   chatControls();
  }
  function invalidateDictation(ended=false){
-  dictation.epoch++;dictation.session=false;dictation.ended=ended;
+  dictation.epoch++;
   releaseSpeech();
   if(dictation.capture){
    const c=dictation.capture;dictation.capture=null;releaseCapture(c);
@@ -439,7 +436,6 @@
   }
   const mime=typeof window.MediaRecorder.isTypeSupported==="function"?recordTypes.find(type=>window.MediaRecorder.isTypeSupported(type)):null;
   if(!mime){voiceMessage("error","Ошибка STT: браузер не поддерживает допустимый аудиоформат. Введите текст.");return;}
-  dictation.session=true;dictation.ended=false;
   const c={epoch:dictation.epoch,dialogId:activeDialog.id,phase:"permission",chunks:[],bytes:0,submit:false,stream:null,recorder:null};
   dictation.capture=c;dictation.permission=c;
   voiceMessage("pending","Ожидаю разрешения на микрофон…");chatControls();
@@ -564,16 +560,7 @@
   if(mic.disabled)return;
   if(dictation.capture?.phase==="recording")stopRecording();else startRecording();
  });
- byId("start-session").addEventListener("click",()=>{
-  if(byId("start-session").disabled)return;
-  dictation.session=true;dictation.ended=false;
-  voiceMessage("idle","Готов к вводу. Микрофон запускается отдельной кнопкой.");chatControls();
- });
- byId("end-session").addEventListener("click",()=>{
-  if(byId("end-session").disabled)return;
-  invalidateDictation(true);chatControls();
- });
- window.addEventListener?.("pagehide",()=>{invalidateDictation(true);chatControls();});
+  window.addEventListener?.("pagehide",()=>{invalidateDictation(true);chatControls();});
  byId("composer").addEventListener("submit",e=>{e.preventDefault();submitComposer();});
  let settingsData=null,settingsBusy=false;
  const settingsPaths={read:"/api/settings",key:"/api/settings/key",models:"/api/settings/models",check:"/api/settings/check"};
@@ -623,13 +610,21 @@
  }
  function checkedTime(value){return value.replace("T"," ")+" (время Екатеринбурга)";}
  function renderConnection(data){
-  if(data.key_state==="configured"&&data.checked_at){
+  if(data.key_state==="configured"&&data.key_usage_stale){
+   setStatus("connection-status","error","Не удалось подтвердить актуальность сведений Polza. Можно повторить проверку подключения.");
+  }else if(data.key_state==="configured"&&data.checked_at){
    setStatus("connection-status","success","API-ключ действителен по последней успешной проверке: "+checkedTime(data.checked_at)+". Проверка ключа не подтверждает совместимость моделей.");
   }else if(data.key_state==="unavailable"){
    setStatus("connection-status","error","Проверка недоступна: не удалось прочитать защищённый ключ.");
   }else{
    setStatus("connection-status","idle",data.key_state==="absent"?"Подключение не настроено.":"Подключение ещё не проверено.");
   }
+ }
+ function renderKeyUsage(data){
+  byId("key-usage").textContent=rub(data.key_usage_rub);
+  const known=data.key_usage_rub!==null&&data.key_usage_rub!==undefined&&data.checked_at;
+  const note=known?(data.key_usage_stale?"Последняя известная сумма (неактуальна), ":"Сведения Polza на ")+checkedTime(data.checked_at)+".":"Расход по ключу пока не подтверждён.";
+  byId("usage-note").textContent=note+" Общий расход по ключу может включать другие приложения. Суммы по моделям относятся только к этому приложению.";
  }
  function renderSettings(data,action){
   settingsData=data;
@@ -643,15 +638,16 @@
   if(action==="key"){setStatus("probe-status","idle","После изменения ключа требуется новая проверка совместимости.");byId("probe-text").textContent="";byId("probe-cost").textContent="";}
   // A different action must not make an unsuccessful key check look fresh.
   if(action!=="models"||byId("connection-status").dataset.state!=="error"){
-   byId("key-usage").textContent=rub(data.key_usage_rub);
-   byId("usage-note").textContent=data.checked_at?"Сведения Polza на "+checkedTime(data.checked_at)+". Общий расход по ключу может включать другие приложения. Суммы по моделям относятся только к этому приложению и сохранённым назначениям.":"Расход по ключу ещё не подтверждён. Нажмите «Проверить подключение». Суммы по моделям относятся только к этому приложению.";
+   renderKeyUsage(data);
   }
   for(const id of ["stt","llm","tts"])byId(id+"-usage").textContent=costLabel(data.costs[id]);
  }
  function checkFailed(message){
   setStatus("connection-status","error","Подключение не подтверждено: "+message);
-  byId("key-usage").textContent="—";
-  byId("usage-note").textContent="Проверка не подтверждена; прежняя сумма не считается актуальной.";
+  if(settingsData){
+   settingsData.key_usage_stale=true;
+   renderKeyUsage(settingsData);
+  }
  }
  async function settingsRequest(action,method="GET",body=undefined){
   if(settingsBusy||chatBusy||promptBusy)return false;
@@ -670,7 +666,7 @@
    }
    renderSettings(payload.data,action);
    if(action==="check"){
-    if(payload.data.key_state!=="configured"||!payload.data.checked_at){
+    if(payload.data.key_state!=="configured"||!payload.data.checked_at||payload.data.key_usage_stale){
      checkFailed("Сервер не подтвердил действительность ключа.");return false;
     }
     setStatus(statusId,"success","Подключение успешно. API-ключ действителен. Проверено: "+checkedTime(payload.data.checked_at)+". Проверка ключа не подтверждает совместимость моделей.");
@@ -680,7 +676,7 @@
     setStatus(statusId,"idle","Настройки загружены.");
     setStatus("models-status","idle","Отображаются сохранённые назначения.");
    }else{
-    setStatus(statusId,"success",method==="DELETE"?"API-ключ удалён.":"API-ключ сохранён. Для проверки нажмите «Проверить подключение».");
+    setStatus(statusId,"success",method==="DELETE"?"API-ключ удалён.":"API-ключ сохранён. Сведения о расходах обновляются автоматически.");
    }
    return true;
   }catch(error){
@@ -737,7 +733,10 @@
      settingsData.costs.llm=event.totals;
      byId("llm-usage").textContent=costLabel(event.totals);
      byId("probe-cost").textContent="Последняя попытка: "+(event.cost.cost_status==="actual"?rub(event.cost.cost_rub):"стоимость неизвестна")+
-      ". Всего по LLM в приложении: "+costLabel(event.totals)+". Общий расход по ключу обновляется отдельной проверкой подключения.";
+      ". Всего по LLM в приложении: "+costLabel(event.totals)+".";
+    }else if(event.type==="key_usage"){
+     Object.assign(settingsData,{key_usage_rub:event.key_usage_rub,checked_at:event.checked_at,key_usage_stale:event.key_usage_stale});
+     renderKeyUsage(settingsData);renderConnection(settingsData);
     }else if(event.type==="result"){
      terminal=true;
      byId("probe-text").textContent=event.text;

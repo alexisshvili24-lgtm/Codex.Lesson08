@@ -22,7 +22,7 @@ from backend.llm_stream import LLMError, URL, cost_from_usage, http_transport
 from backend.main import create_app
 from backend.settings import LLM
 from test_backend import bounded_async, request
-from test_settings import MemorySource
+from test_settings import MemorySource, SyntheticKeyMetadata
 
 KEY="synthetic-task15-credential"
 EXPECTED="Ресторан открыт с 12:00 до 24:00. Вместимость столиков: 2, 4 и 10 гостей."
@@ -88,7 +88,8 @@ class ProbeTests(unittest.TestCase):
         self.responses=[]
         self.calls=[]
         self.after_first=None
-        self.app=create_app(self.cfg,secret_source=self.vault,llm_transport=self.transport)
+        self.metadata=SyntheticKeyMetadata()
+        self.app=create_app(self.cfg,secret_source=self.vault,llm_transport=self.transport,provider_transport=self.metadata)
 
     @asynccontextmanager
     async def transport(self,key,payload):
@@ -155,6 +156,10 @@ class ProbeTests(unittest.TestCase):
             self.assertEqual(events[-1]["text"],EXPECTED)
             self.assertGreaterEqual(events[-1]["text_updates"],2)
             self.assertEqual(events[-1]["calls"],2)
+            self.assertEqual(self.metadata.calls,[KEY,KEY,KEY])
+            updates=[e for e in events if e["type"]=="key_usage"]
+            self.assertEqual(len(updates),2)
+            self.assertTrue(all(e["key_usage_rub"]=="12.345678901" and not e["key_usage_stale"] for e in updates))
             self.assertTrue(events[-1]["all_costs_actual"])
             self.assertEqual([x["tool_choice"] for x in self.calls],["required","none"])
             for p in self.calls:

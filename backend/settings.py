@@ -1,7 +1,9 @@
 """Settings application service; provider-specific IO stays in adapters."""
+from dataclasses import replace
 from datetime import datetime
 from decimal import Decimal, localcontext
 import threading
+from uuid import uuid4
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -62,6 +64,8 @@ class SettingsService:
         self.vault=EncryptedKeyStore(secret_source)
         self.provider=PolzaAdapter(database.journal,provider_transport)
         self.lock=threading.RLock()
+        # A persisted value is historical until refreshed in this process.
+        self.key_usage_stale=True
 
     def _row(self, context, conn=None):
         sql="SELECT instance_id,key_id,key_cipher,stt,llm,tts,voice,key_usage_rub,checked_at FROM settings WHERE id=1"
@@ -95,6 +99,7 @@ class SettingsService:
             return {"provider":"polza","key_state":state,"key_mask":"••••••••" if state!="absent" else None,
                     "key_usage_rub":row["key_usage_rub"] if state=="configured" else None,
                     "checked_at":row["checked_at"] if state=="configured" else None,
+                    "key_usage_stale":self.key_usage_stale or state!="configured",
                     "models":models,"catalog":CATALOG,"costs":costs,
                     "model_calls_enabled":True}
 
@@ -110,6 +115,8 @@ class SettingsService:
                     self.db.execute(conn,context,
                         "UPDATE settings SET key_id=?,key_cipher=?,key_usage_rub=NULL,checked_at=NULL WHERE id=1",
                         (identity,cipher))
+            self.key_usage_stale=True
+            self.refresh_usage(context,identity)
             return self.snapshot(context)
 
     def delete_key(self,context):
@@ -118,6 +125,7 @@ class SettingsService:
                 with self.db.transaction(conn,context):
                     self.db.execute(conn,context,
                         "UPDATE settings SET key_id=NULL,key_cipher=NULL,key_usage_rub=NULL,checked_at=NULL WHERE id=1")
+            self.key_usage_stale=True
             # No decrypted cache exists. Financial rows keep historical
             # opaque key IDs; encryption key stays in the OS vault.
             return self.snapshot(context)
@@ -130,24 +138,41 @@ class SettingsService:
                                     (model.stt,model.llm,model.tts,model.voice))
             return self.snapshot(context)
 
-    def check_key(self,context):
-        # Serialize key lifecycle with checks; never hold SQL transaction
-        # during network IO. A concurrent delete/replace waits for this
-        # bounded call, not the other way round.
+    def _refresh_key(self,context,row):
+        # Caller holds lifecycle lock; network outside SQL transaction.
+        self.key_usage_stale=True
+        metadata_context=replace(context,call_id=uuid4().hex,attempt=1)
+        result=self.provider.check_key(metadata_context,self._secret(row))
+        with self.db.connection(context) as conn:
+            with self.db.transaction(conn,context):
+                self.db.execute(conn,context,"UPDATE settings SET key_usage_rub=?,checked_at=? WHERE id=1",
+                                (result["usage_rub"],self._stamp()))
+        self.key_usage_stale=False
+
+    def refresh_usage(self,context,identity=None):
+        """Best-effort metadata only; never retry or create usage_events."""
         with self.lock:
             row=self._row(context)
-            value=self._secret(row)
+            if row["key_cipher"] is None or (identity is not None and row["key_id"]!=identity):
+                return None
             try:
-                result=self.provider.check_key(context,value)
-            except ProviderError:
-                with self.db.connection(context) as conn:
-                    with self.db.transaction(conn,context):
-                        self.db.execute(conn,context,"UPDATE settings SET key_usage_rub=NULL,checked_at=NULL WHERE id=1")
-                raise
-            with self.db.connection(context) as conn:
-                with self.db.transaction(conn,context):
-                    self.db.execute(conn,context,"UPDATE settings SET key_usage_rub=?,checked_at=? WHERE id=1",
-                                    (result["usage_rub"],self._stamp()))
+                self._refresh_key(context,row)
+            except (ProviderError,SecretUnavailable):
+                # Provider adapter audits failures. Preserve last confirmed
+                # total; a failed metadata read is not a failed generation.
+                self.key_usage_stale=True
+            row=self._row(context)
+            return {"key_usage_rub":row["key_usage_rub"],"checked_at":row["checked_at"],
+                    "key_usage_stale":self.key_usage_stale}
+
+    def refresh_snapshot(self,context):
+        with self.lock:
+            self.refresh_usage(context)
+            return self.snapshot(context)
+
+    def check_key(self,context):
+        with self.lock:
+            self._refresh_key(context,self._row(context))
             return self.snapshot(context)
 
     def llm_identity(self,context):
@@ -219,6 +244,8 @@ class SettingsService:
                 self.db.execute(conn,context,
                     """UPDATE usage_events SET status=?,cost_status=?,cost_rub=?,source=?,quantity=?,unit=?,tariff_reference=?
                        WHERE call_id=? AND operation_id=?""",(*values,context.call_id,context.operation_id))
+        with self.lock:
+            self.key_usage_stale=True
         return True
 
     def record_usage(self,context,*,key_id,role,model,cost:Cost,status):

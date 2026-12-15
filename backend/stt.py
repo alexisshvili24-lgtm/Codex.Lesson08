@@ -321,6 +321,7 @@ class PolzaSTT:
                                      "text": transcript if not problem else None},
                            error={"code": problem.code, "source": "stt", "last_step": "validate"} if problem else None,
                            next_action="retry" if problem and problem.retryable and attempt == 1 else "stop" if problem else "complete")
+                await asyncio.to_thread(self.settings.refresh_usage,call,identity)
                 if problem:
                     if problem.retryable and attempt == 1:
                         continue

@@ -361,6 +361,10 @@ class PolzaLLM:
                 cost=cost,next_action="retry" if problem and problem.retryable and attempt==1 else "complete_or_stop")
             yield ("cost",{"attempt":attempt,"call_id":ctx.call_id,"cost":cost.to_json(),
                           "totals":self.settings.totals(ctx,identity,"llm",model)})
+            # Cost is delivered before the bounded metadata request.
+            metadata=await asyncio.to_thread(self.settings.refresh_usage,ctx,identity)
+            if metadata is not None:
+                yield ("key_usage",metadata)
             if problem is None:
                 yield ("complete",completion)
                 return
