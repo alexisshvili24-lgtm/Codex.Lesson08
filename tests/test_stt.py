@@ -12,7 +12,7 @@ import httpx
 from backend.config import Config
 from backend.contracts import Operation
 from backend.main import create_app
-from backend.stt import URL, HISTORY_URL, MAX_AUDIO
+from backend.stt import URL, HISTORY_URL, MAX_AUDIO, history_cost
 from test_backend import request, bounded_async
 from test_settings import MemorySource, SyntheticKeyMetadata
 
@@ -122,7 +122,8 @@ class STTTests(unittest.TestCase):
         async with self.app.router.lifespan_context(self.app):
             ident=await self.setup_dialog()
             self.responses.append(httpx.Response(200,json={"text":"recognized"}))
-            self.histories=[[],[self.candidate()]]
+            # Public API documents history cost as a decimal string.
+            self.histories=[[],[{**self.candidate(cost="0.125"),"requestType":"audio"}]]
             status,payload=await self.stt(ident)
             self.assertEqual(status,200)
             self.assertEqual(payload["data"]["cost"]["cost_status"],"estimated")
@@ -134,7 +135,7 @@ class STTTests(unittest.TestCase):
     async def test_history_exact_id_actual_and_duplicate_attribution(self):
         async with self.app.router.lifespan_context(self.app):
             ident=await self.setup_dialog()
-            item=self.candidate()
+            item=self.candidate(cost="0.125")
             self.responses=[httpx.Response(200,json={"text":"one","id":item["id"]}),
                             httpx.Response(200,json={"text":"two","id":item["id"]})]
             self.histories=[[],[item],[],[item]]
@@ -145,6 +146,15 @@ class STTTests(unittest.TestCase):
             self.assertEqual(status,200)
             self.assertEqual(payload["data"]["cost"]["cost_status"],"unknown")
             self.assertEqual(payload["data"]["dialog_cost"]["total_rub"],"0.125")
+
+    def test_task42_history_money_validated_without_float_or_guesses(self):
+        from decimal import Decimal
+        for val in ("0.001234567890123456789",Decimal("0.001234567890123456789")):
+            result=history_cost(val,"fixture","actual")
+            self.assertEqual(result.cost_status,"actual")
+            self.assertEqual(result.to_json()["cost_rub"],"0.001234567890123456789")
+        for val in (None,True,"NaN","-0.1","1e9999"," 0.1","1,5","1"*90,0.125):
+            self.assertEqual(history_cost(val,"fixture","estimated").cost_status,"unknown")
 
     @bounded_async
     async def test_ambiguous_history_unknown(self):

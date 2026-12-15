@@ -14,7 +14,7 @@ from unittest.mock import patch
 from backend.config import Config, ROOT
 from backend.contracts import Operation
 from backend.booking_tools import WriteGrant
-from backend.dialog_agent import Slots, Plan, ExtractedPlan, CancelIntent, parse_plan, normalize_plan, choose_tool, READ_TOOLS, cancel_parameters, FACT_MARKER, CANCEL_ABSENT, CAPACITY_TEXT
+from backend.dialog_agent import Slots, Plan, ExtractedPlan, CancelIntent, parse_plan, normalize_plan, choose_tool, READ_TOOLS, LOCAL_REPLY, CalendarPlan, CalendarReply, normalize_calendar, allowed_dates, cancel_parameters, FACT_MARKER, CANCEL_ABSENT, CAPACITY_TEXT
 from backend.llm_stream import LLMError
 from backend.schema import BOOKING_PROMPT, CANCELLATION_PROMPT, DIALOG_PROMPT
 from backend.dialog_store import EMPTY
@@ -32,16 +32,37 @@ def slots(**updates):
     return {**EMPTY,**updates}
 
 
-def json_frames(value,cost="0.00123456789"):
-    s=json.dumps(value,ensure_ascii=False)
+def wire_slots(s,now=NOW):
+    """Project legacy fixture data into the new provider-facing shape.
+    Expected persisted slots and server arithmetic assertions are unchanged."""
+    values=dict(s)
+    weekday=values.pop("weekday",None)
+    offset=values.pop("day_offset",None)
+    if "date" not in values:
+        if offset is None and weekday is not None and weekday!=now.weekday():
+            offset=(weekday-now.weekday())%7
+        values["date"]=(now.date()+timedelta(days=offset)).isoformat() if offset is not None else None
+    return values
+
+
+def wire_plan(value,now=NOW):
+    return {**value,"slots":wire_slots(value["slots"],now)} if "slots" in value else value
+
+
+def json_frames(value,cost="0.00123456789",now=NOW):
+    s=json.dumps(wire_plan(value,now),ensure_ascii=False)
     return [delta({"content":s[:32]}),delta({"content":s[32:64]}),delta({"content":s[64:]}),
             delta({},"stop"),*([] if cost is None else [usage(cost)]),b"data: [DONE]\n\n"]
 
 
-def tool_frames(name,args):
+def tool_frames(name,args,cost="0.00234567891",now=NOW):
+    if name in (*READ_TOOLS,LOCAL_REPLY):
+        args=wire_plan(args,now)
+    elif name=="cancel_reservation":
+        args=wire_slots(args,now)
     return [delta({"tool_calls":[{"index":0,"id":"call_dialog","type":"function",
-                         "function":{"name":name,"arguments":json.dumps(args)}}]}),
-            delta({},"tool_calls"),usage("0.00234567891"),b"data: [DONE]\n\n"]
+                         "function":{"name":name,"arguments":json.dumps(args,ensure_ascii=False)}}]}),
+            delta({},"tool_calls"),*([] if cost is None else [usage(cost)]),b"data: [DONE]\n\n"]
 
 
 class DialogTests(unittest.TestCase):
@@ -100,9 +121,12 @@ class DialogTests(unittest.TestCase):
     def queue(self,action,s,text,tool=None,args=None,cost="0.00345678912"):
         # Native semantic tool arguments are the extracted plan. MCP receives
         # only canonical arguments calculated by the server, not this envelope.
+        now=self.app.state.dialog_agent.store.now()
         if tool:
-            self.responses.append(Response(tool_frames(tool,{"action":action,"slots":s})))
-        self.responses.append(Response(json_frames({"reply_text":text,"action":action,"slots":s},cost=cost)))
+            self.responses.append(Response(tool_frames(tool,{"action":action,"slots":s},now=now)))
+            self.responses.append(Response(json_frames({"reply_text":text,"action":action,"slots":s},cost=cost,now=now)))
+        else:
+            self.responses.append(Response(tool_frames(LOCAL_REPLY,{"reply_text":text,"action":action,"slots":s},cost=cost,now=now)))
 
     def query(self,sql):
         with closing(sqlite3.connect(self.cfg.db_path)) as conn:
@@ -126,14 +150,17 @@ class DialogTests(unittest.TestCase):
             self.assertEqual(d["costs"]["total_rub"],"0.00580246803")
             self.assertEqual(len([e for e in events if e["type"]=="cost"]),2)
             self.assertGreaterEqual(len([e for e in events if e["type"]=="text"]),2)
-            self.assertEqual([x["tool_choice"] for x in self.calls],["auto","none"])
+            self.assertEqual([x["tool_choice"] for x in self.calls],["required","none"])
             self.assertEqual(self.metadata.calls,[KEY,KEY,KEY])
             self.assertEqual(len(self.calls[1]["tools"]),1)
+            self.assertNotIn("response_format",self.calls[0])
+            self.assertEqual(self.calls[1]["response_format"],{"type":"json_object"})
+            self.assertIn(LOCAL_REPLY,[t["function"]["name"] for t in self.calls[0]["tools"]])
             self.assertNotIn('"title":',json.dumps(self.calls[0]["tools"]))
             self.assertLess(len(self.calls[1]["messages"][0]["content"]),len(self.calls[0]["messages"][0]["content"]))
             self.assertEqual(self.calls[1]["messages"][-1]["tool_call_id"],"call_dialog")
             self.assertEqual(json.loads(self.calls[1]["messages"][-1]["content"])["data"]["open_hour"],12)
-            self.assertTrue(all(set(t["function"]["name"] for t in p["tools"])<=set(READ_TOOLS) for p in self.calls))
+            self.assertTrue(all(set(t["function"]["name"] for t in p["tools"])<=set((*READ_TOOLS,LOCAL_REPLY)) for p in self.calls))
             self.assertEqual(self.query("SELECT COUNT(*) AS n FROM reservations"),[{"n":20}])
             self.assertEqual(self.query("SELECT DISTINCT dialog_id FROM usage_events"),[{"dialog_id":ident}])
             self.assertEqual(self.query("SELECT count(DISTINCT call_id) AS n FROM usage_events"),[{"n":2}])
@@ -197,10 +224,10 @@ class DialogTests(unittest.TestCase):
             self.queue("availability",s,FACT_MARKER)
             d=self.result(await self.turn(ident,"Сегодня на двоих с 18 до 20."))
             self.assertFalse(d["availability_checked"])
-            self.responses.append(Response(json_frames({"reply_text":FACT_MARKER,"action":"cancel","slots":s})))
+            self.responses.append(Response(tool_frames(LOCAL_REPLY,{"reply_text":FACT_MARKER,"action":"cancel","slots":s})))
             self.result(await self.turn(ident,"Отмени бронь"))
             self.assertEqual(len(self.calls),2)
-            self.assertTrue(all(p["tool_choice"]=="auto" for p in self.calls))
+            self.assertTrue(all(p["tool_choice"]=="required" for p in self.calls))
             self.assertEqual(self.query("SELECT COUNT(*) AS n FROM reservations"),[{"n":20}])
 
     @bounded_async
@@ -270,9 +297,7 @@ class DialogTests(unittest.TestCase):
             s=slots(weekday=1,day_offset=1)
             text="Сколько будет гостей?"
             self.queue("visit",s,text)
-            raw=json.dumps({"action":"visit","slots":s,"reply_text":text},ensure_ascii=False)
-            self.responses[-1]=Response([delta({"content":raw}),delta({},"stop"),
-                                        usage("0.00345678912"),b"data: [DONE]\n\n"])
+            self.responses[-1]=Response(tool_frames(LOCAL_REPLY,{"action":"visit","slots":s,"reply_text":text},cost="0.00345678912",now=monday))
             events=await self.turn(ident,"Давай на завтра.")
             d=self.result(events)
             self.assertEqual([e["text"] for e in events if e["type"]=="text"],[text])
@@ -293,7 +318,7 @@ class DialogTests(unittest.TestCase):
             ident=(await self.create())["id"]
             s=slots()
             self.queue("info",s,FACT_MARKER,"get_restaurant_info",{})
-            head=json.dumps({"action":"info","slots":s},ensure_ascii=False)[:-1]+',"reply_text":'
+            head=json.dumps({"action":"info","slots":wire_slots(s)},ensure_ascii=False)[:-1]+',"reply_text":'
             expected=EXPECTED+" Чем ещё помочь?"
             quoted=json.dumps(FACT_MARKER+" Чем ещё помочь?",ensure_ascii=False)
             self.responses[-1]=Response([delta({"content":head+quoted[:12]}),
@@ -531,7 +556,7 @@ class DialogTests(unittest.TestCase):
             self.assertIsNone(result["proposal"])
             self.assertEqual(result["turns"][-1]["reply_text"],"Бронь №21 создана: имя Анна, гостей: 4, пятница, с 21:00 до 22:00, стол №2.")
             self.assertEqual(result["costs"]["count"],4)
-            self.assertEqual([x["tool_choice"] for x in self.calls],["auto","none","auto","none"])
+            self.assertEqual([x["tool_choice"] for x in self.calls],["required","none","required","none"])
             self.assertIn("create_reservation",[t["function"]["name"] for t in self.calls[2]["tools"]])
             self.assertEqual(json.loads(self.calls[3]["messages"][-1]["content"])["data"]["reservation_id"],21)
             self.assertEqual(self.query("SELECT COUNT(*) AS n FROM processed_operations"),[{"n":1}])
@@ -705,7 +730,7 @@ class DialogTests(unittest.TestCase):
             self.assertEqual(len(cancelled["turns"]),3)
             self.assertEqual(self.query("SELECT status FROM reservations WHERE id=21"),[{"status":"cancelled"}])
             self.assertEqual(self.query("SELECT count(*) AS n FROM reservations WHERE origin='seed' AND status='active'"),[{"n":20}])
-            self.assertEqual([x["tool_choice"] for x in self.calls[-2:]],["auto","none"])
+            self.assertEqual([x["tool_choice"] for x in self.calls[-2:]],["required","none"])
             self.assertIn("cancel_reservation",[t["function"]["name"] for t in self.calls[-2]["tools"]])
             self.assertEqual((await self.turn(ident,"Отмени бронь",tid))[-1]["code"],"TURN_REPLAY")
             new=await self.offer(ident)
@@ -742,11 +767,11 @@ class DialogTests(unittest.TestCase):
             await self.save()
             a=(await self.create())["id"];b=(await self.create())["id"]
             booked=await self.book_for_cancel(a)
-            self.responses.append(Response(json_frames({"reply_text":FACT_MARKER,"action":"cancel","slots":slots()})))
+            self.responses.append(Response(tool_frames(LOCAL_REPLY,{"reply_text":FACT_MARKER,"action":"cancel","slots":slots()})))
             result=self.result(await self.turn(b,"Отмени бронь"))
             self.assertIsNone(result["reservation"])
             self.assertIsNone(result["last_cancelled_reservation"])
-            self.assertEqual(self.calls[-1]["tool_choice"],"auto")
+            self.assertEqual(self.calls[-1]["tool_choice"],"required")
             self.assertEqual((await self.good("/api/dialogs/get","POST",{"dialog_id":a}))["reservation"],booked["reservation"])
             self.assertEqual(self.query("SELECT count(*) AS n FROM processed_operations"),[{"n":1}])
 
@@ -763,7 +788,7 @@ class DialogTests(unittest.TestCase):
                 self.queue("cancel",d["slots"],"Уточните, действительно ли нужно отменить текущую бронь.")
                 result=self.result(await self.turn(ident,user_text))
                 self.assertEqual(result["reservation"],d["reservation"])
-                self.assertEqual(self.calls[-1]["tool_choice"],"auto")
+                self.assertEqual(self.calls[-1]["tool_choice"],"required")
             self.assertEqual(len(self.calls),7)
             self.assertEqual(self.query("SELECT count(*) AS n FROM processed_operations"),[{"n":1}])
 
@@ -964,8 +989,7 @@ class DialogTests(unittest.TestCase):
             resolved=slots(weekday=2,day_offset=2)
             text="Сколько будет гостей?"
             self.queue("visit",slots(weekday=2),text)
-            raw=json.dumps({"action":"visit","slots":slots(weekday=2),"reply_text":text},ensure_ascii=False)
-            self.responses[-1]=Response([delta({"content":raw}),delta({},"stop"),usage("0.00345678912"),b"data: [DONE]\n\n"])
+            self.responses[-1]=Response(tool_frames(LOCAL_REPLY,{"action":"visit","slots":slots(weekday=2),"reply_text":text},cost="0.00345678912",now=monday))
             d=self.result(await self.turn(ident,"Хочу забронировать столик на среду"))
             self.assertEqual(d["slots"],resolved)
             self.assertEqual(d["turns"][-1]["reply_text"],text)
@@ -975,7 +999,11 @@ class DialogTests(unittest.TestCase):
             self.assertEqual(self.query("SELECT COUNT(*) AS n FROM reservations"),[{"n":20}])
             logs=self.app.state.journal.read_events()
             self.assertTrue(any(x["step"]=="normalize_slots" and x["response"]["slots"]==resolved for x in logs))
-            self.assertIn("day_offset=null",self.calls[0]["messages"][0]["content"])
+            system=self.calls[0]["messages"][0]["content"]
+            self.assertIn('"2026-12-16":"среда"',system)
+            self.assertNotIn("day_offset",system)
+            self.assertNotIn("weekday",system)
+            self.assertNotIn("response_format",self.calls[0])
 
     def test_extraction_schema_and_calendar_business_rules(self):
         monday=datetime(2026,12,14,10,tzinfo=ZoneInfo("Asia/Yekaterinburg"))
@@ -1013,7 +1041,7 @@ class DialogTests(unittest.TestCase):
             ident=(await self.create())["id"]
             complete=slots(name="Анна",guests=2,start_hour=18,end_hour=20,duration_hours=2)
             self.queue("visit",complete,"На какой день планируете визит?")
-            self.responses[0]=Response(json_frames({"action":"visit","slots":{**complete,"weekday":0},"reply_text":"На какой день планируете визит?"}))
+            self.responses[0]=Response(tool_frames(LOCAL_REPLY,{"action":"visit","slots":{**complete,"date":None},"reply_text":"На какой день планируете визит?"},cost="0.00345678912",now=monday))
             d=self.result(await self.turn(ident,"Анна, двое с 18 до 20 в понедельник"))
             self.assertEqual(d["slots"],complete)
             self.assertIsNone(d["proposal"])
@@ -1147,8 +1175,8 @@ class DialogTests(unittest.TestCase):
             ident=(await self.create())["id"]
             semantic=slots(weekday=2,guests=2,start_hour=20,duration_hours=3)
             canonical=slots(weekday=2,day_offset=2,guests=2,start_hour=20,end_hour=23,duration_hours=3)
-            self.responses.append(Response(tool_frames("check_availability",{"action":"availability","slots":semantic})))
-            self.responses.append(Response(json_frames({"reply_text":FACT_MARKER,"action":"availability","slots":canonical})))
+            self.responses.append(Response(tool_frames("check_availability",{"action":"availability","slots":semantic},now=monday)))
+            self.responses.append(Response(json_frames({"reply_text":FACT_MARKER,"action":"availability","slots":canonical},now=monday)))
             d=self.result(await self.turn(ident,"В среду на двоих с восьми вечера на три часа свободно?"))
             self.assertEqual(d["slots"],canonical)
             self.assertTrue(d["availability_checked"])
@@ -1156,7 +1184,7 @@ class DialogTests(unittest.TestCase):
             self.assertIsNone(d["reservation"])
             self.assertEqual(len(self.calls),2)
             pair=self.calls[1]["messages"][-2:]
-            self.assertEqual(json.loads(pair[0]["tool_calls"][0]["function"]["arguments"])["slots"],semantic)
+            self.assertEqual(json.loads(pair[0]["tool_calls"][0]["function"]["arguments"])["slots"],wire_slots(semantic,monday))
             self.assertEqual(pair[1]["tool_call_id"],pair[0]["tool_calls"][0]["id"])
             actual=json.loads(pair[1]["content"])["data"]
             for key in ("weekday","guests","start_hour","end_hour"):
@@ -1229,6 +1257,71 @@ class DialogTests(unittest.TestCase):
             self.assertEqual(opened["key_usage_rub"],"13.01")
             self.assertEqual(opened["costs"]["llm"]["count"],1)
 
+    def test_task42_calendar_absolute_date_strict_boundary(self):
+        tuesday=datetime(2026,12,15,20,47,tzinfo=ZoneInfo("Asia/Yekaterinburg"))
+        self.assertEqual(allowed_dates(tuesday)["2026-12-18"],"пятница")
+        self.assertEqual(len(allowed_dates(tuesday)),8)
+        value={"action":"visit","slots":{"date":"2026-12-18","guests":8,"start_hour":15,"duration_hours":5}}
+        p=normalize_calendar(parse_plan(CalendarPlan,json.dumps(value)),tuesday)
+        self.assertEqual(p.slots.model_dump(),slots(weekday=4,day_offset=3,guests=8,start_hour=15,end_hour=20,duration_hours=5))
+        for bad in ("2026-12-14","2026-12-23","2026-02-30"):
+            with self.assertRaises(LLMError) as caught:
+                normalize_calendar(parse_plan(CalendarPlan,json.dumps({"action":"visit","slots":{"date":bad}})),tuesday)
+            self.assertEqual(caught.exception.code,"LLM_SLOT_TIME")
+        for bad in ({"date":"2026-12-18","weekday":5},{"date":"2026-12-18","day_offset":3},{"date":True}):
+            with self.assertRaises(LLMError) as caught:
+                parse_plan(CalendarPlan,json.dumps({"action":"visit","slots":bad}))
+            self.assertEqual(caught.exception.code,"LLM_JSON_CONTRACT")
+
+    @bounded_async
+    async def test_task42_friday_context_and_native_only_protocol(self):
+        tuesday=datetime(2026,12,15,20,47,tzinfo=ZoneInfo("Asia/Yekaterinburg"))
+        self.app.state.dialog_agent.store.now=lambda:tuesday
+        self.app.state.restaurant_mcp.tools.clock=lambda:tuesday
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            self.responses.append(Response(tool_frames(LOCAL_REPLY,{"action":"visit","slots":{"date":"2026-12-18","guests":12,"start_hour":15},"reply_text":"Ограничение."},cost="0.00345678912",now=tuesday)))
+            d=self.result(await self.turn(ident,"Привет. Мне нужен столик на пятницу на 12 человек на 3 часа дня."))
+            self.assertEqual(d["slots"],slots(weekday=4,day_offset=3,guests=12,start_hour=15))
+            self.assertEqual(d["turns"][-1]["reply_text"],CAPACITY_TEXT)
+            self.responses.append(Response(tool_frames(LOCAL_REPLY,{"action":"visit","slots":{"date":"2026-12-18","guests":8,"start_hour":15},"reply_text":"На сколько часов?"},cost="0.00345678912",now=tuesday)))
+            self.result(await self.turn(ident,"Хорошо, давай на восемь человек."))
+            state={"date":"2026-12-18","guests":8,"start_hour":15,"duration_hours":5}
+            self.responses.append(Response(tool_frames("check_availability",{"action":"visit","slots":state},now=tuesday)))
+            self.responses.append(Response(json_frames({"action":"visit","slots":{**state,"end_hour":20},"reply_text":FACT_MARKER},now=tuesday)))
+            d=self.result(await self.turn(ident,"На 5 часов."))
+            self.assertEqual(d["slots"],slots(weekday=4,day_offset=3,guests=8,start_hour=15,end_hour=20,duration_hours=5))
+            self.assertTrue(d["availability_checked"])
+            self.assertIsNone(d["reservation"])
+            self.assertEqual(len(self.calls),4)
+            system=self.calls[2]["messages"][0]["content"]
+            snapshot=json.loads(system.split("Данные сервера: ",1)[1])
+            self.assertEqual(snapshot["slots"]["date"],"2026-12-18")
+            self.assertNotIn("weekday",snapshot["slots"])
+            self.assertNotIn("day_offset",snapshot["slots"])
+            self.assertEqual(self.calls[2]["tool_choice"],"required")
+            self.assertNotIn("response_format",self.calls[2])
+            self.assertEqual(self.calls[3]["tool_choice"],"none")
+            self.assertEqual(self.calls[3]["response_format"],{"type":"json_object"})
+
+    @bounded_async
+    async def test_task42_ignored_tool_contract_and_length_are_safe(self):
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            # Provider ignored required mode: observed legacy incomplete JSON
+            # must never synthesize an MCP call or execute any write.
+            self.responses.append(Response(json_frames({"action":"visit","slots":{"date":"2026-12-11","guests":2,"start_hour":13,"end_hour":15}})))
+            events=await self.turn(ident,"Два человека с часу до трёх")
+            self.assertEqual(events[-1]["code"],"LLM_JSON_CONTRACT")
+            self.responses.append(Response([delta({"reasoning_content":"synthetic"}),delta({},"length"),usage("0.02"),b"data: [DONE]\n\n"]))
+            events=await self.turn(ident,"Попробуем на пятницу")
+            self.assertEqual(events[-1]["code"],"LLM_FINISH")
+            self.assertEqual(len(self.calls),2)
+            self.assertEqual(self.query("SELECT count(*) AS n FROM processed_operations"),[{"n":0}])
+            self.assertFalse(any(x["component"]=="mcp" and x["operation"]=="tools/call" for x in self.app.state.journal.read_events()))
+
     def test_strict_slots_and_future_day_contract(self):
         from pydantic import ValidationError
         with self.assertRaises(ValidationError):
@@ -1255,6 +1348,9 @@ class DialogTests(unittest.TestCase):
         self.assertEqual(new39,{**old38,"task":39,"branch":"bridge/task-39","worktree":"task-39"})
         new40=json.loads((ROOT/".bridge/tasks/task-40/run.json").read_text(encoding="utf-8"))
         self.assertEqual(new40,{**new39,"task":40,"branch":"bridge/task-40","worktree":"task-40"})
+        new41=json.loads((ROOT/".bridge/tasks/task-41/run.json").read_text(encoding="utf-8"))
+        new42=json.loads((ROOT/".bridge/tasks/task-42/run.json").read_text(encoding="utf-8"))
+        self.assertEqual(new42,{**new41,"task":42,"branch":"bridge/task-42","worktree":"task-42"})
 
 
 if __name__=="__main__":

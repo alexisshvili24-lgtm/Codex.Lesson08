@@ -92,6 +92,20 @@ def number_cost(value, source, status="actual"):
         return Cost("unknown", None, "polza_stt_cost_missing_or_invalid")
 
 
+def history_cost(value, source, status):
+    # Polza documents history items.cost as a decimal STRING in RUB.
+    # The direct usage.cost_rub contract stays numeric-only. Never parse an
+    # arbitrary provider string as a number or expose it in the journal.
+    if isinstance(value,str):
+        if len(value)>82 or re.fullmatch(r"[0-9]+(?:\.[0-9]+)?",value) is None:
+            return Cost("unknown",None,"polza_stt_history_cost_invalid")
+        value=Decimal(value)
+    cost=number_cost(value,source,status)
+    if cost.cost_status=="unknown":
+        return Cost("unknown",None,"polza_stt_history_cost_invalid")
+    return cost
+
+
 def direct_cost(parsed):
     usage = parsed.get("usage") if isinstance(parsed, dict) else None
     return number_cost(usage.get("cost_rub") if isinstance(usage, dict) else None,
@@ -143,7 +157,7 @@ def match_history(before, after, model, started, finished, response_id, allow_es
     old_ids = {row["id"] for row in before}
     candidates = []
     for row in after:
-        if row["id"] in old_ids or row["model"] != model or row["requestType"] != "stt":
+        if row["id"] in old_ids or row["model"] != model or row["requestType"] not in ("stt","audio"):
             continue
         try:
             stamp = datetime.fromisoformat(row["createdAt"].replace("Z", "+00:00"))
@@ -286,10 +300,14 @@ class PolzaSTT:
                             source = "polza_history:" + hashlib.sha256(match["id"].encode()).hexdigest()
                             used = self.exists(call, "SELECT call_id FROM usage_events WHERE source=? LIMIT 1", (source,))
                             if not used:
-                                cost = number_cost(match["cost"], source, "actual" if exact else "estimated")
+                                cost = history_cost(match["cost"], source, "actual" if exact else "estimated")
                             self.event(call, "history_match", "ok",
                                        response={"generation_id": safe_raw(match["id"], key),
-                                                 "exact_id": exact, "already_used": used},
+                                                 "exact_id": exact, "already_used": used,
+                                                 "cost_field_kind": ("string" if isinstance(match["cost"],str) else
+                                                                     "number" if type(match["cost"]) in (int,Decimal) else
+                                                                     "missing_or_invalid"),
+                                                 "cost_status": cost.cost_status},
                                        cost=cost, next_action="settle")
                 except (httpx.TransportError, TimeoutError):
                     if status is not None and status != 200:
