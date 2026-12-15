@@ -1,0 +1,95 @@
+{
+  "episode": {
+    "at": "2026-12-15T19:02:04.909665+00:00",
+    "episode_id": "be44d35e-764d-4eed-bf8f-e996f23ca0be",
+    "facts": {
+      "actions_taken": [],
+      "actual": {
+        "diagnostic": null,
+        "findings": 2,
+        "last_confirmed_step": "TESTER_RESULT_VALIDATED"
+      },
+      "attempt_id": "fa57b211-5ba8-4a57-91f4-2f893b66c2fe",
+      "cause": null,
+      "code": "PARTIAL_REPORT",
+      "component": "managed_git",
+      "consequences": [
+        "Доказательства неполны. Оценка не подтверждена."
+      ],
+      "continuation": "SAFE",
+      "delivery_id": null,
+      "dispatch_id": "3e883f4b-c8c2-4862-a410-ef8536f906ca",
+      "expected": "PINNED_WORKTREE_AND_DECLARED_REPORTS",
+      "level": "WARN",
+      "objects": [
+        {
+          "diagnostic": "Not assigned for repeat; task-43 historical results apply to unchanged inputs, including Node 33/33. No new full suite or separate Node run.",
+          "name": "Full and separate UI regression",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "Real browser, provider and voice remain owner acceptance per task; no real calls made.",
+          "name": "Owner acceptance",
+          "status": "NOT_EXECUTED"
+        }
+      ],
+      "operation": "report_validation",
+      "pr": 44,
+      "project_id": "project-05578ecb1c17",
+      "recovery": "Сверить причины TESTER и решить, нужны ли проверки.",
+      "result_reliability": "INCOMPLETE",
+      "run_id": "aecddd34-8a86-40df-9631-f99514521fa1",
+      "symptom": "Не выполнялись перечисленные проверки."
+    },
+    "kind": "PROBLEM",
+    "links": [
+      "3de64b9a-8abe-43a0-9ac3-29839af8608b"
+    ],
+    "occurrence_id": "e789097345f2ceecfcee50d1dc6fd3dba6c125313a1608db992ccb593d3341c4",
+    "ordinal": 48,
+    "project_id": "project-05578ecb1c17"
+  },
+  "events": [
+    {
+      "at": "2026-12-15T19:02:04.909665+00:00",
+      "attempt": "15f21d56afe54919b96c01fc2fbd76dc",
+      "authorized": null,
+      "category": "WARNING",
+      "details": {
+        "bytes": 515,
+        "component": "managed",
+        "data": {
+          "findings": [
+            {
+              "diagnostic": "Not assigned for repeat; task-43 historical results apply to unchanged inputs, including Node 33/33. No new full suite or separate Node run.",
+              "name": "Full and separate UI regression",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "Real browser, provider and voice remain owner acceptance per task; no real calls made.",
+              "name": "Owner acceptance",
+              "status": "NOT_EXECUTED"
+            }
+          ]
+        },
+        "level": "WARN",
+        "operation_id": "15f21d56afe54919b96c01fc2fbd76dc",
+        "schema": 1,
+        "sha256": "c03f9b111c8e4b9bf03a44a40491259c52c6e296875330fcc6ae969437bc6812",
+        "version": "V0.3"
+      },
+      "elapsed_ms": null,
+      "event": "MANAGED_REPORT_DIAGNOSTIC",
+      "event_uid": "3de64b9a-8abe-43a0-9ac3-29839af8608b",
+      "http_status": null,
+      "id": 51620,
+      "operation": "advance",
+      "project": "project-05578ecb1c17",
+      "reason": "PARTIAL_REPORT",
+      "related_attempt": "fa57b211-5ba8-4a57-91f4-2f893b66c2fe",
+      "stage": "inventory"
+    }
+  ],
+  "missing_event_ids": [],
+  "schema": "cbm-diagnostic-episode/1"
+}
