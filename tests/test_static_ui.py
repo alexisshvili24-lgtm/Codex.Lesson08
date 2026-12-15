@@ -43,7 +43,10 @@ class StaticContract(unittest.TestCase):
         self.assertNotIn("Начать сеанс",self.html)
         self.assertNotIn("Завершить сеанс",self.html)
     def test_scope_and_tokens(self):
-        self.assertEqual(self.js.count("fetch("), 9)
+        # Task-43 adds one explicitly authorized stop endpoint; retain the
+        # exact request-site budget and all existing endpoint checks.
+        self.assertEqual(self.js.count("fetch("), 10)
+        self.assertEqual(self.js.count('fetch("/api/dialogs/turn/stop"'), 1)
         self.assertIn('fetch("/api/settings/journal/clear"',self.js)
         self.assertIn('id="journal-clear"',self.html)
         self.assertIn('fetch("/api/dialogs/tts"',self.js)
