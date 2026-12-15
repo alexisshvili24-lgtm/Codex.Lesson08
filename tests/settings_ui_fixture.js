@@ -20,6 +20,7 @@
  const dialogs=[{id:"a".repeat(32),title:"Столик на среду",slots:{...emptySlots(),weekday:2,day_offset:1,guests:4,start_hour:18,end_hour:20,duration_hours:2},
   availability_checked:true,reservation:null,costs:zero(),turns:[{turn_id:"b".repeat(32),user_text:"Столик на среду",reply_text:"Учебная синтетическая реплика",state:"completed",error_code:null}]}];
  let prompt="Первоначальный учебный промпт",releaseTurn=null,failTurn=false,turnKeyError=null,bookingFlow=false;
+ let stoppedTurn=null,stopTarget=null;
  let cancelReplyFailure=false,nextReservationId=21,lastTurnDialogId=null;
  let failCheck=false, failTransport=false, pending=null, holdCheck=false, failModels=false, probeConsent=true, releaseProbe=null;
  let providerUsage="20.485";
@@ -136,6 +137,14 @@
    const headers={"content-type":"audio/mpeg","content-length":String(blob.size),"x-dialog-id":wrongSpeechId?"f".repeat(32):data.dialog_id,"x-turn-id":data.turn_id};
    return {ok:true,headers:{get:k=>headers[k.toLowerCase()]??null},blob:async()=>blob};
   }
+  if(url==="/api/dialogs/turn/stop"&&method==="POST"){
+   const data=JSON.parse(options.body);
+   if(!stopTarget||data.dialog_id!==stopTarget.dialog_id||data.turn_id!==stopTarget.turn_id||Object.keys(data).length!==2)
+    throw Error("Stop does not match the active turn");
+   stoppedTurn=data.turn_id;
+   if(releaseTurn){releaseTurn();releaseTurn=null;}
+   return reply(true,{requested:true});
+  }
   if(url==="/api/dialogs/turn"&&method==="POST"){
    const data=JSON.parse(options.body),d=dialogs.find(x=>x.id===data.dialog_id);
    if(!d||!data.text||!data.turn_id)throw Error("Invalid dialog POST");
@@ -146,6 +155,7 @@
    if(bookingFlow&&confirming&&(!d.proposal||data.proposal_id!==d.proposal.id))throw Error("Missing exact proposal ID");
    if(bookingFlow&&!confirming&&data.proposal_id!==null)throw Error("New dialog reused an old proposal ID");
    const t={turn_id:data.turn_id,user_text:data.text,reply_text:null,state:"pending",error_code:null};
+   stopTarget={dialog_id:data.dialog_id,turn_id:data.turn_id};
    d.turns.push(t);if(d.title==="Новый диалог")d.title=data.text.slice(0,80);
    // Match the real store: list is ordered by most recently updated dialog.
    dialogs.splice(dialogs.indexOf(d),1);dialogs.unshift(d);lastTurnDialogId=d.id;
@@ -176,6 +186,10 @@
        }
        return packet({type:"text",text:"Уточните"});
       case 4:await new Promise(resolve=>{releaseTurn=resolve;});
+       if(stoppedTurn===data.turn_id){
+        t.state="error";t.error_code="TURN_STOPPED";
+        return packet({type:"error",code:"TURN_STOPPED",message:"Генерация остановлена пользователем."});
+       }
        if(failTurn){t.state="error";t.error_code="LLM_FORMAT";return packet({type:"error",code:"LLM_FORMAT",message:"Синтетическая ошибка."});}
        t.state="completed";
        if(bookingFlow){
@@ -864,6 +878,22 @@
    assert(urls.size===1,"speech did not play");
    window.dispatchEvent(new Event("pagehide"));await idle();
    assert(urls.size===0&&players.at(-1).paused,"pagehide retained audio");
+  });
+  await step("stop exact generation, no automatic retry and restore controls",async()=>{
+   el("new-chat").click();await idle();
+   const before=turnTexts.length,stopBefore=count("/api/dialogs/turn/stop","POST"),speechBefore=speechCalls.length;
+   el("message").value="Остановить этот запрос";
+   el("message").dispatchEvent(new Event("input",{bubbles:true}));
+   el("composer").dispatchEvent(new Event("submit",{bubbles:true}));await idle();
+   assert(typeof releaseTurn==="function","turn not pending");
+   assert(!el("generation-controls").hidden&&!el("stop-generation").disabled,"stop not accessible while pending");
+   visibleText("generation-elapsed","Прошло");
+   el("stop-generation").click();el("stop-generation").click();await idle();
+   assert(count("/api/dialogs/turn/stop","POST")===stopBefore+1,"duplicate stop");
+   assert(turnTexts.length===before+1&&speechCalls.length===speechBefore,"stop repeated generation or speech");
+   assert(el("generation-controls").hidden&&el("stop-generation").disabled&&!el("message").disabled,"stop controls not reset");
+   visibleText("messages","Генерация остановлена пользователем");
+   visibleText("notice","Генерация остановлена пользователем");
   });
   return named;
  }

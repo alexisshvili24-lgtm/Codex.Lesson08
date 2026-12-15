@@ -22,6 +22,7 @@
 <div class="messages" id="messages" aria-live="polite"></div>
 <div class="composer-area">
 <p id="notice" role="status" class="muted">Загружаю сохранённые диалоги. Отправка текста вызывает платный API.</p>
+<div class="actions" id="generation-controls" hidden><button id="stop-generation" type="button" disabled>Остановить генерацию</button><span id="generation-elapsed" class="muted" aria-hidden="true"></span></div>
 <p id="voice-status" class="operation-status" data-state="idle" role="status" aria-live="polite"></p>
 <div class="actions"><button id="speech-play" type="button" hidden disabled aria-describedby="voice-status">Воспроизвести ответ</button><button id="speech-stop" type="button" hidden disabled>Остановить озвучивание</button></div>
 <form id="composer" class="composer">

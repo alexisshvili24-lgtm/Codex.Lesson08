@@ -36,7 +36,7 @@ class StaticContract(unittest.TestCase):
         self.assertEqual(set(p.assets), {"styles.css", "app.js"})
         self.assertIn("Учебный агент · этап 10",self.html)
         self.assertNotIn("Учебный агент · этап 5",self.html)
-        for x in ("chat", "prompt", "settings", "new-chat", "booking", "schedule", "cost", "mic", "send", "tts", "voice"):
+        for x in ("chat", "prompt", "settings", "new-chat", "booking", "schedule", "cost", "mic", "send", "tts", "voice", "stop-generation", "generation-controls", "generation-elapsed"):
             self.assertIn(x, p.ids)
         for x in ("start-session","end-session","session-state"):
             self.assertNotIn(x,p.ids)

@@ -6,7 +6,41 @@
  const weekdays=["Понедельник","Вторник","Среда","Четверг","Пятница","Суббота","Воскресенье"];
  let dialogs=[],activeDialog=null,view="chat",chatBusy=false,promptBusy=false,promptLoaded=false,scheduleRequest=0;
  const input=byId("message"),send=byId("send");
- const mic=byId("mic");
+ const mic=byId("mic"),stopGeneration=byId("stop-generation");
+ let generation=null;
+ function generationControls(){
+  byId("generation-controls").hidden=!generation;
+  stopGeneration.disabled=!generation||generation.stopping||generation.terminal;
+ }
+ function generationClock(job){
+  if(generation!==job)return;
+  byId("generation-elapsed").textContent="Прошло "+Math.floor((Date.now()-job.started)/1000)+" с";
+  job.clock=setTimeout(()=>generationClock(job),1000);
+ }
+ function endGeneration(job){
+  clearTimeout(job.clock);clearTimeout(job.watchdog);
+  if(generation===job){generation=null;generationControls();}
+ }
+ async function requestStop(){
+  const job=generation;
+  if(!job||job.stopping||job.terminal)return;
+  job.stopping=true;generationControls();notice("Останавливаю генерацию…");
+  const stopController=new AbortController();
+  const timeout=setTimeout(()=>stopController.abort(),5000);
+  try{
+   const response=await fetch("/api/dialogs/turn/stop",{method:"POST",cache:"no-store",
+    headers:{"Content-Type":"application/json"},signal:stopController.signal,
+    body:JSON.stringify({dialog_id:job.dialogId,turn_id:job.turnId})});
+   const payload=await response.json();
+   if(!response.ok||!payload.ok||typeof payload.data?.requested!=="boolean")throw Error("Остановка не подтверждена.");
+   if(generation===job&&!payload.data.requested){
+    job.controller.abort();notice("Остановка не подтверждена сервером. Сверяю сохранённое состояние.");
+   }
+  }catch(error){
+   if(generation===job){job.controller.abort();notice("Остановка не подтверждена сервером. Сверяю сохранённое состояние.");}
+  }finally{clearTimeout(timeout);}
+ }
+ stopGeneration.addEventListener("click",requestStop);
  const dictation={epoch:0,capture:null,permission:null,pending:null};
  const MAX_AUDIO=8*1024*1024,MAX_RECORD_MS=120000;
  const speech={pending:null,player:null};
@@ -18,6 +52,7 @@
  function busy(){return chatBusy||settingsBusy||promptBusy;}
  function chatControls(){
   const blocked=busy();
+  generationControls();
   input.disabled=blocked||!activeDialog;
   dictationControls(blocked);
   byId("new-chat").disabled=blocked;
@@ -60,6 +95,8 @@
   const detail=typeof message==="string"&&message.trim()?message:"";
   if(code==="BOOKING_CREATED_REPLY_FAILED")return code+": Бронь создана, но ответ агента не завершён. Проверьте активную бронь в этом диалоге; не повторяйте создание.";
   if(code==="BOOKING_CANCELLED_REPLY_FAILED")return code+": Бронь отменена, но ответ агента не завершён. Проверьте сохранённое состояние диалога; не повторяйте отмену.";
+  if(code==="TURN_STOPPED")return "Генерация остановлена пользователем. Возможное списание проверяйте по расходам.";
+  if(code==="TURN_TIMEOUT"||code==="LLM_FIRST_RESPONSE_TIMEOUT"||code==="LLM_TIMEOUT")return detail||"Превышено время ожидания модели. Автоматического повтора нет.";
   if(code==="MCP_WRITE_UNKNOWN")return code+": Результат записи не подтверждён. Проверьте состояние брони; не повторяйте операцию.";
   if(code==="MCP_CANCEL_MISMATCH")return code+": "+(detail||"Названный день или время не совпадает с активной бронью. Отмена не выполнена.");
   if(code==="CANCEL_UNCLEAR")return code+": "+(detail||"Не удалось однозначно определить параметры отмены. Уточните команду «Отмени бронь», день и время при необходимости.");
@@ -214,6 +251,10 @@
  async function submitTurn(){
   if(busy()||!activeDialog||dictation.capture||dictation.pending||speech.pending||speech.player||!input.value.trim()||input.value.length>4000)return;
   const text=input.value.trim(),ident=activeDialog.id,turn_id=crypto.randomUUID().replaceAll("-","");
+  const job={dialogId:ident,turnId:turn_id,controller:new AbortController(),started:Date.now(),stopping:false,terminal:false};
+  generation=job;generationClock(job);
+  // Server owns the 90 s deadline; client allows a short cleanup grace.
+  job.watchdog=setTimeout(()=>{if(generation===job&&!job.terminal){job.timedOut=true;job.controller.abort();}},95000);
   chatBusy=true;voiceMessage("idle","");chatControls();notice("Обрабатываю запрос…");
   let accepted=false,terminal=false,reportedError=null,ttsReady=false,ttsNotice=null;
   const epoch=dictation.epoch;
@@ -223,7 +264,7 @@
   const dots=node("span",undefined,"dots");dots.setAttribute("aria-hidden","true");for(let i=0;i<3;i++)dots.append(node("i"));bubble.append(dots);
   list.append(user,bubble);
   try{
-   const response=await fetch("/api/dialogs/turn",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},
+   const response=await fetch("/api/dialogs/turn",{method:"POST",cache:"no-store",signal:job.controller.signal,headers:{"Content-Type":"application/json"},
     body:JSON.stringify({dialog_id:ident,turn_id,text,proposal_id:activeDialog.proposal?.id??null})});
    if(!response.ok){const payload=await response.json();throw Error(turnErrorText(payload.error?.code,payload.error?.message||"Реплика отклонена."));}
    if(!response.body||!response.headers.get("content-type")?.startsWith("application/x-ndjson"))throw Error("Сервер не вернул поток диалога.");
@@ -238,7 +279,7 @@
      accepted=true;input.value="";
     }else if(event.type==="status"||event.type==="reset"){
      if(event.type==="reset")body.textContent="";
-     notice(event.message);
+     if(!job.stopping)notice(event.message);
     }else if(event.type==="text"){
      body.textContent=event.text;list.scrollTop=list.scrollHeight||0;
     }else if(event.type==="cost"){
@@ -246,10 +287,10 @@
      settingsData=null; // refresh aggregate after opening settings
     }else if(event.type==="result"){
      if(event.dialog.id!==ident||!accepted)throw Error("Ответ относится к другой реплике.");
-     terminal=true;ttsReady=event.tts_ready===true;ttsNotice=event.tts_notice;
+     terminal=true;job.terminal=true;generationControls();ttsReady=event.tts_ready===true&&!job.stopping;ttsNotice=event.tts_notice;
      showDialog(event.dialog);notice("Готов к вводу.");
     }else if(event.type==="error"){
-     terminal=true;reportedError=turnErrorText(event.code,event.message);body.textContent="";
+     terminal=true;job.terminal=true;generationControls();reportedError=turnErrorText(event.code,event.message);body.textContent="";
     }else throw Error("Неизвестный тип события диалога.");
    };
    try{
@@ -264,8 +305,12 @@
     if(buffer.trim())eventLine(buffer);
     if(!terminal)throw Error("Поток прерван. Повторно запрос автоматически не отправляется.");
    }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
-  }catch(error){reportedError=error.message||"Неизвестный результат реплики.";}
+  }catch(error){
+   reportedError=job.timedOut?"Превышено время ожидания. Сверьте сохранённое состояние; не повторяйте операцию вслепую.":
+    job.stopping?"Остановка запрошена; результат не подтверждён. Сверьте сохранённое состояние и расходы.":error.message||"Неизвестный результат реплики.";
+  }
   finally{
+   job.terminal=true;endGeneration(job);
    // Reload durable server state, including costs after failures/disconnect.
    // Never retry the paid POST automatically or apply a late result elsewhere.
    try{

@@ -65,6 +65,23 @@ def tool_frames(name,args,cost="0.00234567891",now=NOW):
             delta({},"tool_calls"),*([] if cost is None else [usage(cost)]),b"data: [DONE]\n\n"]
 
 
+class WaitingResponse(Response):
+    """The provider sends a heartbeat or reasoning, then stalls."""
+    def __init__(self,frames):
+        super().__init__(frames)
+        self.ready=asyncio.Event()
+        self.closed=asyncio.Event()
+
+    async def aiter_bytes(self):
+        try:
+            for packet in self.frames:
+                yield packet
+            self.ready.set()
+            await asyncio.Event().wait()
+        finally:
+            self.closed.set()
+
+
 class DialogTests(unittest.TestCase):
     def setUp(self):
         tmp=TemporaryDirectory()
@@ -1322,6 +1339,106 @@ class DialogTests(unittest.TestCase):
             self.assertEqual(self.query("SELECT count(*) AS n FROM processed_operations"),[{"n":0}])
             self.assertFalse(any(x["component"]=="mcp" and x["operation"]=="tools/call" for x in self.app.state.journal.read_events()))
 
+    @bounded_async
+    async def test_task43_heartbeat_reasoning_not_first_answer(self):
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            waiting=WaitingResponse([b": waiting_provider\n\n",delta({"reasoning_content":"synthetic reasoning"})])
+            self.responses=[waiting,Response(tool_frames(LOCAL_REPLY,{"action":"visit","slots":slots(),"reply_text":"Лишний повтор"}))]
+            with patch("backend.llm_stream.FIRST_RESPONSE_TIMEOUT",0.5):
+                events=await self.turn(ident,"На пятницу на 12 человек")
+            self.assertEqual(events[-1]["code"],"LLM_FIRST_RESPONSE_TIMEOUT")
+            self.assertTrue(waiting.ready.is_set() and waiting.closed.is_set())
+            self.assertEqual(len(self.calls),1)
+            self.assertEqual(len(self.responses),1)
+            self.assertTrue(any(e.get("message")=="Модель рассуждает…" for e in events))
+            self.assertEqual(self.query("SELECT status,cost_status,cost_rub FROM usage_events"),[{"status":"error","cost_status":"unknown","cost_rub":None}])
+            stored=await self.good("/api/dialogs/get","POST",{"dialog_id":ident})
+            self.assertEqual(stored["turns"][-1]["error_code"],"LLM_FIRST_RESPONSE_TIMEOUT")
+            self.assertIsNone(stored["reservation"])
+            self.assertFalse(self.app.state.dialog_agent.lock.locked())
+
+    @bounded_async
+    async def test_task43_shared_turn_deadline_after_first_argument(self):
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            # First useful tool argument arrives, but the reply stalls.
+            waiting=WaitingResponse([tool_frames(LOCAL_REPLY,{"action":"visit","slots":slots(),"reply_text":"Уточните день"})[0]])
+            self.responses=[waiting]
+            with patch("backend.llm_stream.FIRST_RESPONSE_TIMEOUT",10),patch("backend.dialog_agent.TURN_DEADLINE",3):
+                events=await self.turn(ident,"Хочу столик")
+            self.assertEqual(events[-1]["code"],"TURN_TIMEOUT")
+            self.assertTrue(waiting.ready.is_set() and waiting.closed.is_set())
+            self.assertTrue(any(e.get("message")=="Получаю ответ модели…" for e in events))
+            self.assertEqual(len(self.calls),1)
+            self.assertEqual(self.query("SELECT cost_status,cost_rub FROM usage_events"),[{"cost_status":"unknown","cost_rub":None}])
+            self.assertEqual((await self.good("/api/dialogs/get","POST",{"dialog_id":ident}))["turns"][-1]["error_code"],"TURN_TIMEOUT")
+            self.assertFalse(self.app.state.dialog_agent.lock.locked())
+
+    @bounded_async
+    async def test_task43_stop_matches_exact_active_turn_and_releases_lock(self):
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            other=(await self.create())["id"]
+            tid=uuid4().hex
+            waiting=WaitingResponse([delta({"reasoning_content":"synthetic"})])
+            self.responses=[waiting]
+            task=asyncio.create_task(self.turn(ident,"Хочу столик",tid))
+            try:
+                await asyncio.wait_for(waiting.ready.wait(),8)
+                stop="/api/dialogs/turn/stop"
+                self.assertEqual(await self.good(stop,"POST",{"dialog_id":other,"turn_id":tid}),{"requested":False})
+                self.assertEqual(await self.good(stop,"POST",{"dialog_id":ident,"turn_id":"f"*32}),{"requested":False})
+                status,_=await self.api(stop,"POST",{"dialog_id":ident,"turn_id":tid},headers=JSON_HEADERS+[(b"host",b"127.0.0.1:8768"),(b"origin",b"https://untrusted.invalid")])
+                self.assertEqual(status,403)
+                self.assertFalse(task.done())
+                self.assertEqual(await self.good(stop,"POST",{"dialog_id":ident,"turn_id":tid}),{"requested":True})
+                events=await task
+                self.assertEqual(events[-1]["code"],"TURN_STOPPED")
+                self.assertTrue(waiting.closed.is_set())
+                self.assertEqual(len(self.calls),1)
+                self.assertFalse(self.app.state.dialog_agent.lock.locked())
+                self.assertEqual(self.query("SELECT cost_status,cost_rub FROM usage_events"),[{"cost_status":"unknown","cost_rub":None}])
+                self.assertEqual(await self.good(stop,"POST",{"dialog_id":ident,"turn_id":tid}),{"requested":False})
+                self.queue("visit",slots(),"На какой день?")
+                self.result(await self.turn(ident,"Новый запрос"))
+                self.assertEqual(len(self.calls),2)
+            finally:
+                if not task.done():
+                    task.cancel()
+                    await asyncio.gather(task,return_exceptions=True)
+
+    @bounded_async
+    async def test_task43_stop_after_verified_create_keeps_booking_and_cost(self):
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            offered=await self.offer(ident)
+            self.queue_confirmation(offered,reply=False,user_text="Да")
+            waiting=WaitingResponse([usage("0.0042"),delta({"reasoning_content":"synthetic"})])
+            self.responses.append(waiting)
+            tid=uuid4().hex
+            task=asyncio.create_task(self.turn(ident,"Да",tid,proposal_id=offered["proposal"]["id"]))
+            try:
+                await asyncio.wait_for(waiting.ready.wait(),12)
+                self.assertEqual(self.query("SELECT status FROM reservations WHERE id=21"),[{"status":"active"}])
+                self.assertEqual(await self.good("/api/dialogs/turn/stop","POST",{"dialog_id":ident,"turn_id":tid}),{"requested":True})
+                events=await task
+                self.assertEqual(events[-1]["code"],"BOOKING_CREATED_REPLY_FAILED")
+                stored=await self.good("/api/dialogs/get","POST",{"dialog_id":ident})
+                self.assertEqual(stored["reservation"]["reservation_id"],21)
+                self.assertEqual(stored["turns"][-1]["error_code"],"BOOKING_CREATED_REPLY_FAILED")
+                self.assertEqual(self.query("SELECT cost_status,cost_rub FROM usage_events ORDER BY rowid")[-1],{"cost_status":"actual","cost_rub":"0.0042"})
+                self.assertEqual(len(self.calls),4)
+                self.assertFalse(self.app.state.dialog_agent.lock.locked())
+            finally:
+                if not task.done():
+                    task.cancel()
+                    await asyncio.gather(task,return_exceptions=True)
+
     def test_strict_slots_and_future_day_contract(self):
         from pydantic import ValidationError
         with self.assertRaises(ValidationError):
@@ -1351,6 +1468,8 @@ class DialogTests(unittest.TestCase):
         new41=json.loads((ROOT/".bridge/tasks/task-41/run.json").read_text(encoding="utf-8"))
         new42=json.loads((ROOT/".bridge/tasks/task-42/run.json").read_text(encoding="utf-8"))
         self.assertEqual(new42,{**new41,"task":42,"branch":"bridge/task-42","worktree":"task-42"})
+        new43=json.loads((ROOT/".bridge/tasks/task-43/run.json").read_text(encoding="utf-8"))
+        self.assertEqual(new43,{**new42,"task":43,"branch":"bridge/task-43","worktree":"task-43"})
 
 
 if __name__=="__main__":

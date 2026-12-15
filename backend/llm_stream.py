@@ -23,7 +23,8 @@ MAX_BODY = 2 * 1024 * 1024
 MAX_FRAMES = 8192
 MAX_LINE = 128 * 1024
 TIMEOUT = 45
-DEADLINE = 120
+FIRST_RESPONSE_TIMEOUT = 30
+DEADLINE = 90
 
 
 class LLMError(RuntimeError):
@@ -248,128 +249,147 @@ class PolzaLLM:
             context=context,result=result,**kwargs)
 
     async def stream_call(self, context, identity, model, payload):
-        """One logical model step; at most two separately audited attempts.
+        """One logical model step; one audited attempt, no automatic retry.
 
         Event kinds: reset (retry), content (cumulative source text), cost,
         complete (validated stream envelope), error (safe terminal error).
         Actual application schema is validated by the caller.
         """
-        for attempt in (1,2):
-            ctx=replace(context,call_id=uuid4().hex,attempt=attempt)
-            # Read/decrypt current key before each paid attempt. Deletion or
-            # replacement between steps/retries must stop the next call.
-            api_key=self.settings.llm_key(ctx, identity, model)
-            if context.dialog_id is not None and safe_raw(payload,api_key)!=payload:
-                raise LLMError("SECRET_IN_CONTEXT","Контекст содержит недопустимые секретные данные.")
-            completion=Completion()
-            problem=None
-            http_status=None
-            start=time.monotonic()
-            self.event(ctx,"request","started",
-                request={"method":"POST","url":URL,"authorization":"[REDACTED]",
-                         "payload":safe_raw(payload,api_key)},next_action="send")
-            self.settings.record_usage(ctx,key_id=identity,role="llm",model=model,
-                cost=Cost("unknown",None,"attempt_started"),status="unknown")
-            try:
-                async with asyncio.timeout(DEADLINE):
-                    async with self.transport(api_key,payload) as response:
-                        http_status=response.status_code
-                        media=response.headers.get("content-type","").split(";",1)[0].strip().lower()
-                        self.event(ctx,"http_headers","ok",
-                            response={"status":http_status,"media_type":media},next_action="read")
-                        if http_status!=200 or media!="text/event-stream":
-                            raw=bytearray()
-                            async for chunk in response.aiter_bytes():
-                                raw.extend(chunk[:MAX_BODY+1-len(raw)])
-                                if len(raw)>MAX_BODY:
-                                    break
-                            body=bytes(raw[:MAX_BODY]).decode("utf-8","replace")
-                            self.event(ctx,"raw_response","ok",response={"body":safe_raw(body,api_key),
-                                "truncated":len(raw)>MAX_BODY},next_action="classify")
-                            if len(raw)<=MAX_BODY:
-                                try:
-                                    parsed=strict_json(body)
-                                    if isinstance(parsed,dict) and isinstance(parsed.get("usage"),dict):
-                                        completion.usage=parsed["usage"]
-                                except LLMError:
-                                    pass
-                            if http_status!=200:
-                                code,msg=HTTP_ERRORS.get(http_status,("LLM_HTTP_ERROR","Polza вернула ошибку HTTP."))
-                                raise LLMError(code,msg)
-                            raise LLMError("LLM_NOT_SSE","Polza не вернула поток SSE.")
-                        frame=[]
-                        count=0
-                        async for line in lines(response):
-                            count+=1
-                            if count>MAX_FRAMES:
-                                raise LLMError("LLM_LIMIT","Слишком много строк SSE.")
-                            if line:
-                                # Keep actual provider lines before processing.
-                                self.event(ctx,"raw_frame","ok",response={"line":safe_raw(line,api_key)},next_action="parse")
-                            if line.startswith("data:"):
-                                frame.append(line[5:].removeprefix(" "))
-                            elif line=="" and frame:
-                                data="\n".join(frame)
-                                frame=[]
-                                if data=="[DONE]":
-                                    completion.done=True
-                                    break
-                                content=completion.add(strict_json(data))
-                                if content is not None:
-                                    # Never yield a reflected key. The probe also
-                                    # verifies every displayed character against MCP.
-                                    if safe_raw(content,api_key)!=content:
-                                        raise LLMError("LLM_SECRET_REFLECTION","Получен недопустимый ответ модели.")
-                                    yield ("content",content)
-                            elif line and not line.startswith((":","event:","id:","retry:")):
-                                raise invalid()
-                        completion.validate()
-                        if (safe_raw(completion.assistant_message(),api_key)!=completion.assistant_message()
-                            or safe_raw(completion.model,api_key)!=completion.model
-                            or safe_raw(completion.response_id,api_key)!=completion.response_id):
-                            raise LLMError("LLM_SECRET_REFLECTION","Получен недопустимый ответ модели.")
-            except (httpx.TransportError,TimeoutError):
-                if http_status is not None and http_status!=200:
-                    code,msg=HTTP_ERRORS.get(http_status,("LLM_HTTP_ERROR","Polza вернула ошибку HTTP."))
-                    problem=LLMError(code,msg)
-                else:
-                    problem=LLMError("LLM_TRANSPORT","Транспортный сбой при обращении к Polza.",retryable=True)
-            except LLMError as exc:
-                problem=exc
-            except JournalUnavailable:
-                # The durable pending row remains unknown. No next attempt.
-                raise
-            except (asyncio.CancelledError,GeneratorExit):
-                self.settings.finish_attempt(ctx,cost_from_usage(completion.usage),"unknown")
-                self.event(ctx,"response","error",duration_ms=round((time.monotonic()-start)*1000,3),
-                    error={"code":"LLM_INTERRUPTED","source":"transport","last_step":"stream"},
-                    cost=cost_from_usage(completion.usage),next_action="stop")
-                raise
-            except Exception as exc:
-                problem=LLMError("LLM_INTERNAL","Внутренняя ошибка обработки потока.")
-                self.event(ctx,"diagnostic","error",error={"code":problem.code,"source":"llm",
-                    "location":error_location(exc)},next_action="stop")
-            cost=cost_from_usage(completion.usage)
-            self.settings.finish_attempt(ctx,cost,"error" if problem else "ok")
-            self.event(ctx,"response","error" if problem else "ok",
-                duration_ms=round((time.monotonic()-start)*1000,3),
-                response={"http_status":http_status,"id":safe_raw(completion.response_id,api_key),
-                          "requested_model":model,"actual_model":safe_raw(completion.model,api_key),
-                          "finish_reason":completion.finish,"usage":safe_raw(completion.usage,api_key),
-                          "done":completion.done,"content_chunks":completion.chunks},
-                error={"code":problem.code,"source":"llm","last_step":"stream"} if problem else None,
-                cost=cost,next_action="retry" if problem and problem.retryable and attempt==1 else "complete_or_stop")
-            yield ("cost",{"attempt":attempt,"call_id":ctx.call_id,"cost":cost.to_json(),
-                          "totals":self.settings.totals(ctx,identity,"llm",model)})
-            # Cost is delivered before the bounded metadata request.
-            metadata=await asyncio.to_thread(self.settings.refresh_usage,ctx,identity)
-            if metadata is not None:
-                yield ("key_usage",metadata)
-            if problem is None:
-                yield ("complete",completion)
-                return
-            if problem.retryable and attempt==1:
-                yield ("reset",{"message":"Транспортный сбой. Одна повторная попытка."})
+        attempt=1
+        ctx=replace(context,call_id=uuid4().hex,attempt=attempt)
+        # Read/decrypt current key before each paid attempt. Deletion or
+        # replacement between steps/retries must stop the next call.
+        api_key=self.settings.llm_key(ctx, identity, model)
+        if context.dialog_id is not None and safe_raw(payload,api_key)!=payload:
+            raise LLMError("SECRET_IN_CONTEXT","Контекст содержит недопустимые секретные данные.")
+        completion=Completion()
+        problem=None
+        http_status=None
+        start=time.monotonic()
+        self.event(ctx,"request","started",
+            request={"method":"POST","url":URL,"authorization":"[REDACTED]",
+                     "payload":safe_raw(payload,api_key)},next_action="send")
+        self.settings.record_usage(ctx,key_id=identity,role="llm",model=model,
+            cost=Cost("unknown",None,"attempt_started"),status="unknown")
+        first_content=False
+        reasoning_seen=False
+        loop=asyncio.get_running_loop()
+        deadline=loop.time()+DEADLINE
+        first_deadline=min(deadline,loop.time()+FIRST_RESPONSE_TIMEOUT)
+        try:
+            async with asyncio.timeout_at(first_deadline) as timer:
+                async with self.transport(api_key,payload) as response:
+                    http_status=response.status_code
+                    media=response.headers.get("content-type","").split(";",1)[0].strip().lower()
+                    self.event(ctx,"http_headers","ok",
+                        response={"status":http_status,"media_type":media},next_action="read")
+                    if http_status!=200 or media!="text/event-stream":
+                        raw=bytearray()
+                        async for chunk in response.aiter_bytes():
+                            raw.extend(chunk[:MAX_BODY+1-len(raw)])
+                            if len(raw)>MAX_BODY:
+                                break
+                        body=bytes(raw[:MAX_BODY]).decode("utf-8","replace")
+                        self.event(ctx,"raw_response","ok",response={"body":safe_raw(body,api_key),
+                            "truncated":len(raw)>MAX_BODY},next_action="classify")
+                        if len(raw)<=MAX_BODY:
+                            try:
+                                parsed=strict_json(body)
+                                if isinstance(parsed,dict) and isinstance(parsed.get("usage"),dict):
+                                    completion.usage=parsed["usage"]
+                            except LLMError:
+                                pass
+                        if http_status!=200:
+                            code,msg=HTTP_ERRORS.get(http_status,("LLM_HTTP_ERROR","Polza вернула ошибку HTTP."))
+                            raise LLMError(code,msg)
+                        raise LLMError("LLM_NOT_SSE","Polza не вернула поток SSE.")
+                    frame=[]
+                    count=0
+                    async for line in lines(response):
+                        count+=1
+                        if count>MAX_FRAMES:
+                            raise LLMError("LLM_LIMIT","Слишком много строк SSE.")
+                        if line:
+                            # Keep actual provider lines before processing.
+                            self.event(ctx,"raw_frame","ok",response={"line":safe_raw(line,api_key)},next_action="parse")
+                        if line.startswith("data:"):
+                            frame.append(line[5:].removeprefix(" "))
+                        elif line=="" and frame:
+                            data="\n".join(frame)
+                            frame=[]
+                            if data=="[DONE]":
+                                completion.done=True
+                                break
+                            content=completion.add(strict_json(data))
+                            # Headers, keepalives, provider status and
+                            # reasoning alone do not constitute an answer.
+                            if completion.reasoning and not reasoning_seen:
+                                reasoning_seen=True
+                                yield ("progress",{"message":"Модель рассуждает…"})
+                            if not first_content and (completion.content.strip() or any(
+                                    c["function"]["arguments"].strip() for c in completion.calls.values())):
+                                if loop.time()>=first_deadline:
+                                    raise TimeoutError()
+                                first_content=True
+                                timer.reschedule(deadline)
+                                yield ("progress",{"message":"Получаю ответ модели…"})
+                            if content is not None:
+                                # Never yield a reflected key. The probe also
+                                # verifies every displayed character against MCP.
+                                if safe_raw(content,api_key)!=content:
+                                    raise LLMError("LLM_SECRET_REFLECTION","Получен недопустимый ответ модели.")
+                                yield ("content",content)
+                        elif line and not line.startswith((":","event:","id:","retry:")):
+                            raise invalid()
+                    completion.validate()
+                    if (safe_raw(completion.assistant_message(),api_key)!=completion.assistant_message()
+                        or safe_raw(completion.model,api_key)!=completion.model
+                        or safe_raw(completion.response_id,api_key)!=completion.response_id):
+                        raise LLMError("LLM_SECRET_REFLECTION","Получен недопустимый ответ модели.")
+        except (httpx.TransportError,TimeoutError) as exc:
+            if http_status is not None and http_status!=200:
+                code,msg=HTTP_ERRORS.get(http_status,("LLM_HTTP_ERROR","Polza вернула ошибку HTTP."))
+                problem=LLMError(code,msg)
+            elif isinstance(exc,TimeoutError):
+                problem=LLMError("LLM_TIMEOUT" if first_content else "LLM_FIRST_RESPONSE_TIMEOUT",
+                    "Превышено время получения ответа модели." if first_content else
+                    "За 30 секунд модель не вернула текст или аргументы инструмента. Запрос остановлен; автоматического повтора нет.")
             else:
-                yield ("error",problem)
-                return
+                problem=LLMError("LLM_TRANSPORT","Транспортный сбой при обращении к Polza. Автоматического повтора нет.")
+        except LLMError as exc:
+            problem=exc
+        except JournalUnavailable:
+            # The durable pending row remains unknown. No next attempt.
+            raise
+        except (asyncio.CancelledError,GeneratorExit):
+            self.settings.finish_attempt(ctx,cost_from_usage(completion.usage),"unknown")
+            self.event(ctx,"response","error",duration_ms=round((time.monotonic()-start)*1000,3),
+                error={"code":"LLM_INTERRUPTED","source":"transport","last_step":"stream"},
+                cost=cost_from_usage(completion.usage),next_action="stop")
+            raise
+        except Exception as exc:
+            problem=LLMError("LLM_INTERNAL","Внутренняя ошибка обработки потока.")
+            self.event(ctx,"diagnostic","error",error={"code":problem.code,"source":"llm",
+                "location":error_location(exc)},next_action="stop")
+        cost=cost_from_usage(completion.usage)
+        self.settings.finish_attempt(ctx,cost,"error" if problem else "ok")
+        self.event(ctx,"response","error" if problem else "ok",
+            duration_ms=round((time.monotonic()-start)*1000,3),
+            response={"http_status":http_status,"id":safe_raw(completion.response_id,api_key),
+                      "requested_model":model,"actual_model":safe_raw(completion.model,api_key),
+                      "finish_reason":completion.finish,"usage":safe_raw(completion.usage,api_key),
+                      "done":completion.done,"content_chunks":completion.chunks},
+            error={"code":problem.code,"source":"llm","last_step":"stream"} if problem else None,
+            cost=cost,next_action="complete_or_stop")
+        yield ("cost",{"attempt":attempt,"call_id":ctx.call_id,"cost":cost.to_json(),
+                      "totals":self.settings.totals(ctx,identity,"llm",model)})
+        # Cost is delivered before the bounded metadata request.
+        yield ("progress",{"message":"Запрос завершён; обновляю сведения о расходах…"})
+        metadata=await asyncio.to_thread(self.settings.refresh_usage,ctx,identity)
+        if metadata is not None:
+            yield ("key_usage",metadata)
+        if problem is None:
+            yield ("complete",completion)
+            return
+        yield ("error",problem)
+        return

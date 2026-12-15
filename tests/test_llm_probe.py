@@ -243,27 +243,28 @@ class ProbeTests(unittest.TestCase):
             self.assertEqual(self.calls,[])
 
     @bounded_async
-    async def test_transport_retry_is_one_separate_unknown_attempt(self):
+    async def test_transport_failure_is_one_separate_unknown_attempt(self):
         self.responses=[httpx.ConnectError("synthetic"),Response(tool_frames()),Response(final_frames())]
         async with self.app.router.lifespan_context(self.app):
             await self.save()
-            events=self.terminal(await self.api(),"result")
-            self.assertEqual(events[-1]["calls"],3)
-            self.assertFalse(events[-1]["all_costs_actual"])
+            events=self.terminal(await self.api(),"error","LLM_TRANSPORT")
             rows=self.costs()
-            self.assertEqual(len(rows),3)
+            self.assertEqual(len(self.calls),1)
+            self.assertEqual(len(self.responses),2)
+            self.assertEqual(len(rows),1)
             self.assertEqual((rows[0]["status"],rows[0]["cost_status"],rows[0]["cost_rub"]),("error","unknown",None))
-            self.assertEqual(len({r["call_id"] for r in rows}),3)
             self.assertEqual([x for x in events if x["type"]=="cost"][-1]["totals"]["unknown_count"],1)
+            self.assertFalse(any(x["type"]=="reset" for x in events))
 
     @bounded_async
-    async def test_second_transport_failure_stops(self):
-        self.responses=[httpx.ConnectError("synthetic"),httpx.ReadError("synthetic")]
+    async def test_second_step_transport_failure_stops_without_retry(self):
+        self.responses=[Response(tool_frames()),httpx.ReadError("synthetic"),Response(final_frames())]
         async with self.app.router.lifespan_context(self.app):
             await self.save()
             self.terminal(await self.api(),"error","LLM_TRANSPORT")
             self.assertEqual(len(self.calls),2)
-            self.assertEqual([r["cost_status"] for r in self.costs()],["unknown","unknown"])
+            self.assertEqual(len(self.responses),1)
+            self.assertEqual([r["cost_status"] for r in self.costs()],["actual","unknown"])
 
     @bounded_async
     async def test_explicit_http_error_even_broken_body_never_retries(self):

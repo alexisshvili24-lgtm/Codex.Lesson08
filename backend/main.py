@@ -28,7 +28,7 @@ from .stt import PolzaSTT, STTError, MAX_AUDIO, MEDIA
 from .tts import PolzaTTS, TTSError, CANDIDATE_VOICES, MEDIA as TTS_MEDIA
 from dataclasses import replace
 
-ROUTES = {"/api/health", "/api/diagnostics/check", "/api/schedule", "/api/settings", "/api/settings/key", "/api/settings/models", "/api/settings/check", "/api/settings/llm-probe", "/api/dialogs", "/api/dialogs/get", "/api/dialogs/turn", "/api/dialogs/stt", "/api/dialogs/tts", "/api/prompt"}
+ROUTES = {"/api/health", "/api/diagnostics/check", "/api/schedule", "/api/settings", "/api/settings/key", "/api/settings/models", "/api/settings/check", "/api/settings/llm-probe", "/api/dialogs", "/api/dialogs/get", "/api/dialogs/turn", "/api/dialogs/turn/stop", "/api/dialogs/stt", "/api/dialogs/tts", "/api/prompt"}
 
 
 def failure(context, code, message, source="backend"):
@@ -575,6 +575,15 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
                         yield chunk
 
         return ProbeResponse(with_speech_offer(),media_type="application/x-ndjson")
+
+    @app.post("/api/dialogs/turn/stop")
+    async def stop_turn(data: SpeechInput, request: Request):
+        ctx=request.state.operation
+        if request.query_params:
+            return JSONResponse(failure(ctx,"INVALID_INPUT","Недопустимые параметры остановки.","validation"),status_code=422)
+        # SpeechInput validates both opaque IDs; no echo or key lookup.
+        # Avoid blocking cancellation on a metadata worker's settings lock.
+        return success(ctx,{"requested":agent.stop_turn(data.dialog_id,data.turn_id)})
 
     @app.post("/api/dialogs/tts")
     async def synthesize(data: SpeechInput, request: Request):
