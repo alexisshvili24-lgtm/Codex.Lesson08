@@ -1,0 +1,95 @@
+{
+  "episode": {
+    "at": "2026-12-15T05:43:58.851740+00:00",
+    "episode_id": "eeb8a70c-3fa5-4e83-bb5d-520ca9337c3e",
+    "facts": {
+      "actions_taken": [],
+      "actual": {
+        "diagnostic": null,
+        "findings": 2,
+        "last_confirmed_step": "TESTER_RESULT_VALIDATED"
+      },
+      "attempt_id": "0fdbc29a-613d-4bf0-b339-70a865051fce",
+      "cause": null,
+      "code": "PARTIAL_REPORT",
+      "component": "managed_git",
+      "consequences": [
+        "Доказательства неполны. Оценка не подтверждена."
+      ],
+      "continuation": "SAFE",
+      "delivery_id": null,
+      "dispatch_id": "ce3c047b-26e3-46e8-a198-23e0a4b88fb8",
+      "expected": "PINNED_WORKTREE_AND_DECLARED_REPORTS",
+      "level": "WARN",
+      "objects": [
+        {
+          "diagnostic": "IAB loopback timed out; shell HTTP timed out; headless Chrome exited -2147483645 without DOM; Playwright/Puppeteer unavailable.",
+          "name": "Real browser",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "Excluded by task; synthetic transports only.",
+          "name": "Real provider and voice",
+          "status": "NOT_EXECUTED"
+        }
+      ],
+      "operation": "report_validation",
+      "pr": 40,
+      "project_id": "project-05578ecb1c17",
+      "recovery": "Сверить причины TESTER и решить, нужны ли проверки.",
+      "result_reliability": "INCOMPLETE",
+      "run_id": "5581b977-05ad-4815-928f-1accc95c8bc4",
+      "symptom": "Не выполнялись перечисленные проверки."
+    },
+    "kind": "PROBLEM",
+    "links": [
+      "0667c6fd-a62c-4461-963a-a051708d8656"
+    ],
+    "occurrence_id": "9b3b751b241ef41615c45aef4c8db6c9cc35fc7a1a673455a975e7caf5d0f8df",
+    "ordinal": 41,
+    "project_id": "project-05578ecb1c17"
+  },
+  "events": [
+    {
+      "at": "2026-12-15T05:43:58.851740+00:00",
+      "attempt": "91b950ca9c7f409c910e1963248ee368",
+      "authorized": null,
+      "category": "WARNING",
+      "details": {
+        "bytes": 448,
+        "component": "managed",
+        "data": {
+          "findings": [
+            {
+              "diagnostic": "IAB loopback timed out; shell HTTP timed out; headless Chrome exited -2147483645 without DOM; Playwright/Puppeteer unavailable.",
+              "name": "Real browser",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "Excluded by task; synthetic transports only.",
+              "name": "Real provider and voice",
+              "status": "NOT_EXECUTED"
+            }
+          ]
+        },
+        "level": "WARN",
+        "operation_id": "91b950ca9c7f409c910e1963248ee368",
+        "schema": 1,
+        "sha256": "8a9c622df0b3be70cd52dd05de37fc0612e5575d567229b32cb6994de4ce0c1f",
+        "version": "V0.3"
+      },
+      "elapsed_ms": null,
+      "event": "MANAGED_REPORT_DIAGNOSTIC",
+      "event_uid": "0667c6fd-a62c-4461-963a-a051708d8656",
+      "http_status": null,
+      "id": 38776,
+      "operation": "advance",
+      "project": "project-05578ecb1c17",
+      "reason": "PARTIAL_REPORT",
+      "related_attempt": "0fdbc29a-613d-4bf0-b339-70a865051fce",
+      "stage": "inventory"
+    }
+  ],
+  "missing_event_ids": [],
+  "schema": "cbm-diagnostic-episode/1"
+}

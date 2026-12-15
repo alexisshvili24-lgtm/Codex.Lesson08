@@ -1,0 +1,9 @@
+Task 40, attempt 01. Наблюдения без приватных путей и данных.
+Git: HEAD 6b48e0d7f65bc15b1467bf6ecf77e3eb0b6b1ef3; оба ancestry exit 0; status, diff HEAD, cached и protected diff пусты.
+SHA-256 обоих закреплённых правил совпали. run.json task=40, launch/stop совпадают с task-39, backend/__main__.py существует.
+Python 3.14.10, SQLite 3.50.4, изолированный TEMP, pins PASS, pip check PASS.
+python -B tests/run_suite.py --timeout 600 --timings: обнаружено 185, exit 1, deadline 600s, traceback при выполнении test_stt.STTTests.test_history_exact_id_actual_and_duplicate_attribution; ранее test_real_wednesday_partial_date_and_server_arithmetic FAIL.
+python -B -m unittest discover -s tests -p test_*.py -v: 185 tests, 647.804s, failures=1, exit 1. FAIL test_real_wednesday_partial_date_and_server_arithmetic: assertIn day_offset=null отсутствует в первом system prompt. Остальные проверки успешны.
+Целевой повтор этого теста: 1 test, 5.664s, FAIL, та же причина.
+Оба build_settings_ui_fixture.py: exit 0; node tests/run_settings_ui_node.js: 32/32 PASS exit 0, DOM model only.
+IAB http://127.0.0.1:18740: ERR_CONNECTION_TIMED_OUT; собственный uvicorn стартовал и остановлен. HTTP health и ассеты из оболочки timeout 5s. Chrome headless offline fixture exit -2147483645, stdout 0 bytes. Playwright/Puppeteer не установлены. Реальный браузер NOT_EXECUTED.
