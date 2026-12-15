@@ -1,0 +1,21 @@
+{
+  "extra_reports": [],
+  "files": {
+    "incident.json": {
+      "sha256": "da891f6490df00bd9549e5b68acba279121b1c9a36a0713517def92ded5900bf",
+      "size": 3296
+    },
+    "summary.md": {
+      "sha256": "55819aec522c6c36a164e0ceeb76cce72276cf43d5e22a884478815725bb9b49",
+      "size": 766
+    }
+  },
+  "identity": {
+    "attempt_id": "c6dbbfe1-5faa-42ce-9795-081606fe7600",
+    "episode_id": "775dd0d6-94bc-44d8-ba34-2ab80481864b",
+    "project_id": "project-05578ecb1c17",
+    "run_id": "ef5a26d3-93f8-4d8c-9981-7a61b0ca509d",
+    "task_id": "task-42"
+  },
+  "schema": "cbm-diagnostic-package/1"
+}

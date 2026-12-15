@@ -1,0 +1,95 @@
+{
+  "episode": {
+    "at": "2026-12-15T16:55:30.220748+00:00",
+    "episode_id": "775dd0d6-94bc-44d8-ba34-2ab80481864b",
+    "facts": {
+      "actions_taken": [],
+      "actual": {
+        "diagnostic": null,
+        "findings": 2,
+        "last_confirmed_step": "TESTER_RESULT_VALIDATED"
+      },
+      "attempt_id": "c6dbbfe1-5faa-42ce-9795-081606fe7600",
+      "cause": null,
+      "code": "PARTIAL_REPORT",
+      "component": "managed_git",
+      "consequences": [
+        "Доказательства неполны. Оценка не подтверждена."
+      ],
+      "continuation": "SAFE",
+      "delivery_id": null,
+      "dispatch_id": "5451c5ed-dbcc-46fd-b6fc-868ed2a40d06",
+      "expected": "PINNED_WORKTREE_AND_DECLARED_REPORTS",
+      "level": "WARN",
+      "objects": [
+        {
+          "diagnostic": "Not assigned; unchanged files, historical task-40 results only.",
+          "name": "UI fixture and Node repeat",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "Reserved for owner manual acceptance by task; prior browser isolation timed out.",
+          "name": "Real browser and provider",
+          "status": "NOT_EXECUTED"
+        }
+      ],
+      "operation": "report_validation",
+      "pr": 42,
+      "project_id": "project-05578ecb1c17",
+      "recovery": "Сверить причины TESTER и решить, нужны ли проверки.",
+      "result_reliability": "INCOMPLETE",
+      "run_id": "ef5a26d3-93f8-4d8c-9981-7a61b0ca509d",
+      "symptom": "Не выполнялись перечисленные проверки."
+    },
+    "kind": "PROBLEM",
+    "links": [
+      "b7d06e5a-ade8-41e9-895d-435cca7c01d9"
+    ],
+    "occurrence_id": "d63af3b71f3b5ff2e5f999318237f188287173168442e60911a637b2b1e881f8",
+    "ordinal": 45,
+    "project_id": "project-05578ecb1c17"
+  },
+  "events": [
+    {
+      "at": "2026-12-15T16:55:30.220748+00:00",
+      "attempt": "8d3170f8908b48c787071cc236aaec43",
+      "authorized": null,
+      "category": "WARNING",
+      "details": {
+        "bytes": 436,
+        "component": "managed",
+        "data": {
+          "findings": [
+            {
+              "diagnostic": "Not assigned; unchanged files, historical task-40 results only.",
+              "name": "UI fixture and Node repeat",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "Reserved for owner manual acceptance by task; prior browser isolation timed out.",
+              "name": "Real browser and provider",
+              "status": "NOT_EXECUTED"
+            }
+          ]
+        },
+        "level": "WARN",
+        "operation_id": "8d3170f8908b48c787071cc236aaec43",
+        "schema": 1,
+        "sha256": "083396ba079fde8f8cbeab1c8a758c796597f0aa0c5ff669169ab3549040716a",
+        "version": "V0.3"
+      },
+      "elapsed_ms": null,
+      "event": "MANAGED_REPORT_DIAGNOSTIC",
+      "event_uid": "b7d06e5a-ade8-41e9-895d-435cca7c01d9",
+      "http_status": null,
+      "id": 49860,
+      "operation": "advance",
+      "project": "project-05578ecb1c17",
+      "reason": "PARTIAL_REPORT",
+      "related_attempt": "c6dbbfe1-5faa-42ce-9795-081606fe7600",
+      "stage": "inventory"
+    }
+  ],
+  "missing_event_ids": [],
+  "schema": "cbm-diagnostic-episode/1"
+}
