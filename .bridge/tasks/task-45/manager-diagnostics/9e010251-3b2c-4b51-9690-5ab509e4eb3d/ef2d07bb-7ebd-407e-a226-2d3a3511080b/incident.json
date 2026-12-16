@@ -1,0 +1,95 @@
+{
+  "episode": {
+    "at": "2026-12-16T19:16:04.619119+00:00",
+    "episode_id": "ef2d07bb-7ebd-407e-a226-2d3a3511080b",
+    "facts": {
+      "actions_taken": [],
+      "actual": {
+        "diagnostic": null,
+        "findings": 2,
+        "last_confirmed_step": "TESTER_RESULT_VALIDATED"
+      },
+      "attempt_id": "9e010251-3b2c-4b51-9690-5ab509e4eb3d",
+      "cause": null,
+      "code": "PARTIAL_REPORT",
+      "component": "managed_git",
+      "consequences": [
+        "Доказательства неполны. Оценка не подтверждена."
+      ],
+      "continuation": "SAFE",
+      "delivery_id": null,
+      "dispatch_id": "a8497eae-f678-4607-befb-85cbaeafa6c4",
+      "expected": "PINNED_WORKTREE_AND_DECLARED_REPORTS",
+      "level": "WARN",
+      "objects": [
+        {
+          "diagnostic": "Separate builders/Node not assigned for repeat with unchanged UI; historical Node 33/33 is not a new run.",
+          "name": "Separate UI regression",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "Real browser, Polza and voice remain owner acceptance per task; no real calls made.",
+          "name": "Owner acceptance",
+          "status": "NOT_EXECUTED"
+        }
+      ],
+      "operation": "report_validation",
+      "pr": 45,
+      "project_id": "project-05578ecb1c17",
+      "recovery": "Сверить причины TESTER и решить, нужны ли проверки.",
+      "result_reliability": "INCOMPLETE",
+      "run_id": "fac5dd7c-d21e-44f2-b4b0-8073af515c4e",
+      "symptom": "Не выполнялись перечисленные проверки."
+    },
+    "kind": "PROBLEM",
+    "links": [
+      "c228f0e7-4e7c-41d7-8436-2ecc049072a5"
+    ],
+    "occurrence_id": "e6231e3c55da9110b17464214d1985f7642cbdb3efb041253755885eff333e38",
+    "ordinal": 52,
+    "project_id": "project-05578ecb1c17"
+  },
+  "events": [
+    {
+      "at": "2026-12-16T19:16:04.619119+00:00",
+      "attempt": "6fe29e87bb4643acaba7c7cef722cdd8",
+      "authorized": null,
+      "category": "WARNING",
+      "details": {
+        "bytes": 468,
+        "component": "managed",
+        "data": {
+          "findings": [
+            {
+              "diagnostic": "Separate builders/Node not assigned for repeat with unchanged UI; historical Node 33/33 is not a new run.",
+              "name": "Separate UI regression",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "Real browser, Polza and voice remain owner acceptance per task; no real calls made.",
+              "name": "Owner acceptance",
+              "status": "NOT_EXECUTED"
+            }
+          ]
+        },
+        "level": "WARN",
+        "operation_id": "6fe29e87bb4643acaba7c7cef722cdd8",
+        "schema": 1,
+        "sha256": "78c28af406d7841e3ef84c22c4fff82a72f56ed2d96a05366d6a791dba2c4730",
+        "version": "V0.3"
+      },
+      "elapsed_ms": null,
+      "event": "MANAGED_REPORT_DIAGNOSTIC",
+      "event_uid": "c228f0e7-4e7c-41d7-8436-2ecc049072a5",
+      "http_status": null,
+      "id": 54300,
+      "operation": "advance",
+      "project": "project-05578ecb1c17",
+      "reason": "PARTIAL_REPORT",
+      "related_attempt": "9e010251-3b2c-4b51-9690-5ab509e4eb3d",
+      "stage": "inventory"
+    }
+  ],
+  "missing_event_ids": [],
+  "schema": "cbm-diagnostic-episode/1"
+}
