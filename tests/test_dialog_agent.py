@@ -2,6 +2,7 @@
 import asyncio
 from contextlib import asynccontextmanager, closing
 from datetime import datetime, timedelta
+from hashlib import sha256
 import json
 from pathlib import Path
 import sqlite3
@@ -15,6 +16,7 @@ from backend.config import Config, ROOT
 from backend.contracts import Operation
 from backend.booking_tools import WriteGrant
 from backend.dialog_agent import Slots, Plan, ExtractedPlan, CancelIntent, parse_plan, normalize_plan, choose_tool, READ_TOOLS, LOCAL_REPLY, CalendarPlan, CalendarReply, normalize_calendar, allowed_dates, cancel_parameters, FACT_MARKER, CANCEL_ABSENT, CAPACITY_TEXT
+from backend.dialog_agent import FIRST_CONTRACT, FIRST_INTEGRATION_CONTRACT, declarations
 from backend.llm_stream import LLMError
 from backend.schema import BOOKING_PROMPT, CANCELLATION_PROMPT, DIALOG_PROMPT
 from backend.dialog_store import EMPTY
@@ -175,6 +177,18 @@ class DialogTests(unittest.TestCase):
             self.assertIn(LOCAL_REPLY,[t["function"]["name"] for t in self.calls[0]["tools"]])
             self.assertNotIn('"title":',json.dumps(self.calls[0]["tools"]))
             self.assertLess(len(self.calls[1]["messages"][0]["content"]),len(self.calls[0]["messages"][0]["content"]))
+            first=self.calls[0]["messages"][0]["content"]
+            final=self.calls[1]["messages"][0]["content"]
+            self.assertTrue(first.startswith(FIRST_CONTRACT+"\n"+FIRST_INTEGRATION_CONTRACT+"\nДанные сервера: "))
+            self.assertNotIn(FIRST_CONTRACT,final)
+            self.assertNotIn(FIRST_INTEGRATION_CONTRACT,final)
+            self.assertTrue(final.startswith(DIALOG_PROMPT))
+            self.assertIn("[[FACTS]]",final)
+            for payload in self.calls:
+                self.assertEqual(payload["max_tokens"],2048)
+                self.assertTrue(payload["stream"])
+                self.assertNotIn("provider",payload)
+                self.assertNotIn("reasoning",payload)
             self.assertEqual(self.calls[1]["messages"][-1]["tool_call_id"],"call_dialog")
             self.assertEqual(json.loads(self.calls[1]["messages"][-1]["content"])["data"]["open_hour"],12)
             self.assertTrue(all(set(t["function"]["name"] for t in p["tools"])<=set((*READ_TOOLS,LOCAL_REPLY)) for p in self.calls))
@@ -207,6 +221,7 @@ class DialogTests(unittest.TestCase):
             self.assertEqual(updated["slots"],s)
             self.assertEqual(len(updated["turns"]),2)
             self.assertIn("Новый общий промпт",self.calls[1]["messages"][0]["content"])
+            self.assertIn(FIRST_CONTRACT,self.calls[1]["messages"][0]["content"])
             self.assertEqual(self.calls[1]["messages"][1]["content"],"Меня зовут Анна.")
             self.assertEqual(self.calls[1]["messages"][2]["content"],"На какой день планируете визит?")
             clean=await self.create()
@@ -1298,13 +1313,13 @@ class DialogTests(unittest.TestCase):
         async with self.app.router.lifespan_context(self.app):
             await self.save()
             ident=(await self.create())["id"]
-            self.responses.append(Response(tool_frames(LOCAL_REPLY,{"action":"visit","slots":{"date":"2026-12-18","guests":12,"start_hour":15},"reply_text":"Ограничение."},cost="0.00345678912",now=tuesday)))
+            self.responses.append(Response(tool_frames(LOCAL_REPLY,{"action":"visit","slots":slots(date="2026-12-18",guests=12,start_hour=15),"reply_text":"Ограничение."},cost="0.00345678912",now=tuesday)))
             d=self.result(await self.turn(ident,"Привет. Мне нужен столик на пятницу на 12 человек на 3 часа дня."))
             self.assertEqual(d["slots"],slots(weekday=4,day_offset=3,guests=12,start_hour=15))
             self.assertEqual(d["turns"][-1]["reply_text"],CAPACITY_TEXT)
-            self.responses.append(Response(tool_frames(LOCAL_REPLY,{"action":"visit","slots":{"date":"2026-12-18","guests":8,"start_hour":15},"reply_text":"На сколько часов?"},cost="0.00345678912",now=tuesday)))
+            self.responses.append(Response(tool_frames(LOCAL_REPLY,{"action":"visit","slots":slots(date="2026-12-18",guests=8,start_hour=15),"reply_text":"На сколько часов?"},cost="0.00345678912",now=tuesday)))
             self.result(await self.turn(ident,"Хорошо, давай на восемь человек."))
-            state={"date":"2026-12-18","guests":8,"start_hour":15,"duration_hours":5}
+            state=slots(date="2026-12-18",guests=8,start_hour=15,duration_hours=5)
             self.responses.append(Response(tool_frames("check_availability",{"action":"visit","slots":state},now=tuesday)))
             self.responses.append(Response(json_frames({"action":"visit","slots":{**state,"end_hour":20},"reply_text":FACT_MARKER},now=tuesday)))
             d=self.result(await self.turn(ident,"На 5 часов."))
@@ -1470,6 +1485,79 @@ class DialogTests(unittest.TestCase):
         self.assertEqual(new42,{**new41,"task":42,"branch":"bridge/task-42","worktree":"task-42"})
         new43=json.loads((ROOT/".bridge/tasks/task-43/run.json").read_text(encoding="utf-8"))
         self.assertEqual(new43,{**new42,"task":43,"branch":"bridge/task-43","worktree":"task-43"})
+
+
+
+    def test_task45_exact_v5_and_s1_required_nullable_contract(self):
+        self.assertEqual(sha256(FIRST_CONTRACT.encode("utf-8")).hexdigest(),
+                         "34538f3c846778525ae9ee1321dd368a6b6e72248180700c3b496fda84f1a3b1")
+        expected=json.loads((ROOT/"tests"/"fixtures"/"s1_tools.json").read_text(encoding="utf-8"))
+        self.assertEqual(declarations((LOCAL_REPLY,*READ_TOOLS)),expected)
+        empty=wire_slots(slots())
+        self.assertEqual(set(empty),{"name","guests","date","start_hour","end_hour","duration_hours"})
+        for cls,extra in ((CalendarPlan,{}),(CalendarReply,{"reply_text":"Здравствуйте!"})):
+            with self.subTest(model=cls.__name__):
+                value={"action":"other","slots":empty,**extra}
+                self.assertEqual(parse_plan(cls,json.dumps(value),required_slots=True).slots.model_dump(),empty)
+                for key in empty:
+                    with self.subTest(omitted=key),self.assertRaises(LLMError) as caught:
+                        parse_plan(cls,json.dumps({**value,"slots":{k:v for k,v in empty.items() if k!=key}}),required_slots=True)
+                    self.assertEqual(caught.exception.code,"LLM_JSON_CONTRACT")
+        # S1 applies only at the native tool boundary; retain the final JSON
+        # and the canonical write contracts and their existing validators.
+        self.assertEqual(parse_plan(CalendarReply,json.dumps({"action":"other","slots":{},"reply_text":"Здравствуйте!"})).slots.model_dump(),empty)
+        for decl in declarations(("create_reservation","cancel_reservation")):
+            params=decl["function"]["parameters"]
+            self.assertNotIn("slots",params["properties"])
+            self.assertNotIn("CalendarSlots",params.get("$defs",{}))
+
+    @bounded_async
+    async def test_task45_missing_slots_rejected_before_mcp_and_state_preserved(self):
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            prior=slots(guests=8,weekday=4,day_offset=1,start_hour=15)
+            self.queue("visit",prior,"До какого часа нужен столик?")
+            self.result(await self.turn(ident,"На пятницу на восемь человек в три часа дня."))
+            missing=wire_slots(prior)
+            del missing["guests"]
+            self.responses.append(Response(tool_frames(LOCAL_REPLY,{"action":"visit","slots":missing,"reply_text":"Уточните время."})))
+            e=await self.turn(ident,"На два часа.")
+            self.assertEqual(e[-1]["code"],"LLM_JSON_CONTRACT")
+            missing=wire_slots({**prior,"end_hour":17,"duration_hours":2})
+            del missing["name"]
+            self.responses.append(Response(tool_frames("check_availability",{"action":"visit","slots":missing})))
+            e=await self.turn(ident,"До пяти вечера.")
+            self.assertEqual(e[-1]["code"],"LLM_TOOL_REJECTED")
+            d=await self.good("/api/dialogs/get","POST",{"dialog_id":ident})
+            self.assertEqual(d["slots"],prior)
+            self.assertIsNone(d["proposal"])
+            self.assertIsNone(d["reservation"])
+            self.assertEqual(len(self.calls),3)
+            self.assertEqual(self.responses,[])
+            self.assertEqual(d["costs"]["count"],3)
+            self.assertFalse(any(x["component"]=="mcp" and x["operation"]=="tools/call" for x in self.app.state.journal.read_events()))
+            self.assertEqual(self.query("SELECT count(*) AS n FROM processed_operations"),[{"n":0}])
+
+    @bounded_async
+    async def test_task45_custom_prompt_applies_to_both_phases_without_v5_final(self):
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            custom="Мой общий промпт. Отвечай кратко."
+            await self.good("/api/prompt","PUT",{"text":custom})
+            self.queue("info",slots(),FACT_MARKER,"get_restaurant_info",{})
+            d=self.result(await self.turn(ident,"Какие часы работы?"))
+            self.assertEqual(d["turns"][-1]["reply_text"],EXPECTED)
+            self.assertEqual((await self.good("/api/prompt"))["text"],custom)
+            self.assertEqual([x["tool_choice"] for x in self.calls],["required","none"])
+            first,final=[x["messages"][0]["content"] for x in self.calls]
+            self.assertTrue(first.startswith(custom+"\n\nОбязательный контракт приложения:\n"))
+            self.assertIn(FIRST_CONTRACT,first)
+            self.assertTrue(final.startswith(custom))
+            self.assertNotIn(FIRST_CONTRACT,final)
+            self.assertNotIn(FIRST_INTEGRATION_CONTRACT,final)
+            self.assertEqual(self.calls[1]["response_format"],{"type":"json_object"})
 
 
 if __name__=="__main__":

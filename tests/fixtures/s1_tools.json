@@ -1,0 +1,480 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "respond",
+      "description": "Ответ или уточнение без MCP; передай все известные slots и естественный reply_text. Нельзя подтверждать доступность или запись.",
+      "parameters": {
+        "$defs": {
+          "CalendarSlots": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "anyOf": [
+                  {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "guests": {
+                "anyOf": [
+                  {
+                    "maximum": 1000000,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "date": {
+                "anyOf": [
+                  {
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "start_hour": {
+                "anyOf": [
+                  {
+                    "maximum": 23,
+                    "minimum": 12,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "end_hour": {
+                "anyOf": [
+                  {
+                    "maximum": 24,
+                    "minimum": 13,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "duration_hours": {
+                "anyOf": [
+                  {
+                    "maximum": 12,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "type": "object",
+            "required": [
+              "name",
+              "guests",
+              "date",
+              "start_hour",
+              "end_hour",
+              "duration_hours"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "info",
+              "schedule",
+              "availability",
+              "visit",
+              "other",
+              "cancel"
+            ],
+            "type": "string"
+          },
+          "slots": {
+            "$ref": "#/$defs/CalendarSlots"
+          },
+          "reply_text": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "slots",
+          "reply_text"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_restaurant_info",
+      "description": "Only an explicit question about opening hours or table sizes, not a greeting or a supplied booking slot. action=info.",
+      "parameters": {
+        "$defs": {
+          "CalendarSlots": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "anyOf": [
+                  {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "guests": {
+                "anyOf": [
+                  {
+                    "maximum": 1000000,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "date": {
+                "anyOf": [
+                  {
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "start_hour": {
+                "anyOf": [
+                  {
+                    "maximum": 23,
+                    "minimum": 12,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "end_hour": {
+                "anyOf": [
+                  {
+                    "maximum": 24,
+                    "minimum": 13,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "duration_hours": {
+                "anyOf": [
+                  {
+                    "maximum": 12,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "type": "object",
+            "required": [
+              "name",
+              "guests",
+              "date",
+              "start_hour",
+              "end_hour",
+              "duration_hours"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "info",
+              "schedule",
+              "availability",
+              "visit",
+              "other",
+              "cancel"
+            ],
+            "type": "string"
+          },
+          "slots": {
+            "$ref": "#/$defs/CalendarSlots"
+          }
+        },
+        "required": [
+          "action",
+          "slots"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_day_schedule",
+      "description": "Only an explicit request for the day's schedule, with known day. action=schedule.",
+      "parameters": {
+        "$defs": {
+          "CalendarSlots": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "anyOf": [
+                  {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "guests": {
+                "anyOf": [
+                  {
+                    "maximum": 1000000,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "date": {
+                "anyOf": [
+                  {
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "start_hour": {
+                "anyOf": [
+                  {
+                    "maximum": 23,
+                    "minimum": 12,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "end_hour": {
+                "anyOf": [
+                  {
+                    "maximum": 24,
+                    "minimum": 13,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "duration_hours": {
+                "anyOf": [
+                  {
+                    "maximum": 12,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "type": "object",
+            "required": [
+              "name",
+              "guests",
+              "date",
+              "start_hour",
+              "end_hour",
+              "duration_hours"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "info",
+              "schedule",
+              "availability",
+              "visit",
+              "other",
+              "cancel"
+            ],
+            "type": "string"
+          },
+          "slots": {
+            "$ref": "#/$defs/CalendarSlots"
+          }
+        },
+        "required": [
+          "action",
+          "slots"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "check_availability",
+      "description": "Only a complete future interval and suitable guest count. action=visit or availability; server calculates derived fields.",
+      "parameters": {
+        "$defs": {
+          "CalendarSlots": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "anyOf": [
+                  {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "guests": {
+                "anyOf": [
+                  {
+                    "maximum": 1000000,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "date": {
+                "anyOf": [
+                  {
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "start_hour": {
+                "anyOf": [
+                  {
+                    "maximum": 23,
+                    "minimum": 12,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "end_hour": {
+                "anyOf": [
+                  {
+                    "maximum": 24,
+                    "minimum": 13,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "duration_hours": {
+                "anyOf": [
+                  {
+                    "maximum": 12,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "type": "object",
+            "required": [
+              "name",
+              "guests",
+              "date",
+              "start_hour",
+              "end_hour",
+              "duration_hours"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "info",
+              "schedule",
+              "availability",
+              "visit",
+              "other",
+              "cancel"
+            ],
+            "type": "string"
+          },
+          "slots": {
+            "$ref": "#/$defs/CalendarSlots"
+          }
+        },
+        "required": [
+          "action",
+          "slots"
+        ],
+        "type": "object"
+      }
+    }
+  }
+]
