@@ -1,0 +1,14 @@
+Task-46, attempt 01
+HEAD 777127aa751bdda6358458687578a383f6ab96cd
+Report and base ancestry exit 0. Initial status clean, protected diff empty.
+Expected changes: project memory, task-46 task/run, dialog_agent, PLAN, TZ, test_dialog_agent.
+Run contract schema 1, identifiers 46, launch/stop equal task-45, backend entry exists.
+Pinned rules SHA256 match. Python 3.14.10, SQLite 3.50.4, isolated paths, pins and pip check PASS.
+python -B -m unittest discover -s tests -v
+Exit 0. Ran 199 tests in 728.791s. Stopwatch 740.930s. OK, no skips.
+test_task46_early_busy_and_release_followup ok
+test_task46_free_start_then_until_closing ok
+test_task46_next_free_start_respects_contiguous_duration ok
+Task-45 V5/S1 and prompt regressions passed in discovery.
+Own temporary directory cleanup PASS.
+Real browser/provider/voice not executed; owner acceptance remains.
