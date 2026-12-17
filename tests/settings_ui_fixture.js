@@ -10,8 +10,8 @@
   provider:"polza",key_state:"absent",key_mask:null,key_usage_rub:null,checked_at:null,key_usage_stale:true,
   models:{stt:"ai-sage/gigaam-v3",llm:"deepseek/deepseek-v4.1-flash",tts:"off",voice:null},
   costs:Object.fromEntries(["stt","llm","tts"].map(role=>[role,{total_rub:role==="tts"?"0":null,unknown_count:0,estimated_rub:"0"}])),
-  catalog:{tts:[{id:"off",voices:[],voices_verified:false},{id:"flash",voices:["alloy"],voices_verified:false},
-   {id:"lite",voices:["alloy"],voices_verified:false},{id:"mai",voices:["ru-RU-Masha:MAI-Voice-2-Flash","ru-RU-Lev:MAI-Voice-2-Flash"],voices_verified:false}]},
+  catalog:{tts:[{id:"off",voices:[],voices_verified:false},
+   {id:"mai",voices:["ru-RU-Masha:MAI-Voice-2-Flash","ru-RU-Lev:MAI-Voice-2-Flash"],voices_verified:true}]},
   model_calls_enabled:true
  });
  const server=initial(), calls=[];
@@ -164,7 +164,7 @@
    return {ok:true,headers:{get:()=>"application/x-ndjson"},body:{getReader:()=>({
     async read(){
      switch(index++){
-      case 0:return packet({type:"accepted",turn_id:data.turn_id});
+      case 0:return packet({type:"accepted",turn_id:data.turn_id,wait_for_tts:server.models.tts==="mai"&&!!server.models.voice});
       case 1:
        if(turnKeyError==="KEY_MISSING"){
         t.state="error";t.error_code=turnKeyError;index=5;
@@ -336,13 +336,13 @@
   });
   await step("TTS draft is not reset by bubbled clicks",async()=>{
    const before=reads();
-   el("tts").click();select("flash");el("model-note").click();await idle();
+   el("tts").click();select("mai");el("model-note").click();await idle();
    assert(reads()===before,"non-navigation click read settings");
-   assert(el("tts").value==="flash","TTS draft lost");
+   assert(el("tts").value==="mai","TTS draft lost");
    visibleText("models-status","Сохранить назначения");
    assert(server.models.tts==="off","draft was silently persisted");
    assert(!el("voice").disabled&&el("voice").value==="","candidate must require explicit selection");
-   assert(el("voice").textContent.includes("кандидат"),"unverified voice not labelled");
+   assert(el("voice").textContent.includes("Masha"),"verified voice is missing");
   });
   await step("pending and successful explicit check",async()=>{
    holdCheck=true;const before=reads();
@@ -353,32 +353,32 @@
    status("connection-status","success");visibleText("connection-status","API-ключ действителен");
    visibleText("connection-status","18:41:19");visibleText("key-usage","20,49 ₽");
    for(const role of ["stt","llm","tts"])visibleText(role+"-usage","0,00 ₽");
-   assert(reads()===before&&el("tts").value==="flash","check reloaded or discarded TTS draft");
+   assert(reads()===before&&el("tts").value==="mai","check reloaded or discarded TTS draft");
    el("key-state").click();await idle();status("connection-status","success");
    assert(reads()===before,"ordinary click erased check result");
   });
   await step("model save and explicit navigation",async()=>{
    el("save-models").click();await idle();status("models-status","success");
-   assert(server.models.tts==="flash","selected TTS not saved");
+   assert(server.models.tts==="mai","selected TTS not saved");
    status("connection-status","success");
    const before=reads();
    nav("prompt").click();await idle();assert(!el("prompt").hidden,"prompt navigation broken");
    nav("settings").click();await idle();
-   assert(reads()===before+1&&el("tts").value==="flash","saved settings not restored");
+   assert(reads()===before+1&&el("tts").value==="mai","saved settings not restored");
    visibleText("connection-status","последней успешной проверке");
-   for(const value of ["lite","mai","off","flash"]){
+   for(const value of ["off","mai"]){
     select(value);el("save-models").click();await idle();
     assert(server.models.tts===value&&el("tts").value===value,"model selection not preserved");
    }
    assert(checks()===1,"navigation or model changes triggered provider check");
   });
   await step("error statuses preserve draft and do not invent success",async()=>{
-   select("mai");failModels=true;el("save-models").click();await idle();
-   status("models-status","error");assert(el("tts").value==="mai"&&server.models.tts==="flash","failed save lost draft");
+   select("off");failModels=true;el("save-models").click();await idle();
+   status("models-status","error");assert(el("tts").value==="off"&&server.models.tts==="mai","failed save lost draft");
    failModels=false;failCheck=true;el("check-key").click();await idle();
    status("connection-status","error");visibleText("connection-status","Polza отклонила");
    visibleText("key-usage","20,49 ₽");visibleText("usage-note","неактуальна");
-   assert(el("tts").value==="mai","failed check reset draft");
+   assert(el("tts").value==="off","failed check reset draft");
    el("model-note").click();await idle();status("connection-status","error");
    failCheck=false;el("check-key").click();await idle();status("connection-status","success");
    failTransport=true;el("check-key").click();await idle();status("connection-status","error");
@@ -831,21 +831,22 @@
    await setSpeech("mai","ru-RU-Lev:MAI-Voice-2-Flash");
    nav("settings").click();await idle();
    assert(el("voice").value==="ru-RU-Lev:MAI-Voice-2-Flash","voice selection not restored");
-   select("flash");assert(el("voice").value===""&&!el("voice").textContent.includes("Lev"),"wrong-model voice retained");
+   assert(!Array.from(el("tts").children).some(option=>["flash","lite"].includes(option.value)),"retired models are selectable");
    select("off");assert(el("voice").disabled,"off did not disable voice");
    el("save-models").click();await idle();selectFixtureDialog(dialogs[0].id);await idle();
    const n=speechCalls.length;
    await makeSpeechTurn("Текст без озвучивания");
    assert(speechCalls.length===n&&!el("mic").disabled&&urls.size===0,"off requested speech");
   });
-  await step("TTS text visible before speech, cost, mic lock and end release",async()=>{
-   await setSpeech("flash","alloy");const n=speechCalls.length,turnBefore=turnTexts.length;
+  await step("TTS text waits for speech, cost, mic lock and end release",async()=>{
+   await setSpeech("mai","ru-RU-Masha:MAI-Voice-2-Flash");const n=speechCalls.length,turnBefore=turnTexts.length;
    holdSpeech=true;releaseSpeech=null;
    await makeSpeechTurn("Озвучить ответ");
-   visibleText("messages","Уточните время визита.");
+   assert(!el("messages").children.at(-1).textContent.includes("Уточните время визита."),"answer released before audio");
    assert(speechCalls.length===n+1&&typeof releaseSpeech==="function"&&el("mic").disabled&&el("send").disabled,"speech not pending or controls unlocked");
    assert(players.length===0||players.every(p=>p.paused),"play started before response");
    holdSpeech=false;releaseSpeech();releaseSpeech=null;await idle();
+   visibleText("messages","Уточните время визита.");
    assert(urls.size===1&&!players.at(-1).paused&&el("mic").disabled,"audio not playing or microphone enabled");
    visibleText("cost","0,03 ₽");visibleText("voice-status","Озвучиваю");
    players.at(-1).onended();await idle();
@@ -854,7 +855,7 @@
    selectFixtureDialog(dialogs[0].id);await idle();assert(speechCalls.length===before,"history replayed speech");
   });
   await step("autoplay denial uses in-memory playback without another paid request",async()=>{
-   await setSpeech("lite","alloy");const before=speechCalls.length;
+   await setSpeech("mai","ru-RU-Lev:MAI-Voice-2-Flash");const before=speechCalls.length;
    autoplayDenied=true;await makeSpeechTurn("Браузер блокирует автовоспроизведение");
    assert(!el("speech-play").hidden&&!el("speech-play").disabled&&urls.size===1,"manual playback not offered");
    autoplayDenied=false;el("speech-play").click();await idle();
@@ -863,7 +864,7 @@
    assert(urls.size===0&&players.at(-1).paused&&!el("mic").disabled,"stop failed to release audio");
   });
   await step("TTS error and late response do not repeat or leak text/audio",async()=>{
-   await setSpeech("flash","alloy");
+   await setSpeech("mai","ru-RU-Masha:MAI-Voice-2-Flash");
    const n=speechCalls.length,turnBefore=turnTexts.length;
    speechFail=true;await makeSpeechTurn("Ошибка озвучки");speechFail=false;
    visibleText("voice-status","Ошибка TTS");visibleText("messages","Уточните время визита.");visibleText("cost","0,03 ₽");

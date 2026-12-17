@@ -556,7 +556,14 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
             async with aclosing(agent.run(ctx,data)) as events:
                 async for chunk in events:
                     event = json.loads(chunk)
-                    if event.get("type") == "result":
+                    if event.get("type") == "accepted":
+                        try:
+                            identity, selection, voice = settings.tts_assignment(ctx)
+                            event["wait_for_tts"] = bool(identity and voice in CANDIDATE_VOICES.get(selection, ()))
+                        except (DatabaseError, sqlite3.Error):
+                            event["wait_for_tts"] = False
+                        yield (json.dumps(event,ensure_ascii=False)+"\n").encode("utf-8")
+                    elif event.get("type") == "result":
                         # Only a successfully committed, freshly generated
                         # reply can authorize one local synthesis request.
                         try:

@@ -15,12 +15,11 @@ from .schema import TTS_VOICES
 
 STT = "ai-sage/gigaam-v3"
 LLM = "deepseek/deepseek-v4.1-flash"
-TTS = {"off":None, "flash":"google/gemini-3.8-flash-tts",
-       "lite":"google/gemini-3.8-flash-lite-tts", "mai":"microsoft/mai-voice-2-flash"}
+TTS = {"off":None, "mai":"microsoft/mai-voice-2-flash"}
 CATALOG = {"stt":[{"id":STT,"label":"GigaAM-v3","provider":"polza"}],
            "llm":[{"id":LLM,"label":"DeepSeek V4.1 Flash","provider":"polza"}],
            "tts":[{"id":k,"model":v,"provider":"polza" if v else None,
-                   "voices":list(TTS_VOICES[k]),"voices_verified":False} for k,v in TTS.items()]}
+                   "voices":list(TTS_VOICES[k]),"voices_verified":bool(TTS_VOICES[k])} for k,v in TTS.items()]}
 
 
 class SettingsError(RuntimeError):
@@ -47,7 +46,7 @@ class KeyInput(EmptyInput):
 class ModelInput(EmptyInput):
     stt: Literal["ai-sage/gigaam-v3"]
     llm: Literal["deepseek/deepseek-v4.1-flash"]
-    tts: Literal["off","flash","lite","mai"]
+    tts: Literal["off","mai"]
     # A null voice does not authorize synthesis.
     voice: str | None = Field(default=None,max_length=80)
 
@@ -92,9 +91,11 @@ class SettingsService:
                     state="configured"
                 except SecretUnavailable:
                     state="unavailable"
-            models={"stt":row["stt"],"llm":row["llm"],"tts":row["tts"],"voice":row["voice"]}
+            selection=row["tts"] if row["tts"] in TTS else "off"
+            models={"stt":row["stt"],"llm":row["llm"],"tts":selection,
+                    "voice":row["voice"] if selection!="off" else None}
             costs={}
-            for role,model in (("stt",row["stt"]),("llm",row["llm"]),("tts",TTS[row["tts"]])):
+            for role,model in (("stt",row["stt"]),("llm",row["llm"]),("tts",TTS[selection])):
                 costs[role]=self.totals(context,row["key_id"],role,model)
             return {"provider":"polza","key_state":state,"key_mask":"••••••••" if state!="absent" else None,
                     "key_usage_rub":row["key_usage_rub"] if state=="configured" else None,
@@ -204,13 +205,14 @@ class SettingsService:
 
     def tts_selection(self,context):
         # Off skips even key decryption. Internal adapter only.
-        with self.lock:
-            row=self._row(context)
-            return row["key_id"],row["tts"]
+        identity,selection,_=self.tts_assignment(context)
+        return identity,selection
 
     def tts_assignment(self,context):
         with self.lock:
             row=self._row(context)
+            if row["tts"] not in TTS:
+                return row["key_id"],"off",None
             return row["key_id"],row["tts"],row["voice"]
 
     def tts_key(self,context,identity,selection,voice=None):

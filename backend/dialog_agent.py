@@ -11,6 +11,7 @@ from typing import Literal
 from pydantic import Field, field_validator, ValidationError, model_validator
 
 from .booking_tools import parse_args, ToolFailure, WriteGrant
+from .schema import TABLES
 from .database import DatabaseError
 from .dialog_store import DialogStore
 from .journal import JournalUnavailable, error_location, redact
@@ -143,6 +144,7 @@ class ExtractedReply(ExtractedPlan):
 class CreateIntent(EmptyInput):
     proposal_id: str=Field(pattern=IDS)
     user_text: str=Field(min_length=1,max_length=4000)
+    name: str | None=Field(default=None,min_length=1,max_length=200)
 
 
 class CancelIntent(EmptyInput):
@@ -282,7 +284,7 @@ INTENT_DESCRIPTIONS={
     "get_restaurant_info":"Only an explicit question about opening hours or table sizes, not a greeting or a supplied booking slot. action=info.",
     "get_day_schedule":"Only an explicit request for the day's schedule, with known day. action=schedule.",
     "check_availability":"Only a complete future interval and suitable guest count. action=visit or availability; server calculates derived fields.",
-    "create_reservation":"Unambiguous current-user acceptance of exact unchanged saved offer; copy proposal_id and current user_text verbatim.",
+    "create_reservation":"Unambiguous current-user acceptance of the unchanged saved offer. Copy proposal_id and current user_text verbatim. If offer name is null, copy the explicitly supplied name from this accepting message into name. A changed time, guest count, table, or existing name requires a new offer.",
     "cancel_reservation":"Unambiguous current-user request to cancel own active booking; copy ID, current user_text and every explicit day/time qualifier. Ask if unclear."
 }
 
@@ -380,10 +382,13 @@ def render_reply(text,fact):
 
 
 def proposal_text(args):
-    return (f'Предлагаю бронь: имя {args["name"]}, гостей: {args["guests"]}, '
+    name=args["name"]
+    details=f"имя {name}, " if name is not None else ""
+    confirmation=("Подтверждаете эти параметры?" if name is not None else
+                  "Если вариант подходит, укажите имя и подтвердите бронь одной репликой.")
+    return (f'Предлагаю бронь: {details}гостей: {args["guests"]}, '
             f'{DAYS[args["weekday"]]}, с {args["start_hour"]}:00 до {args["end_hour"]}:00, '
-            f'стол №{TABLE_NUMBERS[args["table_id"]]}. Бронь ещё не создана. '
-            'Подтверждаете эти параметры?')
+            f'стол №{TABLE_NUMBERS[args["table_id"]]}. Бронь ещё не создана. {confirmation}')
 
 
 def created_text(data,args):
@@ -468,10 +473,19 @@ def grounded_fact(plan,tool,data,args,active=None):
         if data.get("weekday")!=s.weekday or not isinstance(data.get("reservations"),list):
             raise LLMError("MCP_FORMAT","Не подтверждено расписание выбранного дня.")
         lines=[]
-        for table,number in (("table_2",1),("table_4",2),("table_10",3)):
-            times=[f'{r["start_hour"]}:00–{r["end_hour"]}:00' for r in data["reservations"] if r["table_id"]==table]
-            lines.append(f'Стол №{number}: '+(", ".join(times) if times else "занятых интервалов нет"))
-        return f'Расписание: {DAYS[s.weekday]} (занятые интервалы). '+". ".join(lines)+"."
+        for table,number,capacity in TABLES:
+            busy=[(r["start_hour"],r["end_hour"]) for r in data["reservations"] if r["table_id"]==table]
+            free=[]
+            for hour in range(OPEN_HOUR,CLOSE_HOUR):
+                if any(overlaps(hour,hour+1,start,end) for start,end in busy):
+                    continue
+                if free and free[-1][1]==hour:
+                    free[-1]=(free[-1][0],hour+1)
+                else:
+                    free.append((hour,hour+1))
+            times=", ".join(f"{start}:00–{end}:00" for start,end in free)
+            lines.append(f"Стол №{number} (вместимость: {capacity}): "+(times or "свободных интервалов нет"))
+        return f'Свободные интервалы: {DAYS[s.weekday]}. '+". ".join(lines)+"."
     if tool=="check_availability":
         return availability_fact(plan,data,args)
     return ""
@@ -482,6 +496,10 @@ FIRST_CONTRACT=Path(__file__).with_name("prompt_v5.txt").read_text(encoding="utf
 # The application creates an offer only for action=visit. Preserve that existing
 # semantic distinction while using the experimentally tested extraction contract.
 FIRST_INTEGRATION_CONTRACT=(
+    "Если при известной дате пользователь явно спрашивает, когда и на сколько человек есть свободные столики, "
+    "но не задал конкретный интервал, сначала вызови get_day_schedule с action=schedule, даже если он хочет бронь. "
+    "Согласие с сохранённым вариантом и имя можно сообщить вместе: если имя в предложении null, "
+    "вызови create_reservation только при явном согласии и явно названном в той же реплике имени. "
     "Для намерения оформить бронь используй action=visit, в том числе при промежуточной проверке доступности. "
     "Для отдельного вопроса о доступности без намерения оформить бронь используй action=availability. "
     "Для вопроса, когда освободится столик, используй action=availability и сохрани известные дату, гостей и начало. "
@@ -692,11 +710,12 @@ class DialogAgent:
                         if plan.action=="cancel":
                             plan=Plan(action=plan.action,slots=Slots(**prior["slots"]))
                         required,args=choose_tool(plan,now,active)
-                        if required=="check_availability":
+                        if required in ("check_availability","get_day_schedule"):
                             # Only a validated read can be promoted. Ignore the
                             # ungrounded model text; never promote a write.
                             tool=required
-                            self.audit(ctx,"availability_read","ok",response={"selected":selected,"tool":tool,"arguments":args,"partial":plan.slots.end_hour is None},next_action="mcp")
+                            self.audit(ctx,"availability_read" if tool=="check_availability" else "schedule_read","ok",
+                                response={"selected":selected,"tool":tool,"arguments":args},next_action="mcp")
                             yield encode("status",phase="mcp",message="Проверяю данные через MCP…")
                             try:
                                 self.ensure_turn_active(active_control)
@@ -711,13 +730,9 @@ class DialogAgent:
                                 raise LLMError("MCP_REJECTED","MCP не подтвердил данные. Доступность не установлена.")
                             data=result.structuredContent["data"]
                             fact=grounded_fact(plan,tool,data,args,active)
-                            if plan.action=="visit" and plan.slots.end_hour is not None and data["selected_table_id"] is not None:
-                                if plan.slots.name is not None:
-                                    proposal_args=parse_args("create_reservation",{**args,"name":plan.slots.name,
-                                        "table_id":data["selected_table_id"]}).model_dump(mode="json")
-                                    fact=proposal_text(proposal_args)
-                                else:
-                                    fact+=" Как к вам обращаться?"
+                            if tool=="check_availability" and plan.action=="visit" and plan.slots.end_hour is not None and data["selected_table_id"] is not None:
+                                proposal_args={**args,"name":plan.slots.name,"table_id":data["selected_table_id"]}
+                                fact=proposal_text(proposal_args)
                             self.audit(ctx,"grounding","ok",response={"fact":fact,"plan":plan.model_dump(mode="json")},next_action="direct_reply")
                         elif required is not None:
                             raise LLMError("LLM_TOOL_REQUIRED","Для ответа требуется проверка через MCP; результат не подтверждён.")
@@ -756,6 +771,16 @@ class DialogAgent:
                                 raise LLMError("CONFIRMATION_CHANGED","Не подтверждено точное предложение текущей репликой.")
                             expires=datetime.fromisoformat(offer["expires_at"])
                             args=offer["arguments"]
+                            if args["name"] is None:
+                                name=intent.name.strip() if intent.name is not None else ""
+                                if not name or name.casefold() not in inp.text.casefold():
+                                    raise LLMError("CONFIRMATION_NAME_REQUIRED","Укажите имя и явно подтвердите предложенные параметры.")
+                                try:
+                                    args=parse_args("create_reservation",{**args,"name":name}).model_dump(mode="json")
+                                except ToolFailure:
+                                    raise LLMError("CONFIRMATION_NAME_REQUIRED","Укажите корректное имя и подтвердите предложенные параметры.") from None
+                            elif intent.name is not None and intent.name.strip()!=args["name"]:
+                                raise LLMError("CONFIRMATION_CHANGED","Имя в подтверждении отличается от предложения.")
                             if expires<=now or relative_weekday(now,args["day_offset"])!=args["weekday"]:
                                 raise LLMError("CONFIRMATION_EXPIRED","Предложение устарело. Запросите новое.")
                             try:
@@ -838,10 +863,9 @@ class DialogAgent:
                             plan=Plan(action="cancel",slots=Slots(name=active["name"]))
                         else:
                             fact=grounded_fact(plan,tool,tool_data["data"],args,active)
-                            if (plan.action=="visit" and tool=="check_availability" and plan.slots.name is not None
+                            if (plan.action=="visit" and tool=="check_availability"
                                 and plan.slots.end_hour is not None and tool_data["data"]["selected_table_id"] is not None):
-                                proposal_args=parse_args("create_reservation",{**args,"name":plan.slots.name,
-                                    "table_id":tool_data["data"]["selected_table_id"]}).model_dump(mode="json")
+                                proposal_args={**args,"name":plan.slots.name,"table_id":tool_data["data"]["selected_table_id"]}
                                 fact=proposal_text(proposal_args)
                         self.audit(ctx,"grounding","ok",response={"fact":fact,"plan":plan.model_dump(mode="json")},next_action="reply")
                         # Keep the actual native assistant/tool pair, not a

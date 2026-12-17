@@ -255,7 +255,12 @@ class SettingsTests(unittest.TestCase):
     @bounded_async
     async def test_model_selection_persisted_and_strict_allowlist(self):
         async with self.app.router.lifespan_context(self.app):
-            for choice in ("flash","lite","mai","off","flash"):
+            with fixture_connection(self.cfg.db_path) as conn:
+                conn.execute("UPDATE settings SET tts='lite',voice='alloy' WHERE id=1")
+            saved=self.good(await self.api())
+            self.assertEqual((saved["models"]["tts"],saved["models"]["voice"]),("off",None))
+            self.assertEqual([item["id"] for item in saved["catalog"]["tts"]],["off","mai"])
+            for choice in ("mai","off","mai"):
                 data=self.good(await self.api("/api/settings/models","PUT",
                     {"stt":STT,"llm":LLM,"tts":choice,"voice":None}))
                 self.assertEqual(data["models"]["tts"],choice)
@@ -266,7 +271,7 @@ class SettingsTests(unittest.TestCase):
                 self.bad(await self.api("/api/settings/models","PUT",invalid),422,"INVALID_INPUT")
         app=self.create()
         async with app.router.lifespan_context(app):
-            self.assertEqual(self.good(await self.api(app=app))["models"]["tts"],"flash")
+            self.assertEqual(self.good(await self.api(app=app))["models"]["tts"],"mai")
         self.assertEqual(self.calls,[])
 
     @bounded_async
@@ -292,10 +297,10 @@ class SettingsTests(unittest.TestCase):
             self.assertIsNone(data["models"]["voice"])
             self.assertEqual(self.query("SELECT instance_id,key_id,key_cipher FROM settings")[0],before)
             self.assertEqual(data["key_state"],"configured")
-            for selection,voice in (("mai",TTS_VOICES["mai"][1]),("lite","alloy"),("off",None)):
+            for selection,voice in (("mai",TTS_VOICES["mai"][1]),("off",None)):
                 value={"stt":STT,"llm":LLM,"tts":selection,"voice":voice}
                 self.assertEqual(self.good(await self.api("/api/settings/models","PUT",value,app=app))["models"],value)
-            for selection,voice in (("off","alloy"),("mai","alloy"),("flash",TTS_VOICES["mai"][0])):
+            for selection,voice in (("off","alloy"),("mai","alloy"),("flash","alloy"),("lite","alloy")):
                 self.bad(await self.api("/api/settings/models","PUT",
                     {"stt":STT,"llm":LLM,"tts":selection,"voice":voice},app=app),422,"INVALID_INPUT")
             self.good(await self.api("/api/settings/models","PUT",

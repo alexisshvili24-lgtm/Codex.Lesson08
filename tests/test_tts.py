@@ -25,6 +25,8 @@ from test_settings import MemorySource, SyntheticKeyMetadata
 KEY = "synthetic-voice-fixture"
 AUDIO = b"ID3" + b"synthetic-output-not-a-real-recording"
 ENCODED = base64.b64encode(AUDIO).decode("ascii")
+MASHA = "ru-RU-Masha:MAI-Voice-2-Flash"
+LEV = "ru-RU-Lev:MAI-Voice-2-Flash"
 REPLY = "Ресторан открыт с 12 до 24 часов."
 
 
@@ -54,7 +56,7 @@ class TTSTests(unittest.TestCase):
             raise value
         yield value
 
-    def settings(self, selection="flash", save=True, app=None):
+    def settings(self, selection="mai", save=True, app=None):
         service = (app or self.app).state.settings_service
         ctx = Operation.new()
         if save:
@@ -71,7 +73,7 @@ class TTSTests(unittest.TestCase):
             store.finish(ctx, reply, dict(EMPTY), False, store.now().date().isoformat())
         return ctx
 
-    def response(self, selection="flash", amount="0.00123456789", **updates):
+    def response(self, selection="mai", amount="0.00123456789", **updates):
         value = {"audio":ENCODED, "contentType":"audio/mpeg", "model":TTS[selection], "duration":2}
         if amount is not None:
             value["usage"]={"characters":31,"cost_rub":amount}
@@ -96,13 +98,13 @@ class TTSTests(unittest.TestCase):
         self.assertEqual(exc.exception.code,code)
 
     @bounded_async
-    async def test_three_models_exact_request_and_cost(self):
+    async def test_both_voices_exact_request_and_cost(self):
         async with self.app.router.lifespan_context(self.app):
             self.settings()
-            for selection in ("flash","lite","mai"):
+            for voice in (MASHA, LEV):
+                selection="mai"
                 self.settings(selection,save=False)
                 ctx=self.completed()
-                voice=CANDIDATE_VOICES[selection][0]
                 self.responses.append(self.response(selection))
                 result=await self.adapter().run(ctx,voice)
                 self.assertEqual(self.calls[-1],{"model":TTS[selection],"voice":voice,"input":REPLY,"response_format":"mp3"})
@@ -112,7 +114,7 @@ class TTSTests(unittest.TestCase):
                 self.assertEqual(result.dialog_cost["total_rub"],"0.00123456789")
                 self.assertEqual(self.turn(ctx)["reply_text"],REPLY)
             rows=self.rows()
-            self.assertEqual(len(rows),3)
+            self.assertEqual(len(rows),2)
             self.assertTrue(all(r["role"]=="tts" and r["cost_status"]=="actual" and r["quantity"]=="31" and r["unit"]=="characters" for r in rows))
         log=self.cfg.log_path.read_bytes()
         self.assertNotIn(KEY.encode(),log)
@@ -133,18 +135,18 @@ class TTSTests(unittest.TestCase):
     @bounded_async
     async def test_invalid_voice_missing_key_and_pending_turn_no_provider(self):
         async with self.app.router.lifespan_context(self.app):
-            self.settings("flash",save=False)
+            self.settings("mai",save=False)
             ctx=self.completed()
             with self.assertRaises(TTSError) as exc:
-                await self.adapter().run(ctx,CANDIDATE_VOICES["mai"][0])
+                await self.adapter().run(ctx,"alloy")
             self.error("TTS_VOICE",exc)
             with self.assertRaises(SettingsError) as exc:
-                await self.adapter().run(ctx,"alloy")
+                await self.adapter().run(ctx,MASHA)
             self.error("KEY_MISSING",exc)
             self.settings()
             pending=self.completed(finish=False)
             with self.assertRaises(TTSError) as exc:
-                await self.adapter().run(pending,"alloy")
+                await self.adapter().run(pending,MASHA)
             self.error("TTS_TURN",exc)
             self.assertEqual(self.calls,[])
             self.assertEqual(self.rows(),[])
@@ -155,7 +157,7 @@ class TTSTests(unittest.TestCase):
             self.settings()
             ctx=self.completed()
             self.responses.append(httpx.Response(200,headers={"content-type":"audio/mpeg"},content=AUDIO))
-            result=await self.adapter().run(ctx,"alloy")
+            result=await self.adapter().run(ctx,MASHA)
             self.assertEqual(result.audio,AUDIO)
             self.assertEqual(result.cost.cost_status,"unknown")
             self.assertIsNone(result.cost.cost_rub)
@@ -168,13 +170,13 @@ class TTSTests(unittest.TestCase):
         async with self.app.router.lifespan_context(self.app):
             self.settings()
             cases=[(self.response(audio="!!"),"TTS_AUDIO"),
-                   (self.response(model=TTS["lite"]),"TTS_MODEL_MISMATCH"),
+                   (self.response(model="google/gemini-3.8-flash-lite-tts"),"TTS_MODEL_MISMATCH"),
                    (self.response(contentType="text/html"),"TTS_AUDIO")]
             for response,code in cases:
                 ctx=self.completed()
                 self.responses.append(response)
                 with self.assertRaises(TTSError) as exc:
-                    await self.adapter().run(ctx,"alloy")
+                    await self.adapter().run(ctx,MASHA)
                 self.error(code,exc)
                 self.assertEqual(self.turn(ctx)["state"],"completed")
                 self.assertEqual(self.turn(ctx)["reply_text"],REPLY)
@@ -189,13 +191,13 @@ class TTSTests(unittest.TestCase):
             self.responses.append(httpx.Response(401,headers={"content-type":"application/json"},
                 content=b'{"usage":{"cost_rub":0.02},"error":{"message":"synthetic refusal"}}'))
             with self.assertRaises(TTSError) as exc:
-                await self.adapter().run(ctx,"alloy")
+                await self.adapter().run(ctx,MASHA)
             self.error("TTS_INVALID_KEY",exc)
             ctx=self.completed()
             self.responses.append(httpx.Response(200,headers={"content-type":"application/json"},
                                                  content=(ENCODED+" malformed").encode()))
             with self.assertRaises(TTSError) as exc:
-                await self.adapter().run(ctx,"alloy")
+                await self.adapter().run(ctx,MASHA)
             self.error("TTS_FORMAT",exc)
             self.assertEqual(len(self.calls),2)
             self.assertEqual([r["cost_rub"] for r in self.rows()],["0.02",None])
@@ -207,7 +209,7 @@ class TTSTests(unittest.TestCase):
             self.settings()
             ctx=self.completed()
             self.responses=[httpx.ReadTimeout("synthetic transport"),self.response()]
-            result=await self.adapter().run(ctx,"alloy")
+            result=await self.adapter().run(ctx,MASHA)
             self.assertEqual(result.dialog_cost["unknown_count"],1)
             self.assertEqual(len(self.calls),2)
             rows=self.rows()
@@ -221,15 +223,15 @@ class TTSTests(unittest.TestCase):
             self.settings()
             ctx=self.completed()
             self.responses.append(self.response())
-            await self.adapter().run(ctx,"alloy")
+            await self.adapter().run(ctx,MASHA)
         app=create_app(self.cfg,secret_source=self.vault,provider_transport=self.metadata)
         async with app.router.lifespan_context(app):
             with self.assertRaises(TTSError) as exc:
-                await self.adapter(app).run(ctx,"alloy")
+                await self.adapter(app).run(ctx,MASHA)
             self.error("TTS_REPLAY",exc)
             self.completed(app=app,dialog_id=ctx.dialog_id)
             with self.assertRaises(TTSError) as exc:
-                await self.adapter(app).run(ctx,"alloy")
+                await self.adapter(app).run(ctx,MASHA)
             self.error("TTS_TURN",exc)
             self.assertEqual(len(self.rows(app)),1)
         self.assertEqual(len(self.calls),1)
@@ -241,7 +243,7 @@ class TTSTests(unittest.TestCase):
             ctx=self.completed()
             async with self.app.state.llm_probe.lock:
                 with self.assertRaises(TTSError) as exc:
-                    await self.adapter().run(ctx,"alloy")
+                    await self.adapter().run(ctx,MASHA)
                 self.error("TTS_BUSY",exc)
             journal=self.app.state.journal
             original=journal.write
@@ -251,7 +253,7 @@ class TTSTests(unittest.TestCase):
                 return original(**kw)
             with patch.object(journal,"write",side_effect=fail):
                 with self.assertRaises(JournalUnavailable):
-                    await self.adapter().run(ctx,"alloy")
+                    await self.adapter().run(ctx,MASHA)
             self.assertEqual(self.calls,[])
             self.assertEqual(self.rows(),[])
 
@@ -262,18 +264,18 @@ class TTSTests(unittest.TestCase):
             ctx=self.completed()
             self.responses.append(asyncio.CancelledError())
             with self.assertRaises(asyncio.CancelledError):
-                await self.adapter().run(ctx,"alloy")
+                await self.adapter().run(ctx,MASHA)
             self.assertEqual(self.rows()[0]["status"],"unknown")
             ctx=self.completed()
             self.responses.append(self.response())
             with patch("backend.tts.MAX_REPLY",8):
                 with self.assertRaises(TTSError) as exc:
-                    await self.adapter().run(ctx,"alloy")
+                    await self.adapter().run(ctx,MASHA)
                 self.error("TTS_RESPONSE_LIMIT",exc)
             ctx=self.completed()
             self.responses.append(self.response(audio=base64.b64encode(b"ID3"+KEY.encode()).decode()))
             with self.assertRaises(TTSError) as exc:
-                await self.adapter().run(ctx,"alloy")
+                await self.adapter().run(ctx,MASHA)
             self.error("TTS_SECRET_REFLECTION",exc)
             self.assertEqual(len(self.calls),3)
             self.assertEqual(self.turn(ctx)["reply_text"],REPLY)
@@ -282,6 +284,6 @@ class TTSTests(unittest.TestCase):
     def test_payload_bounds_and_model_specific_voice(self):
         self.assertEqual(payload_for("mai",CANDIDATE_VOICES["mai"][1],REPLY)["model"],TTS["mai"])
         for selection,voice,text in (("off",None,REPLY),("mai","alloy",REPLY),
-                                     ("flash","alloy",""),("lite","alloy","a"*5001)):
+                                     ("mai",MASHA,""),("mai",MASHA,"a"*5001)):
             with self.assertRaises(TTSError):
                 payload_for(selection,voice,text)

@@ -1,9 +1,4 @@
-"""Internal memory-only speech adapter (stage 10, transport/accounting).
-
-The model IDs are confirmed in the Polza catalog. Voice names below are
-documented candidates, NOT a verified Polza voice catalog. The HTTP integration preserves per-model candidate validation and distinguishes
-provider acceptance from synthetic tests.
-"""
+"""Internal memory-only speech adapter for Polza."""
 import asyncio
 import base64
 import binascii
@@ -28,9 +23,6 @@ MAX_REPLY = 12 * 1024 * 1024
 MAX_TEXT = 5000
 DEADLINE = 90
 
-# Flash: Polza's model-specific collection example. Lite: same request
-# schema according to its model card, but the voice mapping is unverified.
-# MAI: native Microsoft Russian names; the Polza mapping remains unverified.
 CANDIDATE_VOICES = {k:v for k,v in TTS_VOICES.items() if k != "off"}
 MEDIA = frozenset({"audio/mpeg", "audio/wav"})
 HTTP_ERRORS = {
@@ -192,7 +184,7 @@ class PolzaTTS:
         """For the fresh completed turn only; not a history playback API.
 
         The trusted orchestrator will call this once after committing and
-        displaying reply_text. Use turn_id as stable TTS operation identity;
+        before the client displays reply_text. Use turn_id as stable TTS operation identity;
         other roles have separate rows. A retry is internal to this call.
         """
         if self.lock.locked():

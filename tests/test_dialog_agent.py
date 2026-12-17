@@ -475,9 +475,11 @@ class DialogTests(unittest.TestCase):
             await self.save()
             ident=(await self.create())["id"]
             s=slots(weekday=4,day_offset=1)
-            text="Расписание: пятница (занятые интервалы). Стол №1: 20:00–24:00. Стол №2: 13:00–15:00. Стол №3: 15:00–20:00."
+            text=("Свободные интервалы: пятница. Стол №1 (вместимость: 2): 12:00–20:00. "
+                  "Стол №2 (вместимость: 4): 12:00–13:00, 15:00–24:00. "
+                  "Стол №3 (вместимость: 10): 12:00–15:00, 20:00–24:00.")
             self.queue("schedule",s,FACT_MARKER,"get_day_schedule",{"weekday":4})
-            self.assertEqual(self.result(await self.turn(ident,"Расписание завтра"))["turns"][-1]["reply_text"],text)
+            self.assertEqual(self.result(await self.turn(ident,"Хочу бронь на завтра. В какое время и на сколько человек есть столики?"))["turns"][-1]["reply_text"],text)
             s=slots(weekday=4,day_offset=1,guests=15)
             self.queue("visit",s,FACT_MARKER)
             d=self.result(await self.turn(ident,"Нас 15"))
@@ -605,14 +607,29 @@ class DialogTests(unittest.TestCase):
             ident=(await self.create())["id"]
             s=slots(weekday=4,day_offset=1,guests=4,start_hour=21,end_hour=22,duration_hours=1)
             args={k:s[k] for k in ("weekday","day_offset","guests","start_hour","end_hour")}
-            self.queue("visit",s,FACT_MARKER+" Как к вам обращаться?","check_availability",args)
+            self.queue("visit",s,FACT_MARKER,"check_availability",args)
             d=self.result(await self.turn(ident,"Сразу забронируй на четверых завтра с 21 до 22"))
-            self.assertIsNone(d["proposal"])
+            offer=d["proposal"]
+            self.assertIsNone(offer["arguments"]["name"])
             self.assertIsNone(d["reservation"])
-            self.responses.append(Response(tool_frames("create_reservation",{"proposal_id":"a"*32,"user_text":"Подтверждаю"})))
-            self.assertEqual((await self.turn(ident,"Подтверждаю"))[-1]["code"],"LLM_TOOL_REJECTED")
-            self.assertEqual(len(self.calls),3)
+            self.assertIn("укажите имя и подтвердите",d["turns"][-1]["reply_text"])
+            self.responses.append(Response(tool_frames("create_reservation",{"proposal_id":offer["id"],"user_text":"Подтверждаю"})))
+            self.assertEqual((await self.turn(ident,"Подтверждаю",proposal_id=offer["id"]))[-1]["code"],"CONFIRMATION_NAME_REQUIRED")
             self.assertEqual(self.query("SELECT COUNT(*) AS n FROM reservations"),[{"n":20}])
+            self.queue("visit",s,FACT_MARKER,"check_availability",args)
+            d=self.result(await self.turn(ident,"На четверых завтра с 21 до 22"))
+            offer=d["proposal"]
+            sentence="Зовут Константин. Да, бронируй, и я подтверждаю."
+            self.responses.append(Response(tool_frames("create_reservation",{
+                "proposal_id":offer["id"],"user_text":sentence,"name":"Константин"})))
+            self.responses.append(Response(json_frames({
+                "reply_text":FACT_MARKER,"action":"visit","slots":{**s,"name":"Константин"}})))
+            booked=self.result(await self.turn(ident,sentence,proposal_id=offer["id"]))
+            self.assertEqual(booked["reservation"]["name"],"Константин")
+            self.assertEqual(booked["reservation"]["start_hour"],21)
+            self.assertEqual(booked["reservation"]["table_id"],"table_4")
+            self.assertIsNone(booked["proposal"])
+            self.assertEqual(self.query("SELECT COUNT(*) AS n FROM reservations"),[{"n":21}])
 
     @bounded_async
     async def test_booking_requires_matching_proposal_and_same_dialog(self):
@@ -893,7 +910,7 @@ class DialogTests(unittest.TestCase):
             self.assertEqual((await self.good("/api/prompt"))["text"],"Мой собственный промпт")
             self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":6}])
 
-    async def set_tts(self, selection="flash", voice="alloy"):
+    async def set_tts(self, selection="mai", voice="ru-RU-Masha:MAI-Voice-2-Flash"):
         from backend.settings import STT, LLM
         return await self.good("/api/settings/models","PUT",
             {"stt":STT,"llm":LLM,"tts":selection,"voice":voice})
@@ -902,6 +919,7 @@ class DialogTests(unittest.TestCase):
         self.queue("info",slots(),FACT_MARKER,"get_restaurant_info",{})
         events=await self.turn(ident,"Какие часы работы?")
         self.result(events)
+        self.assertIs(events[0]["wait_for_tts"], events[-1].get("tts_ready",False))
         return events[-1]
 
     async def speech_http(self, d, app=None, headers=None, value=None, query=b""):
@@ -915,11 +933,11 @@ class DialogTests(unittest.TestCase):
         async with self.app.router.lifespan_context(self.app):
             await self.save()
             ident=(await self.create())["id"]
-            for selection,voice in (("off",None),("flash",None)):
+            for selection,voice in (("off",None),("mai",None)):
                 await self.set_tts(selection,voice)
                 event=await self.fresh_tts_turn(ident)
                 self.assertFalse(event.get("tts_ready",False))
-                if selection=="flash":
+                if selection=="mai":
                     self.assertIn("выберите голос",event["tts_notice"])
                 status,_,raw=await self.speech_http(event["dialog"])
                 self.assertEqual((status,json.loads(raw)["error"]["code"]),(409,"TTS_NOT_FRESH"))
@@ -936,7 +954,7 @@ class DialogTests(unittest.TestCase):
         async def speech(key,payload):
             self.assertEqual(key,KEY)
             calls.append(payload)
-            body=json.dumps({"audio":encoded,"contentType":"audio/mpeg","model":TTS["flash"],"usage":{"cost_rub":"PRICE"}}).replace('"PRICE"','0.00123456789')
+            body=json.dumps({"audio":encoded,"contentType":"audio/mpeg","model":TTS["mai"],"usage":{"cost_rub":"PRICE"}}).replace('"PRICE"','0.00123456789')
             yield httpx.Response(200,headers={"content-type":"application/json"},content=body.encode())
         self.app.state.tts.io=speech
         async with self.app.router.lifespan_context(self.app):
@@ -980,7 +998,7 @@ class DialogTests(unittest.TestCase):
             self.assertEqual((await self.speech_http(d,query=b"x=1"))[0],422)
             self.assertEqual((await self.speech_http(d,value={"dialog_id":ident,"turn_id":d["turns"][-1]["turn_id"],"text":"not allowed"}))[0],422)
             self.assertEqual((await self.speech_http(d,value={"dialog_id":"a"*32,"turn_id":d["turns"][-1]["turn_id"]}))[0],409)
-            await self.set_tts("lite","alloy")
+            await self.set_tts("mai","ru-RU-Lev:MAI-Voice-2-Flash")
             status,_,raw=await self.speech_http(d)
             self.assertEqual((status,json.loads(raw)["error"]["code"]),(409,"TTS_ASSIGNMENT_CHANGED"))
             d=(await self.fresh_tts_turn(ident))["dialog"]

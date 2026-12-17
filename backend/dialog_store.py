@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from .settings import SettingsError
 from .schedule import ensure_future, ScheduleInputError
-from .booking_tools import canonical, parse_args
+from .booking_tools import ProposalArgs, canonical
 from .schema import EMPTY_DIALOG_SLOTS as EMPTY
 
 
@@ -85,7 +85,7 @@ class DialogStore:
                 offer=offers[0]
                 now=self.now()
                 if offer["day_reference"]==now.date().isoformat() and datetime.fromisoformat(offer["expires_at"])>now:
-                    args=parse_args("create_reservation",json.loads(offer["arguments_json"])).model_dump(mode="json")
+                    args=ProposalArgs.model_validate_json(offer["arguments_json"]).model_dump(mode="json")
                     try:
                         ensure_future(now,args["day_offset"],args["start_hour"])
                     except ScheduleInputError:
@@ -129,7 +129,7 @@ class DialogStore:
                 # A non-confirming turn consumes the previous offer; any new offer gets a new ID.
                 self.db.execute(conn,ctx,"DELETE FROM booking_proposals WHERE dialog_id=?",(ctx.dialog_id,))
                 if proposal_args is not None:
-                    args=parse_args("create_reservation",proposal_args).model_dump(mode="json")
+                    args=ProposalArgs.model_validate(proposal_args).model_dump(mode="json")
                     now=self.now()
                     if now.date().isoformat()!=reference:
                         raise SettingsError("TURN_DATE_CHANGED","Дата изменилась; запросите новое предложение.",409)

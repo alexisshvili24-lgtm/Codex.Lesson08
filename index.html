@@ -64,9 +64,9 @@
 <label for="mode">Режим</label><select id="mode" disabled><option>Каскад STT → LLM → TTS</option><option>Realtime — будет добавлено позже</option></select>
 <label for="stt">STT</label><select id="stt" disabled><option value="ai-sage/gigaam-v3">GigaAM-v3</option></select>
 <label for="llm">LLM</label><select id="llm" disabled><option value="deepseek/deepseek-v4.1-flash">DeepSeek Flash (V4.1)</option></select>
-<label for="tts">TTS</label><select id="tts" disabled><option value="off">Отключить озвучивание агента</option><option value="flash">Gemini Flash TTS (3.8)</option><option value="lite">Gemini Flash Lite TTS (3.8)</option><option value="mai">Microsoft MAI-Voice-2-Flash</option></select>
+<label for="tts">TTS</label><select id="tts" disabled><option value="off">Отключить озвучивание агента</option><option value="mai">Microsoft MAI-Voice-2-Flash</option></select>
 <label for="voice">Голос TTS</label><select id="voice" disabled><option>Озвучивание отключено</option></select>
-<p class="muted" id="model-note">Голоса TTS — кандидаты из документации, совместимость с Polza пока не подтверждена реальными вызовами. Для озвучивания выберите модель и голос, затем сохраните настройки. Озвучивание платное; по умолчанию отключено.</p>
+<p class="muted" id="model-note">Для озвучивания выберите модель и голос, затем сохраните настройки. Ответ появится, когда звук будет готов. Озвучивание платное и по умолчанию отключено.</p>
 <div class="actions"><button id="save-models" aria-describedby="models-status" disabled type="button">Сохранить назначения</button></div>
 <p id="models-status" class="operation-status" data-state="idle" role="status" aria-live="polite" aria-atomic="true">Назначения ещё не загружены.</p></section>
 <section class="card"><h2>Расходы</h2><dl class="facts"><div><dt>Накопленные расходы по ключу · Polza</dt><dd id="key-usage">—</dd></div><div><dt>Выбранная STT · приложение</dt><dd id="stt-usage">—</dd></div><div><dt>Выбранная LLM · приложение</dt><dd id="llm-usage">—</dd></div><div><dt>Выбранная TTS · приложение</dt><dd id="tts-usage">—</dd></div></dl><p id="usage-note" class="muted">Сведения о расходе по ключу обновляются при проверке подключения и могут включать другие приложения.</p></section>

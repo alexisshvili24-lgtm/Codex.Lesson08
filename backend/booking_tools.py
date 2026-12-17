@@ -38,17 +38,23 @@ class AvailabilityArgs(DayArgs):
     end_hour: int = Field(ge=13, le=24)
 
 
-class CreateArgs(AvailabilityArgs):
-    name: str = Field(min_length=1, max_length=200)
+class ProposalArgs(AvailabilityArgs):
+    name: str | None = Field(min_length=1, max_length=200)
     table_id: Literal["table_2", "table_4", "table_10"]
 
     @field_validator("name")
     @classmethod
     def clean_name(cls, value):
+        if value is None:
+            return None
         value = value.strip()
         if not value or any(ord(c) < 32 or ord(c) == 127 for c in value):
             raise ValueError("Invalid name")
         return value
+
+
+class CreateArgs(ProposalArgs):
+    name: str = Field(min_length=1, max_length=200)
 
 
 class CancelArgs(NoArgs):
@@ -200,7 +206,10 @@ class BookingTools:
                         proposal = self.db.execute(conn, context,
                             """SELECT arguments_json,day_reference,expires_at FROM booking_proposals
                                WHERE dialog_id=? AND proposal_id=?""", (context.dialog_id,grant.proposal_id))
-                        if (not proposal or proposal[0]["arguments_json"]!=payload
+                        # The trusted grant can supply a name for an unnamed offer.
+                        # Every other argument must match the persisted offer.
+                        unnamed_payload = canonical({**args.model_dump(mode="json"), "name": None})
+                        if (not proposal or proposal[0]["arguments_json"] not in (payload, unnamed_payload)
                                 or proposal[0]["day_reference"]!=now.astimezone(self.db.config.zone).date().isoformat()
                                 or datetime.fromisoformat(proposal[0]["expires_at"])!=grant.expires_at):
                             raise ToolFailure("CONFIRMATION_CHANGED","Предложение изменилось или устарело; подтвердите новое.")

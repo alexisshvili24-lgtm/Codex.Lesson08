@@ -75,8 +75,9 @@ class StaticContract(unittest.TestCase):
             self.assertNotIn(x, self.js)
         for x in ("--accent:", "--text:", "--control:", "var(--accent)", "grid-template-columns", ":focus-visible", "prefers-reduced-motion"):
             self.assertIn(x, self.css)
-        for x in ("Отключить озвучивание агента", "GigaAM-v3", "DeepSeek Flash", "Gemini Flash Lite TTS", "Microsoft MAI-Voice-2-Flash"):
+        for x in ("Отключить озвучивание агента", "GigaAM-v3", "DeepSeek Flash", "Microsoft MAI-Voice-2-Flash"):
             self.assertIn(x, self.html)
+        self.assertNotIn("Gemini Flash", self.html)
     def test_settings_navigation_scope(self):
         self.assertIn('id="app-shell" data-view="chat"',self.html)
         self.assertIn('const navigationButtons=document.querySelectorAll(".pages button[data-view]")',self.js)

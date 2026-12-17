@@ -2,9 +2,9 @@
 
 SCHEMA_VERSION = 6
 
-# Documented candidate names, not a confirmed Polza voice catalog.
+# Voices confirmed in the project's manual Polza checks.
 TTS_VOICES = {
-    "off": (), "flash": ("alloy",), "lite": ("alloy",),
+    "off": (),
     "mai": ("ru-RU-Masha:MAI-Voice-2-Flash", "ru-RU-Lev:MAI-Voice-2-Flash"),
 }
 

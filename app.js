@@ -256,13 +256,15 @@
   // Server owns the 90 s deadline; client allows a short cleanup grace.
   job.watchdog=setTimeout(()=>{if(generation===job&&!job.terminal){job.timedOut=true;job.controller.abort();}},95000);
   chatBusy=true;voiceMessage("idle","");chatControls();notice("Обрабатываю запрос…");
-  let accepted=false,terminal=false,reportedError=null,ttsReady=false,ttsNotice=null;
+  let accepted=false,terminal=false,reportedError=null,ttsReady=false,ttsNotice=null,waitForSpeech=false;
+  let completedDialog=null;
   const epoch=dictation.epoch;
   const list=byId("messages"),bubble=node("article",undefined,"message agent"),body=node("p","");
   const user=node("article",undefined,"message user");user.append(node("strong","Вы"),node("p",text));
   bubble.append(node("strong","Агент"),body);
   const dots=node("span",undefined,"dots");dots.setAttribute("aria-hidden","true");for(let i=0;i<3;i++)dots.append(node("i"));bubble.append(dots);
   list.append(user,bubble);
+  list.scrollTop=list.scrollHeight||0;
   try{
    const response=await fetch("/api/dialogs/turn",{method:"POST",cache:"no-store",signal:job.controller.signal,headers:{"Content-Type":"application/json"},
     body:JSON.stringify({dialog_id:ident,turn_id,text,proposal_id:activeDialog.proposal?.id??null})});
@@ -276,19 +278,20 @@
     if(activeDialog?.id!==ident)throw Error("Диалог изменился.");
     if(event.type==="accepted"){
      if(event.turn_id!==turn_id||accepted)throw Error("Некорректное подтверждение реплики.");
-     accepted=true;input.value="";
+     accepted=true;input.value="";waitForSpeech=event.wait_for_tts===true;
     }else if(event.type==="status"||event.type==="reset"){
      if(event.type==="reset")body.textContent="";
      if(!job.stopping)notice(event.message);
     }else if(event.type==="text"){
-     body.textContent=event.text;list.scrollTop=list.scrollHeight||0;
+     if(!waitForSpeech){body.textContent=event.text;list.scrollTop=list.scrollHeight||0;}
     }else if(event.type==="cost"){
      activeDialog.costs=event.dialog_cost;byId("cost").textContent=costLabel(event.dialog_cost);
      settingsData=null; // refresh aggregate after opening settings
     }else if(event.type==="result"){
      if(event.dialog.id!==ident||!accepted)throw Error("Ответ относится к другой реплике.");
      terminal=true;job.terminal=true;generationControls();ttsReady=event.tts_ready===true&&!job.stopping;ttsNotice=event.tts_notice;
-     showDialog(event.dialog);notice("Готов к вводу.");
+     if(ttsReady&&waitForSpeech)completedDialog=event.dialog;
+     else{showDialog(event.dialog);notice("Готов к вводу.");}
     }else if(event.type==="error"){
      terminal=true;job.terminal=true;generationControls();reportedError=turnErrorText(event.code,event.message);body.textContent="";
     }else throw Error("Неизвестный тип события диалога.");
@@ -317,15 +320,21 @@
     const data=await dialogRequest("get","POST",{dialog_id:ident});
     if(activeDialog?.id===ident){
      if(data.turns.some(t=>t.turn_id===turn_id))input.value="";
-     showDialog(data);
+     if(completedDialog)completedDialog=data;
+     else showDialog(data);
     }
     dialogs=await dialogRequest("list");renderList();
    }catch(error){reportedError=(reportedError?reportedError+" ":"")+"Не удалось сверить сохранённую историю. Откройте диалог заново.";}
    if(reportedError)notice(reportedError);
    chatBusy=false;
    if(!reportedError&&ttsReady&&epoch===dictation.epoch&&activeDialog?.id===ident){
-    requestSpeech({epoch,dialogId:ident,turnId:turn_id});
-   }else if(!reportedError&&ttsNotice)voiceMessage("error","TTS: "+ttsNotice);
+    requestSpeech({epoch,dialogId:ident,turnId:turn_id,reveal(){
+     if(completedDialog){showDialog(completedDialog);completedDialog=null;notice("Готов к вводу.");}
+    }});
+   }else{
+    if(completedDialog&&activeDialog?.id===ident)showDialog(completedDialog);
+    if(!reportedError&&ttsNotice)voiceMessage("error","TTS: "+ttsNotice);
+   }
    chatControls();input.focus();
   }
  }
@@ -371,7 +380,7 @@
   }
  }
  async function requestSpeech(job){
-  speech.pending=job;voiceMessage("pending","Озвучиваю ответ…");chatControls();
+  speech.pending=job;voiceMessage("pending","Готовлю озвучивание…");chatControls();
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),210000);
   let audioBlob=null;
   try{
@@ -390,8 +399,6 @@
    audioBlob=await response.blob();
    if(audioBlob.size!==length||audioBlob.type!==mime)throw Error("Некорректное аудио.");
    if(!isCurrent(job))return;
-   await refreshVoiceCost(job);
-   if(!isCurrent(job))return;
    const audio=new window.Audio(),url=window.URL.createObjectURL(audioBlob);
    const p={job,audio,url,state:"starting",timer:null};
    speech.player=p;
@@ -399,9 +406,12 @@
    audio.onerror=()=>finishSpeech(p,"error","Ошибка TTS: не удалось воспроизвести аудио. Текст сохранён.");
    p.timer=setTimeout(()=>finishSpeech(p,"error","Ошибка TTS: срок хранения аудио в памяти истёк. Текст сохранён."),180000);
    audio.src=url;
+   job.reveal();
    playSpeech(p);
+   await refreshVoiceCost(job);
   }catch(error){
    if(isCurrent(job)){
+    job.reveal();
     releaseSpeech();
     voiceMessage("error","Ошибка TTS: "+(error.name==="AbortError"?"Время ожидания истекло; результат неизвестен.":error.message||"Синтез не подтверждён.")+" Текст сохранён; автоматически повторять запрос не будем.");
     await refreshVoiceCost(job);
@@ -420,6 +430,7 @@
  byId("speech-stop").addEventListener("click",()=>{
   if(byId("speech-stop").disabled)return;
   // Cancel display/playback, not a potentially billable provider request.
+  if(speech.pending&&isCurrent(speech.pending))speech.pending.reveal();
   dictation.epoch++;releaseSpeech();voiceMessage("idle","Озвучивание остановлено. Текст сохранён.");chatControls();
  });
  function dictationControls(blocked){
@@ -627,9 +638,9 @@
  }
  function voiceState(selected=null){
   const voice=byId("voice"),candidates=voiceCandidates();
-  const empty=node("option",byId("tts").value==="off"?"Озвучивание отключено":"Выберите голос-кандидат");
+  const empty=node("option",byId("tts").value==="off"?"Озвучивание отключено":"Выберите голос");
   empty.value="";
-  const options=candidates.map(v=>{const option=node("option",v+" (кандидат)");option.value=v;return option;});
+  const options=candidates.map(v=>{const option=node("option",v);option.value=v;return option;});
   voice.replaceChildren(empty,...options);
   voice.value=candidates.includes(selected)?selected:"";
   voice.disabled=settingsBusy||chatBusy||!candidates.length||byId("tts").value==="off";
