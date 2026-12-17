@@ -16,7 +16,7 @@ from .dialog_store import DialogStore
 from .journal import JournalUnavailable, error_location, redact
 from .llm_probe import encode, reply_prefix, expected_reply
 from .llm_stream import LLMError, PolzaLLM, strict_json
-from .schedule import ensure_future, relative_weekday, validate_interval, ScheduleInputError
+from .schedule import ensure_future, relative_weekday, validate_interval, ScheduleInputError, OPEN_HOUR, CLOSE_HOUR, overlaps
 from .secret_store import SecretUnavailable
 from .schema import DIALOG_PROMPT
 from .settings import EmptyInput, SettingsError
@@ -343,8 +343,13 @@ def choose_tool(plan,now,active=None):
                 ensure_future(now,s.day_offset,s.start_hour)
             except ScheduleInputError:
                 return None,{"past":True}
-        if all(v is not None for v in (s.weekday,s.guests,s.start_hour,s.end_hour)):
-            return "check_availability",{k:getattr(s,k) for k in ("weekday","day_offset","guests","start_hour","end_hour")}
+        if all(v is not None for v in (s.weekday,s.guests,s.start_hour)):
+            # The schedule is hourly. A one-hour probe establishes only whether
+            # the requested start is possible, never a full reservation interval.
+            args={k:getattr(s,k) for k in ("weekday","day_offset","guests","start_hour","end_hour")}
+            if s.end_hour is None:
+                args["end_hour"]=s.start_hour+1
+            return "check_availability",args
     if plan.action=="schedule" and s.weekday is not None:
         return "get_day_schedule",{"weekday":s.weekday}
     return None,{}
@@ -400,6 +405,52 @@ def cancelled_text(data,active):
     return f'Бронь №{data["reservation_id"]} отменена. Можно оформить новую бронь в этом диалоге.'
 
 
+def next_free_start(tables,start,close,duration):
+    """Find the earliest contiguous interval at or after start."""
+    for hour in range(start,close-duration+1):
+        if any(not any(overlaps(hour,hour+duration,b["start_hour"],b["end_hour"])
+                       for b in t["busy"]) for t in tables):
+            return hour
+    return None
+
+
+def availability_fact(plan,data,args):
+    s=plan.slots
+    if any(data.get(k)!=args[k] for k in ("weekday","guests","start_hour","end_hour")):
+        raise LLMError("MCP_FORMAT","Результат проверки относится к другому интервалу.")
+    tables=data.get("tables")
+    ids=data.get("available_table_ids")
+    if (not isinstance(tables,list) or not isinstance(ids,list)
+            or ids!=[t["table_id"] for t in tables if t["available"] is True]
+            or data.get("close_hour")!=CLOSE_HOUR):
+        raise LLMError("MCP_FORMAT","Не подтверждён список доступных столиков.")
+    partial=s.end_hour is None
+    if not ids:
+        first=next_free_start(tables,s.start_hour+1,CLOSE_HOUR,1)
+        duration=1 if partial else s.end_hour-s.start_hour
+        fit=next_free_start(tables,s.start_hour+1,CLOSE_HOUR,duration)
+        fact="На это время свободных подходящих столиков нет." if partial else "На этот интервал свободных подходящих столиков нет."
+        if first is not None:
+            fact+=f" Ближайшее освобождение подходящего столика — в {first}:00."
+        if fit is not None:
+            if not partial and fit!=first:
+                fact+=f" На весь запрошенный срок можно начать в {fit}:00."
+            if partial:
+                fact+=" Вам подойдёт это время?"
+        else:
+            fact+=" До закрытия нет подходящего свободного интервала"+("." if partial else " нужной длительности.")
+        return fact
+    selected=next((t for t in tables if t["table_id"]==data.get("selected_table_id") and t["available"] is True),None)
+    if selected is None or selected["table_id"]!=ids[0]:
+        raise LLMError("MCP_FORMAT","Не подтверждён выбранный столик.")
+    if partial:
+        return (f"На {s.start_hour}:00 есть подходящий столик. "
+                "Это предварительная проверка. До какого часа нужен столик?")
+    return (f'{DAYS[s.weekday].capitalize()}, с {s.start_hour}:00 до {s.end_hour}:00: '
+            f'подходит свободный стол №{selected["number"]} (вместимость: {selected["capacity"]}). '
+            "Бронь ещё не создана.")
+
+
 def grounded_fact(plan,tool,data,args,active=None):
     """Only deterministic facts; the model chooses all ordinary questions."""
     s=plan.slots
@@ -422,20 +473,7 @@ def grounded_fact(plan,tool,data,args,active=None):
             lines.append(f'Стол №{number}: '+(", ".join(times) if times else "занятых интервалов нет"))
         return f'Расписание: {DAYS[s.weekday]} (занятые интервалы). '+". ".join(lines)+"."
     if tool=="check_availability":
-        if any(data.get(k)!=args[k] for k in ("weekday","guests","start_hour","end_hour")):
-            raise LLMError("MCP_FORMAT","Результат проверки относится к другому интервалу.")
-        tables=data.get("tables")
-        ids=data.get("available_table_ids")
-        if not isinstance(tables,list) or not isinstance(ids,list) or ids!=[t["table_id"] for t in tables if t["available"] is True]:
-            raise LLMError("MCP_FORMAT","Не подтверждён список доступных столиков.")
-        if not ids:
-            return "На этот интервал свободных подходящих столиков нет."
-        selected=next((t for t in tables if t["table_id"]==data.get("selected_table_id") and t["available"] is True),None)
-        if selected is None or selected["table_id"]!=ids[0]:
-            raise LLMError("MCP_FORMAT","Не подтверждён выбранный столик.")
-        return (f'{DAYS[s.weekday].capitalize()}, с {s.start_hour}:00 до {s.end_hour}:00: '
-                f'подходит свободный стол №{selected["number"]} (вместимость: {selected["capacity"]}). '
-                "Бронь ещё не создана.")
+        return availability_fact(plan,data,args)
     return ""
 
 
@@ -445,7 +483,11 @@ FIRST_CONTRACT=Path(__file__).with_name("prompt_v5.txt").read_text(encoding="utf
 # semantic distinction while using the experimentally tested extraction contract.
 FIRST_INTEGRATION_CONTRACT=(
     "Для намерения оформить бронь используй action=visit, в том числе при промежуточной проверке доступности. "
-    "Для отдельного вопроса о доступности без намерения оформить бронь используй action=availability."
+    "Для отдельного вопроса о доступности без намерения оформить бронь используй action=availability. "
+    "Для вопроса, когда освободится столик, используй action=availability и сохрани известные дату, гостей и начало. "
+    "Если пользователь явно говорит до закрытия, используй end_hour из server close_hour; "
+    "duration_hours=null, сервер сам рассчитает длительность. Не спрашивай известное время закрытия. "
+    "При неизвестном конце передай null; сервер проверяет начало заранее."
 )
 
 
@@ -594,7 +636,8 @@ class DialogAgent:
                     model_offer={**offer,"arguments":calendar_state(offer["arguments"],now)} if eligible_offer else None
                     snapshot={"now":now.isoformat(),"calendar":allowed_dates(now),
                               "slots":calendar_state(prior["slots"],now),"proposal":model_offer,
-                              "reservation":calendar_state(active,now) if active else None,"max_guests":MAX_GUESTS}
+                              "reservation":calendar_state(active,now) if active else None,"max_guests":MAX_GUESTS,
+                              "open_hour":OPEN_HOUR,"close_hour":CLOSE_HOUR}
                     first_system=first_system_prompt(prompt,snapshot)
                     messages=[{"role":"system","content":first_system},*history]
                     self.protect_text(ctx,json.dumps(messages,ensure_ascii=False))
@@ -630,16 +673,56 @@ class DialogAgent:
                     selected=call["function"]["name"]
                     if selected not in names:
                         raise LLMError("LLM_TOOL_REJECTED","Запрошен недопустимый инструмент.")
-                    if selected==LOCAL_REPLY:
-                        extracted=parse_plan(CalendarReply,call["function"]["arguments"],required_slots=True)
+                    partial_native=False
+                    if selected=="check_availability":
+                        # Only a valid partial availability intent takes the
+                        # single-call direct route; all other native calls keep
+                        # the existing validation/final-JSON protocol.
+                        try:
+                            candidate=parse_plan(CalendarPlan,call["function"]["arguments"],required_slots=True)
+                        except LLMError:
+                            raise LLMError("LLM_TOOL_REJECTED","Аргументы намерения не прошли строгую валидацию.") from None
+                        candidate_plan=normalize_calendar(candidate,now)
+                        partial_native=(candidate_plan.slots.end_hour is None
+                            and choose_tool(candidate_plan,now,active)[0]=="check_availability")
+                    if selected==LOCAL_REPLY or partial_native:
+                        extracted=candidate if partial_native else parse_plan(CalendarReply,call["function"]["arguments"],required_slots=True)
                         self.protect_text(ctx,extracted.model_dump_json())
                         plan=normalize_calendar(extracted,now)
                         if plan.action=="cancel":
                             plan=Plan(action=plan.action,slots=Slots(**prior["slots"]))
                         required,args=choose_tool(plan,now,active)
-                        if required is not None:
+                        if required=="check_availability":
+                            # Only a validated read can be promoted. Ignore the
+                            # ungrounded model text; never promote a write.
+                            tool=required
+                            self.audit(ctx,"availability_read","ok",response={"selected":selected,"tool":tool,"arguments":args,"partial":plan.slots.end_hour is None},next_action="mcp")
+                            yield encode("status",phase="mcp",message="Проверяю данные через MCP…")
+                            try:
+                                self.ensure_turn_active(active_control)
+                                async with self.mcp.connect(ctx,None) as session:
+                                    self.ensure_turn_active(active_control)
+                                    result=await session.call_tool(tool,args)
+                            except (JournalUnavailable,LLMError):
+                                raise
+                            except Exception:
+                                raise LLMError("MCP_UNAVAILABLE","Не удалось получить данные через MCP.") from None
+                            if result.isError or not isinstance(result.structuredContent,dict) or result.structuredContent.get("ok") is not True:
+                                raise LLMError("MCP_REJECTED","MCP не подтвердил данные. Доступность не установлена.")
+                            data=result.structuredContent["data"]
+                            fact=grounded_fact(plan,tool,data,args,active)
+                            if plan.action=="visit" and plan.slots.end_hour is not None and data["selected_table_id"] is not None:
+                                if plan.slots.name is not None:
+                                    proposal_args=parse_args("create_reservation",{**args,"name":plan.slots.name,
+                                        "table_id":data["selected_table_id"]}).model_dump(mode="json")
+                                    fact=proposal_text(proposal_args)
+                                else:
+                                    fact+=" Как к вам обращаться?"
+                            self.audit(ctx,"grounding","ok",response={"fact":fact,"plan":plan.model_dump(mode="json")},next_action="direct_reply")
+                        elif required is not None:
                             raise LLMError("LLM_TOOL_REQUIRED","Для ответа требуется проверка через MCP; результат не подтверждён.")
-                        fact=grounded_fact(plan,None,{},args,active)
+                        else:
+                            fact=grounded_fact(plan,None,{},args,active)
                         if fact:
                             # Business restrictions are authoritative even if the
                             # model selected "other" or omitted the old marker.
@@ -652,13 +735,13 @@ class DialogAgent:
                             text=extracted.reply_text.removeprefix(FACT_MARKER).lstrip()
                             reply_text=render_reply(text,"")
                         self.protect_text(ctx,reply_text)
-                        # Local tool arguments are validated before display;
-                        # this decision does not invoke MCP or a second model.
+                        # The validated local/partial route emits only grounded
+                        # text (if a read was needed), without a second model.
                         shown=reply_text
                         updates=1
                         self.audit(ctx,"normalize_slots","ok",request={"slots":extracted.slots.model_dump(mode="json")},
                             response={"slots":plan.slots.model_dump(mode="json")},next_action="direct_reply")
-                        self.audit(ctx,"plan","ok",response={"plan":plan.model_dump(mode="json"),"expected_tool":None,
+                        self.audit(ctx,"plan","ok",response={"plan":plan.model_dump(mode="json"),"expected_tool":tool,
                             "arguments":args},next_action="complete")
                         yield encode("text",text=shown)
                     else:
@@ -756,7 +839,7 @@ class DialogAgent:
                         else:
                             fact=grounded_fact(plan,tool,tool_data["data"],args,active)
                             if (plan.action=="visit" and tool=="check_availability" and plan.slots.name is not None
-                                and tool_data["data"]["selected_table_id"] is not None):
+                                and plan.slots.end_hour is not None and tool_data["data"]["selected_table_id"] is not None):
                                 proposal_args=parse_args("create_reservation",{**args,"name":plan.slots.name,
                                     "table_id":tool_data["data"]["selected_table_id"]}).model_dump(mode="json")
                                 fact=proposal_text(proposal_args)
@@ -808,7 +891,7 @@ class DialogAgent:
                     self.protect_text(ctx,reply_text)
                     if self.store.now().date()!=now.date():
                         raise LLMError("TURN_DATE_CHANGED","Во время ответа изменился день. Уточните дату новой репликой.")
-                    checked=tool=="check_availability"
+                    checked=tool=="check_availability" and plan.slots.end_hour is not None
                     reference=None if cancellation and write_verified else now.date().isoformat()
                     self.ensure_turn_active(active_control)
                     self.store.finish(ctx,reply_text,plan.slots.model_dump(mode="json"),checked,reference,proposal_args)

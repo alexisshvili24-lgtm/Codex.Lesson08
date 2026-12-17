@@ -1518,7 +1518,10 @@ class DialogTests(unittest.TestCase):
             ident=(await self.create())["id"]
             prior=slots(guests=8,weekday=4,day_offset=1,start_hour=15)
             self.queue("visit",prior,"До какого часа нужен столик?")
-            self.result(await self.turn(ident,"На пятницу на восемь человек в три часа дня."))
+            initial=self.result(await self.turn(ident,"На пятницу на восемь человек в три часа дня."))
+            self.assertFalse(initial["availability_checked"])
+            before_mcp=sum(x["component"]=="mcp" and x["operation"]=="tools/call" for x in self.app.state.journal.read_events())
+            self.assertGreater(before_mcp,0)
             missing=wire_slots(prior)
             del missing["guests"]
             self.responses.append(Response(tool_frames(LOCAL_REPLY,{"action":"visit","slots":missing,"reply_text":"Уточните время."})))
@@ -1536,7 +1539,7 @@ class DialogTests(unittest.TestCase):
             self.assertEqual(len(self.calls),3)
             self.assertEqual(self.responses,[])
             self.assertEqual(d["costs"]["count"],3)
-            self.assertFalse(any(x["component"]=="mcp" and x["operation"]=="tools/call" for x in self.app.state.journal.read_events()))
+            self.assertEqual(sum(x["component"]=="mcp" and x["operation"]=="tools/call" for x in self.app.state.journal.read_events()),before_mcp)
             self.assertEqual(self.query("SELECT count(*) AS n FROM processed_operations"),[{"n":0}])
 
     @bounded_async
@@ -1558,6 +1561,71 @@ class DialogTests(unittest.TestCase):
             self.assertNotIn(FIRST_CONTRACT,final)
             self.assertNotIn(FIRST_INTEGRATION_CONTRACT,final)
             self.assertEqual(self.calls[1]["response_format"],{"type":"json_object"})
+
+
+    @bounded_async
+    async def test_task46_early_busy_and_release_followup(self):
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            prior=slots(guests=8,weekday=4,day_offset=1,start_hour=15)
+            self.queue("visit",{**prior,"guests":12},"Уточните длительность.")
+            d=self.result(await self.turn(ident,"На пятницу в 15 на 12 человек"))
+            self.assertEqual(d["turns"][-1]["reply_text"],CAPACITY_TEXT)
+            self.queue("visit",prior,"До какого часа нужен столик?")
+            d=self.result(await self.turn(ident,"Тогда на восемь человек"))
+            reply=d["turns"][-1]["reply_text"]
+            self.assertIn("20:00",reply)
+            self.assertNotIn("До какого часа",reply)
+            self.assertEqual(d["slots"],prior)
+            self.assertFalse(d["availability_checked"])
+            self.assertIsNone(d["proposal"])
+            # Replay the actual failing variant: respond despite a full interval.
+            full={**prior,"end_hour":18,"duration_hours":3}
+            self.queue("availability",full,"Не знаю, назовите другое время.")
+            d=self.result(await self.turn(ident,"А во сколько освободится этот столик?"))
+            self.assertIn("20:00",d["turns"][-1]["reply_text"])
+            self.assertEqual(d["slots"],full)
+            self.assertIsNone(d["proposal"])
+            self.assertIsNone(d["reservation"])
+            self.assertEqual(len(self.calls),3)
+            self.assertEqual(self.query("SELECT count(*) AS n FROM processed_operations"),[{"n":0}])
+
+    @bounded_async
+    async def test_task46_free_start_then_until_closing(self):
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            prior=slots(guests=8,weekday=4,day_offset=1,start_hour=20)
+            # Even a native read selected for a partial interval is safe.
+            self.responses.append(Response(tool_frames("check_availability",{"action":"visit","slots":prior})))
+            d=self.result(await self.turn(ident,"На пятницу на восемь в 20 часов"))
+            self.assertIn("До какого часа",d["turns"][-1]["reply_text"])
+            self.assertFalse(d["availability_checked"])
+            self.assertEqual(d["slots"],prior)
+            self.assertIsNone(d["proposal"])
+            self.assertEqual(len(self.calls),1)
+            full={**prior,"end_hour":24}
+            self.queue("visit",full,FACT_MARKER,"check_availability")
+            d=self.result(await self.turn(ident,"До закрытия"))
+            self.assertEqual(d["slots"],{**full,"duration_hours":4})
+            self.assertTrue(d["availability_checked"])
+            self.assertIn("24:00",d["turns"][-1]["reply_text"])
+            self.assertIsNone(d["reservation"])
+            system=self.calls[1]["messages"][0]["content"]
+            snapshot=json.loads(system.split("Данные сервера: ",1)[1])
+            self.assertEqual(snapshot["close_hour"],24)
+            self.assertIn("до закрытия",system)
+            self.assertEqual(len(self.calls),3)
+            self.assertEqual(self.responses,[])
+
+    def test_task46_next_free_start_respects_contiguous_duration(self):
+        from backend.dialog_agent import next_free_start
+        tables=[{"busy":[{"start_hour":15,"end_hour":20},{"start_hour":21,"end_hour":23}]}]
+        self.assertEqual(next_free_start(tables,15,24,1),20)
+        self.assertIsNone(next_free_start(tables,15,24,2))
+        tables.append({"busy":[{"start_hour":15,"end_hour":19}]})
+        self.assertEqual(next_free_start(tables,15,24,3),19)
 
 
 if __name__=="__main__":
