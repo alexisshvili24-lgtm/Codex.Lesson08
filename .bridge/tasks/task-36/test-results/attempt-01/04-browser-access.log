@@ -1,0 +1,4 @@
+Prepared offline fixture builder: PASS; fixture generated outside worktree.
+Real browser scenarios: NOT_EXECUTED.
+The isolated in-app browser rejected the fixture file:// URL under its browser URL policy; allowed protocols were http and https. The policy response prohibited alternate browser surfaces or workarounds.
+No browser scenario or application request was performed.

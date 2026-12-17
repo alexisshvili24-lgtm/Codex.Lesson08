@@ -1,0 +1,6 @@
+TEMP_ROOT=<external-temp-root>
+DB_PATH=<external-temp-root>\restaurant.sqlite3
+LOG_PATH=<external-temp-root>\events.jsonl
+PYTHONPYCACHEPREFIX=<external-temp-root>\pycache
+PYTHONDONTWRITEBYTECODE=1
+PYTHON=D:\Programming\lessons\Codex\lesson08-test-runtime\.venv\Scripts\python.exe

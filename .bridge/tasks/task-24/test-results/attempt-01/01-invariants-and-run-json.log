@@ -1,0 +1,27 @@
+Task-24 pre-test integrity and run.json checks
+WORKTREE accessibility: PASS
+TASK_PATH accessible: PASS
+Pinned HEAD: 928816936317f0e3992874ddd45258b271cb2998
+HEAD equals TASK_HEAD_SHA: PASS
+git status before tests: clean (no tracked, staged, untracked, or ignored changes reported)
+git diff --name-status HEAD: empty
+git diff --cached --name-status: empty
+main ancestry check: exit 0
+Task-23 report ancestry check: exit 0
+Task-23-to-HEAD diff: empty
+Protected implementation/specification diff: empty (backend, tests, requirements, UI assets, rules, project_context, TZ, TECH_DEBT, CHAT)
+Task-23 files diff: empty
+
+Python preflight (approved lesson08-test-runtime; ordinary sandbox):
+ISOLATED=True; exit 0
+Python 3.14.10; exit 0
+SQLite 3.50.4
+Direct pins: fastapi 0.165.1, uvicorn 0.55.0, tzdata 2026.6, mcp 1.30.0, cryptography 51.0.1, httpx 0.29.0; exact match
+Imports: PASS
+Transitive versions: anyio 4.16.0, pydantic 2.14.4, starlette 1.10.0, opentelemetry-api 1.46.1
+pip check: No broken requirements found; exit 0
+
+Task-24 run.json contract script (fresh isolated root):
+ISOLATED=True; exit 0
+RUN_JSON_CONTRACT PASS; exit 0
+Checks: exact inherited launch/stop fields from task-23 with task/branch/worktree updated; schema_version=1; python -B -m backend; working directory .; backend/__main__.py exists; loopback browser/readiness URLs exact; stop method manual.

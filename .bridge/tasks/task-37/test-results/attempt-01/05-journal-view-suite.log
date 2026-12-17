@@ -1,0 +1,49 @@
+PREFLIGHT
+ISOLATED=True
+3.14.10 3.50.4
+PINS=PASS
+PREFLIGHT_EXIT=0
+PIP_CHECK
+No broken requirements found.
+PIP_EXIT=0
+COMMAND=test_journal_view
+RUNNER Python 3.14.10, deadline 120s
+RUNNER: loading tests
+RUNNER: discovered 9 cases
+TIMING_START test_journal_view.JournalViewTests.test_byte_bounded_pages_and_export_larger_than_one_page
+test_byte_bounded_pages_and_export_larger_than_one_page (test_journal_view.JournalViewTests.test_byte_bounded_pages_and_export_larger_than_one_page) ... ok
+TIMING_END test_journal_view.JournalViewTests.test_byte_bounded_pages_and_export_larger_than_one_page seconds=1.560
+TIMING_START test_journal_view.JournalViewTests.test_clear_busy_and_failed_replace_preserve_original
+test_clear_busy_and_failed_replace_preserve_original (test_journal_view.JournalViewTests.test_clear_busy_and_failed_replace_preserve_original) ... {"level": "CRITICAL", "code": "JOURNAL_UNAVAILABLE", "reason_type": "PermissionError"}
+{"level": "CRITICAL", "code": "JOURNAL_UNAVAILABLE", "reason_type": "JSONDecodeError"}
+ok
+TIMING_END test_journal_view.JournalViewTests.test_clear_busy_and_failed_replace_preserve_original seconds=0.140
+TIMING_START test_journal_view.JournalViewTests.test_confirmed_clear_restarts_journal_and_invalidates_old_snapshot
+test_confirmed_clear_restarts_journal_and_invalidates_old_snapshot (test_journal_view.JournalViewTests.test_confirmed_clear_restarts_journal_and_invalidates_old_snapshot) ... ok
+TIMING_END test_journal_view.JournalViewTests.test_confirmed_clear_restarts_journal_and_invalidates_old_snapshot seconds=0.342
+TIMING_START test_journal_view.JournalViewTests.test_corruption_and_defensive_redaction
+test_corruption_and_defensive_redaction (test_journal_view.JournalViewTests.test_corruption_and_defensive_redaction) ... {"level": "CRITICAL", "code": "JOURNAL_UNAVAILABLE", "reason_type": "JSONDecodeError"}
+ok
+TIMING_END test_journal_view.JournalViewTests.test_corruption_and_defensive_redaction seconds=0.040
+TIMING_START test_journal_view.JournalViewTests.test_empty_and_read_only_no_recursive_audit
+test_empty_and_read_only_no_recursive_audit (test_journal_view.JournalViewTests.test_empty_and_read_only_no_recursive_audit) ... ok
+TIMING_END test_journal_view.JournalViewTests.test_empty_and_read_only_no_recursive_audit seconds=0.278
+TIMING_START test_journal_view.JournalViewTests.test_export_all_redacted_and_read_only
+test_export_all_redacted_and_read_only (test_journal_view.JournalViewTests.test_export_all_redacted_and_read_only) ... {"level": "CRITICAL", "code": "JOURNAL_UNAVAILABLE", "reason_type": "JSONDecodeError"}
+ok
+TIMING_END test_journal_view.JournalViewTests.test_export_all_redacted_and_read_only seconds=0.072
+TIMING_START test_journal_view.JournalViewTests.test_local_boundary_and_read_only
+test_local_boundary_and_read_only (test_journal_view.JournalViewTests.test_local_boundary_and_read_only) ... ok
+TIMING_END test_journal_view.JournalViewTests.test_local_boundary_and_read_only seconds=0.046
+TIMING_START test_journal_view.JournalViewTests.test_pagination_utf8_and_invalid_cursor
+test_pagination_utf8_and_invalid_cursor (test_journal_view.JournalViewTests.test_pagination_utf8_and_invalid_cursor) ... ok
+TIMING_END test_journal_view.JournalViewTests.test_pagination_utf8_and_invalid_cursor seconds=0.260
+TIMING_START test_journal_view.JournalViewTests.test_snapshot_stays_stable_and_refresh_includes_appends
+test_snapshot_stays_stable_and_refresh_includes_appends (test_journal_view.JournalViewTests.test_snapshot_stays_stable_and_refresh_includes_appends) ... ok
+TIMING_END test_journal_view.JournalViewTests.test_snapshot_stays_stable_and_refresh_includes_appends seconds=0.158
+
+----------------------------------------------------------------------
+Ran 9 tests in 2.895s
+
+OK
+TEST_EXIT=0

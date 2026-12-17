@@ -1,0 +1,46 @@
+TEMP_ROOT=<external-temp-root>
+COMMAND=D:\Programming\lessons\Codex\lesson08-test-runtime\.venv\Scripts\python.exe -B tests/run_suite.py --case test_dialog_agent --timeout 300
+RUNNER Python 3.14.10, deadline 300s
+RUNNER: loading tests
+RUNNER: discovered 34 cases
+test_asgi_partial_before_finish_and_concurrent_turn_blocked (test_dialog_agent.DialogTests.test_asgi_partial_before_finish_and_concurrent_turn_blocked) ... ok
+test_availability_native_mcp_and_no_booking (test_dialog_agent.DialogTests.test_availability_native_mcp_and_no_booking) ... ok
+test_booking_confirm_exact_persisted_offer_after_restart (test_dialog_agent.DialogTests.test_booking_confirm_exact_persisted_offer_after_restart) ... ok
+test_booking_expired_offer_no_model_or_write (test_dialog_agent.DialogTests.test_booking_expired_offer_no_model_or_write) ... ok
+test_booking_final_model_error_keeps_committed_reservation (test_dialog_agent.DialogTests.test_booking_final_model_error_keeps_committed_reservation) ... ok
+test_booking_missing_name_and_no_implicit_confirmation (test_dialog_agent.DialogTests.test_booking_missing_name_and_no_implicit_confirmation) ... ok
+test_booking_parameter_change_invalidates_prior_offer (test_dialog_agent.DialogTests.test_booking_parameter_change_invalidates_prior_offer) ... ok
+test_booking_requires_matching_proposal_and_same_dialog (test_dialog_agent.DialogTests.test_booking_requires_matching_proposal_and_same_dialog) ... ok
+test_booking_schedule_conflict_rechecked_in_mcp_transaction (test_dialog_agent.DialogTests.test_booking_schedule_conflict_rechecked_in_mcp_transaction) ... ok
+test_booking_tool_cannot_modify_confirmed_arguments (test_dialog_agent.DialogTests.test_booking_tool_cannot_modify_confirmed_arguments) ... ok
+test_booking_v4_migration_preserves_custom_prompt_and_rows (test_dialog_agent.DialogTests.test_booking_v4_migration_preserves_custom_prompt_and_rows) ... ok
+test_cancel_and_rebook_same_dialog_preserves_history_and_cost (test_dialog_agent.DialogTests.test_cancel_and_rebook_same_dialog_preserves_history_and_cost) ... ok
+test_cancel_final_error_keeps_atomic_reset_across_restart (test_dialog_agent.DialogTests.test_cancel_final_error_keeps_atomic_reset_across_restart) ... ok
+test_cancel_mismatched_day_and_time_preserve_active_booking (test_dialog_agent.DialogTests.test_cancel_mismatched_day_and_time_preserve_active_booking) ... ok
+test_cancel_model_only_intent_and_unparsed_qualifiers_fail_closed (test_dialog_agent.DialogTests.test_cancel_model_only_intent_and_unparsed_qualifiers_fail_closed) ... ok
+test_cancel_tool_cannot_omit_or_substitute_user_qualifier (test_dialog_agent.DialogTests.test_cancel_tool_cannot_omit_or_substitute_user_qualifier) ... ok
+test_cancel_without_own_active_booking_cannot_touch_other_dialog (test_dialog_agent.DialogTests.test_cancel_without_own_active_booking_cannot_touch_other_dialog) ... ok
+test_clarification_and_resume_updated_prompt (test_dialog_agent.DialogTests.test_clarification_and_resume_updated_prompt) ... ok
+test_explicit_cancellation_parser_and_time_normalization (test_dialog_agent.DialogTests.test_explicit_cancellation_parser_and_time_normalization) ... ok
+test_info_native_tool_mcp_streaming_cost_and_history (test_dialog_agent.DialogTests.test_info_native_tool_mcp_streaming_cost_and_history) ... ok
+test_invalid_key_real_turn_does_not_retry_and_keeps_history (test_dialog_agent.DialogTests.test_invalid_key_real_turn_does_not_retry_and_keeps_history) ... ok
+test_invalid_plan_and_unsupported_tool_stop_without_success (test_dialog_agent.DialogTests.test_invalid_plan_and_unsupported_tool_stop_without_success) ... ok
+test_missing_key_user_turn_saved_and_no_provider_call (test_dialog_agent.DialogTests.test_missing_key_user_turn_saved_and_no_provider_call) ... ok
+test_past_and_cancel_do_not_call_mcp_or_write (test_dialog_agent.DialogTests.test_past_and_cancel_do_not_call_mcp_or_write) ... ok
+test_pending_restart_keeps_message_and_does_not_retry (test_dialog_agent.DialogTests.test_pending_restart_keeps_message_and_does_not_retry) ... ok
+test_protected_text_origin_and_input_validation (test_dialog_agent.DialogTests.test_protected_text_origin_and_input_validation) ... ok
+test_replay_different_dialog_and_unknown_cost (test_dialog_agent.DialogTests.test_replay_different_dialog_and_unknown_cost) ... ok
+test_run_contract (test_dialog_agent.DialogTests.test_run_contract) ... ok
+test_schedule_and_oversize_group (test_dialog_agent.DialogTests.test_schedule_and_oversize_group) ... ok
+test_stage7_factory_prompt_update_does_not_replace_custom_text (test_dialog_agent.DialogTests.test_stage7_factory_prompt_update_does_not_replace_custom_text) ... ok
+test_strict_slots_and_future_day_contract (test_dialog_agent.DialogTests.test_strict_slots_and_future_day_contract) ... ok
+test_v3_migration_failure_rolls_back (test_dialog_agent.DialogTests.test_v3_migration_failure_rolls_back) ... ok
+test_v3_migration_preserves_key_usage_and_rows (test_dialog_agent.DialogTests.test_v3_migration_preserves_key_usage_and_rows) ... ok
+test_wrong_facts_never_stream_or_persist_as_reply (test_dialog_agent.DialogTests.test_wrong_facts_never_stream_or_persist_as_reply) ... ok
+
+----------------------------------------------------------------------
+Ran 34 tests in 68.496s
+
+OK
+ELAPSED_SECONDS=73.55
+EXIT_CODE=0

@@ -1,0 +1,14 @@
+TEMP_ROOT=C:\Users\KisaHome\AppData\Local\Packages\openai.codex_2p2nqsd0c76g0\AC\#!sandbox.{8b8af271-46b3-4d8d-a496-1f23d1bd1e74}\Temp\l21-b724a97a-38fd-474e-aed2-34b03601b749
+WORKTREE=D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\managed-task-21
+PYTHON=D:\Programming\lessons\Codex\lesson08-test-runtime\.venv\Scripts\python.exe
+Python 3.14.10
+Python: 3.14.10
+Interpreter: D:\Programming\lessons\Codex\lesson08-test-runtime\.venv\Scripts\python.exe
+SQLite: 3.50.4
+Direct dependencies: {'fastapi': '0.165.1', 'uvicorn': '0.55.0', 'tzdata': '2026.6', 'mcp': '1.30.0', 'cryptography': '51.0.1', 'httpx': '0.29.0'}
+Transitive: {'anyio': '4.16.0', 'pydantic': '2.14.4', 'starlette': '1.10.0', 'opentelemetry-api': '1.46.1'}
+Isolated paths: [WindowsPath('C:/Users/KisaHome/AppData/Local/Packages/OpenAI.Codex_2p2nqsd0c76g0/AC/#!sandbox.{8b8af271-46b3-4d8d-a496-1f23d1bd1e74}/Temp/l21-b724a97a-38fd-474e-aed2-34b03601b749/restaurant.sqlite3'), WindowsPath('C:/Users/KisaHome/AppData/Local/Packages/OpenAI.Codex_2p2nqsd0c76g0/AC/#!sandbox.{8b8af271-46b3-4d8d-a496-1f23d1bd1e74}/Temp/l21-b724a97a-38fd-474e-aed2-34b03601b749/events.jsonl'), WindowsPath('C:/Users/KisaHome/AppData/Local/Packages/OpenAI.Codex_2p2nqsd0c76g0/AC/#!sandbox.{8b8af271-46b3-4d8d-a496-1f23d1bd1e74}/Temp/l21-b724a97a-38fd-474e-aed2-34b03601b749')]
+Imports: PASS
+IMPORT_EXIT=0
+No broken requirements found.
+PIP_CHECK_EXIT=0

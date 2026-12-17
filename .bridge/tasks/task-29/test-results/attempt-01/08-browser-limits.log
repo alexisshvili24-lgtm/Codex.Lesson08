@@ -1,0 +1,2 @@
+Browser verification: NOT_EXECUTED.
+The isolated in-app browser returned ERR_CONNECTION_REFUSED for the temporary loopback fixture at 127.0.0.1:8769. The available isolated Chrome session did not expose a created tab; no existing user browser profile was used. Viewport, responsive layout, focus, long-text behavior, and 200% zoom could not be observed in a browser. The owned temporary server had already exited and port 8769 was free at cleanup; no application or user process was stopped.

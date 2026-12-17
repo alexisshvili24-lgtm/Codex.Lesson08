@@ -1,0 +1,5 @@
+COMMAND=Chrome headless fixture at 1440x900
+EXIT=
+FIXTURE_RESULT=NO_RESULT_MARKER
+FIXTURE_CASES_PASS=0
+URL=owned local loopback fixture

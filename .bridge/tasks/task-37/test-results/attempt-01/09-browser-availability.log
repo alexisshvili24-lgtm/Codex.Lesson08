@@ -1,0 +1,3 @@
+Current CUA inventory exposed the in-app browser and MCP Apps; native Chrome/Firefox user-profile windows were not used.
+The isolated browser URL policy previously rejected the offline file:// fixture, allowed only HTTP/HTTPS, and prohibited alternate surfaces or workarounds.
+The task fixture is offline/local. No compliant isolated browser route was available; real-browser UI scenarios were NOT_EXECUTED.

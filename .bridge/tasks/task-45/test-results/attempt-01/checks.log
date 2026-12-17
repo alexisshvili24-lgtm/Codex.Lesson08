@@ -1,0 +1,13 @@
+Task-45, attempt 01
+HEAD 65d809bcd8ce2fa695ec5383d1334b27c5767a4b.
+Both ancestry checks exit 0. Initial status, unstaged/cached and protected diffs empty.
+Diff from task-44 report: expected 12 files, no deletions. Earlier task files unchanged; pinned rule SHA256 matches.
+run.json schema 1, task/branch/worktree 45; launch/stop equal task-44; backend entry exists.
+Approved Python 3.14.10, SQLite 3.50.4; isolated temp and paths; pins and pip check PASS.
+python -B -m unittest discover -s tests -v
+Exit 0. Ran 196 tests in 726.825s. Stopwatch 740.045s. OK, no skips.
+Task-45 exact V5/S1, missing slots before MCP, custom prompt phase separation: ok.
+Native tool streaming/cost/history and task-42 Friday context: ok.
+Own temporary directory cleanup PASS.
+Separate UI builders/Node not assigned for repeat; UI unchanged. Historical task-43 Node 33/33; task-44 static 7/7.
+Real browser, provider and voice remain owner acceptance. No real API calls.

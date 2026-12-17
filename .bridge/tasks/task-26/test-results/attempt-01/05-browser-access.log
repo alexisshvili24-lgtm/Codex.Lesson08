@@ -1,0 +1,4 @@
+Browser execution availability: NOT_EXECUTED.
+The isolated in-app browser could not load the generated fixture from the task-owned loopback server and returned net::ERR_CONNECTION_REFUSED. The local server returned HTTP 200 from the test shell.
+The installed Chrome headless invocation returned exit code 0 but emitted zero DOM lines for the served fixture; no regression result marker was available, so this is not a browser PASS.
+No system input, user profile, proxy, tunnel, or network workaround was used. Manual real-DOM interaction, viewport 1440/320, and keyboard checks therefore remain NOT_EXECUTED.

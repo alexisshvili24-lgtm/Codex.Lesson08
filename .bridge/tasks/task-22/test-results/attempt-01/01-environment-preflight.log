@@ -1,0 +1,15 @@
+COMMAND=approved Python runtime --version
+Python 3.14.10
+EXIT=0 DURATION_SECONDS=0.66
+COMMAND=Python 3.14.10, imports, pins, isolation
+ISOLATED=True
+Python: 3.14.10
+Interpreter=TEST_RUNTIME
+SQLite: 3.50.4
+Direct: {'fastapi': '0.165.1', 'uvicorn': '0.55.0', 'tzdata': '2026.6', 'mcp': '1.30.0', 'cryptography': '51.0.1', 'httpx': '0.29.0'}
+Transitive: {'anyio': '4.16.0', 'pydantic': '2.14.4', 'starlette': '1.10.0', 'opentelemetry-api': '1.46.1'}
+Imports=PASS
+EXIT=0 DURATION_SECONDS=4.312
+COMMAND=python -B -m pip check
+No broken requirements found.
+EXIT=0 DURATION_SECONDS=2.548

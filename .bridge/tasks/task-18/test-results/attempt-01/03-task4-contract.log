@@ -1,0 +1,18 @@
+TEMP_ROOT=<external-temp-root>
+PYTHON=D:\Programming\lessons\Codex\lesson08-test-runtime\.venv\Scripts\python.exe
+COMMAND=D:\Programming\lessons\Codex\lesson08-test-runtime\.venv\Scripts\python.exe -B tests/run_suite.py --case test_task4_contract --timeout 60
+
+RUNNER Python 3.14.10, deadline 60s
+RUNNER: loading tests
+RUNNER: discovered 4 cases
+test_icon_only_controls (test_task4_contract.Task4Contract.test_icon_only_controls) ... ok
+test_layout_contract (test_task4_contract.Task4Contract.test_layout_contract) ... ok
+test_live_error_action_contract (test_task4_contract.Task4Contract.test_live_error_action_contract) ... ok
+test_run_contract_task4 (test_task4_contract.Task4Contract.test_run_contract_task4) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.048s
+
+OK
+ELAPSED_SECONDS=1.07
+EXIT_CODE=0

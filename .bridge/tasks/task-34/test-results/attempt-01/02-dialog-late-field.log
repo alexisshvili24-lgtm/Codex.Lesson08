@@ -1,0 +1,19 @@
+PRE_ISOLATION=True PYTHON=True PINS=True PIP_CHECK=True
+ISOLATED=True
+Python 3.14.10
+PINNED_RUNTIME=PASS
+No broken requirements found.
+
+COMMAND=python -B tests/run_suite.py --case test_dialog_agent.DialogTests.test_reply_order_streams_late_field_and_rejects_changed_slots --timings --timeout 120
+EXIT=0
+RUNNER Python 3.14.10, deadline 120s
+RUNNER: loading tests
+RUNNER: discovered 1 cases
+TIMING_START test_dialog_agent.DialogTests.test_reply_order_streams_late_field_and_rejects_changed_slots
+test_reply_order_streams_late_field_and_rejects_changed_slots (test_dialog_agent.DialogTests.test_reply_order_streams_late_field_and_rejects_changed_slots) ... ok
+TIMING_END test_dialog_agent.DialogTests.test_reply_order_streams_late_field_and_rejects_changed_slots seconds=8.429
+
+----------------------------------------------------------------------
+Ran 1 test in 8.429s
+
+OK

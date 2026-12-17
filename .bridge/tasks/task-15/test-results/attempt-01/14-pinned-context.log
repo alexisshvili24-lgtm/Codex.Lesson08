@@ -1,0 +1,4 @@
+HEAD=805408a691d56658608d9bcc958b664dcd94b7f2
+codex.md SHA256=e2e2470ea93b2383ee9d07763600e4994a607ac6aab93b8914754dd70b32051f
+codex_guide.md SHA256=dd25381622fa3ff7273663e59409ac8e3def798dea258708c4e782ab5f19a121
+task.md, project_context.json, docs/PLAN.md, docs/TZ.md, docs/TECH_DEBT.md, .bridge/project_memory.md, docs/LLM.md, prior task-14/result.md and every prior attempt-01 file were read from this worktree.

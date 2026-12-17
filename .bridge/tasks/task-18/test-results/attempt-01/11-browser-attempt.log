@@ -1,0 +1,5 @@
+Live browser UI: NOT_EXECUTED.
+Offline file:// fixture: not retried; the current in-app browser previously rejected file: as an unsupported URL scheme and prohibited bypass routes.
+Current separate live-app browser availability: with the owned Uvicorn process kept in a foreground command session, createBrowserTab to the owned loopback HTTP server returned net::ERR_CONNECTION_TIMED_OUT. No alternate IP, port-forward, or browser surface was tried.
+The owned Uvicorn foreground session was stopped with Ctrl+C; the ephemeral loopback port was released.
+HTTP checks are recorded independently in 10-live-http.log; no external provider or credentials used.

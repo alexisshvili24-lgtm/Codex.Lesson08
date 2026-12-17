@@ -1,0 +1,11 @@
+DOM MODEL ONLY (no browser/network)
+PASS: navigation and initial settings load
+PASS: key focus, mouse click and input events
+PASS: TTS draft is not reset by bubbled clicks
+PASS: pending and successful explicit check
+PASS: model save and explicit navigation
+PASS: error statuses preserve draft and do not invent success
+PASS: replace/delete/re-add and navigation clears typed key
+PASS: chat and schedule regressions
+PASS: paid probe explicit consent and live partial output
+EXIT_CODE=0

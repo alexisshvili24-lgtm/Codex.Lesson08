@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "task": 19,
+  "branch": "bridge/task-19",
+  "worktree": "task-19",
+  "launch": {
+    "type": "server",
+    "executable": "python",
+    "arguments": [
+      "-B",
+      "-m",
+      "backend"
+    ],
+    "working_directory": ".",
+    "browser_url": "http://127.0.0.1:8768/",
+    "readiness_url": "http://127.0.0.1:8768/api/health"
+  },
+  "stop": {
+    "method": "manual",
+    "reason": "Остановить собственный сервер Ctrl+C в его терминале."
+  }
+}

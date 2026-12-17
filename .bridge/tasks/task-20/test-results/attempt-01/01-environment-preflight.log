@@ -1,0 +1,16 @@
+WORKTREE=D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\managed-task-20
+TEST_ROOT=<external-temp-root>
+PYTHON=D:\Programming\lessons\Codex\lesson08-test-runtime\.venv\Scripts\python.exe
+HEAD=113ecfa82c1da7e39d898332c4d3e3b76119e3c4
+RULE=.bridge\rules\codex.md SHA256=e2e2470ea93b2383ee9d07763600e4994a607ac6aab93b8914754dd70b32051f
+RULE=.bridge\rules\codex_guide.md SHA256=dd25381622fa3ff7273663e59409ac8e3def798dea258708c4e782ab5f19a121
+Python 3.14.10
+VERSION_EXIT=0
+Python 3.14.10
+SQLite 3.50.4
+Direct {'fastapi': '0.165.1', 'uvicorn': '0.55.0', 'tzdata': '2026.6', 'mcp': '1.30.0', 'cryptography': '51.0.1', 'httpx': '0.29.0'}
+Transitive {'anyio': '4.16.0', 'pydantic': '2.14.4', 'starlette': '1.10.0', 'opentelemetry-api': '1.46.1'}
+ISOLATED_PATHS=True
+PREFLIGHT_EXIT=0
+No broken requirements found.
+PIP_CHECK_EXIT=0

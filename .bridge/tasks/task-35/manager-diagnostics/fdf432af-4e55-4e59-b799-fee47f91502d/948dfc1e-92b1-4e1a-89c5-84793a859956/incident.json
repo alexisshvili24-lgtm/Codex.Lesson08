@@ -1,0 +1,105 @@
+{
+  "episode": {
+    "at": "2026-12-14T12:39:22.734193+00:00",
+    "episode_id": "948dfc1e-92b1-4e1a-89c5-84793a859956",
+    "facts": {
+      "actions_taken": [],
+      "actual": {
+        "diagnostic": null,
+        "findings": 3,
+        "last_confirmed_step": "TESTER_RESULT_VALIDATED"
+      },
+      "attempt_id": "fdf432af-4e55-4e59-b799-fee47f91502d",
+      "cause": null,
+      "code": "PARTIAL_REPORT",
+      "component": "managed_git",
+      "consequences": [
+        "Доказательства неполны. Оценка не подтверждена."
+      ],
+      "continuation": "SAFE",
+      "delivery_id": null,
+      "dispatch_id": "e92da3c0-abe5-4669-b18f-b11522810eaa",
+      "expected": "PINNED_WORKTREE_AND_DECLARED_REPORTS",
+      "level": "WARN",
+      "objects": [
+        {
+          "diagnostic": "The prepared HTTP harness stops at the preceding listener-release assertion and never starts the second corrupted-log instance; its 503/no-attachment response was not tested.",
+          "name": "Corrupted journal export instance",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "CUA timed out opening the owned foreground loopback fixture. The installed headless Chrome invocation produced no DOM marker or observable exit code. Journal/export UI, 320 viewport, 200% zoom and keyboard assertions were not made. See 03-browser-setup-attempt.log, 04-browser-observations.log and 05-chrome-1440.log.",
+          "name": "Real browser fixture and UI scenarios",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "The task forbids real keys, paid provider calls and devices; owner manual acceptance remains open.",
+          "name": "Real providers, audio and owner acceptance",
+          "status": "NOT_EXECUTED"
+        }
+      ],
+      "operation": "report_validation",
+      "pr": 35,
+      "project_id": "project-05578ecb1c17",
+      "recovery": "Сверить причины TESTER и решить, нужны ли проверки.",
+      "result_reliability": "INCOMPLETE",
+      "run_id": "d32c3f1b-dfc6-45c6-99b9-c084220850ee",
+      "symptom": "Не выполнялись перечисленные проверки."
+    },
+    "kind": "PROBLEM",
+    "links": [
+      "13e7ee4b-3fb4-4118-b880-167e33376b2a"
+    ],
+    "occurrence_id": "51c374718b4f5102c27407c78125b8aa4d7e6833bfdb2d88d78d61bed7c7745b",
+    "ordinal": 20,
+    "project_id": "project-05578ecb1c17"
+  },
+  "events": [
+    {
+      "at": "2026-12-14T12:39:22.734193+00:00",
+      "attempt": "4f61100009a44a4f923189bcbbea9340",
+      "authorized": null,
+      "category": "WARNING",
+      "details": {
+        "bytes": 995,
+        "component": "managed",
+        "data": {
+          "findings": [
+            {
+              "diagnostic": "The prepared HTTP harness stops at the preceding listener-release assertion and never starts the second corrupted-log instance; its 503/no-attachment response was not tested.",
+              "name": "Corrupted journal export instance",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "CUA timed out opening the owned foreground loopback fixture. The installed headless Chrome invocation produced no DOM marker or observable exit code. Journal/export UI, 320 viewport, 200% zoom and keyboard assertions were not made. See 03-browser-setup-attempt.log, 04-browser-observations.log and 05-chrome-1440.log.",
+              "name": "Real browser fixture and UI scenarios",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "The task forbids real keys, paid provider calls and devices; owner manual acceptance remains open.",
+              "name": "Real providers, audio and owner acceptance",
+              "status": "NOT_EXECUTED"
+            }
+          ]
+        },
+        "level": "WARN",
+        "operation_id": "4f61100009a44a4f923189bcbbea9340",
+        "schema": 1,
+        "sha256": "55f694b3b97adafc1ec2e515ad61ccf701956bc31f3ef01640a0f85707989ca5",
+        "version": "V0.3"
+      },
+      "elapsed_ms": null,
+      "event": "MANAGED_REPORT_DIAGNOSTIC",
+      "event_uid": "13e7ee4b-3fb4-4118-b880-167e33376b2a",
+      "http_status": null,
+      "id": 24424,
+      "operation": "advance",
+      "project": "project-05578ecb1c17",
+      "reason": "PARTIAL_REPORT",
+      "related_attempt": "fdf432af-4e55-4e59-b799-fee47f91502d",
+      "stage": "inventory"
+    }
+  ],
+  "missing_event_ids": [],
+  "schema": "cbm-diagnostic-episode/1"
+}

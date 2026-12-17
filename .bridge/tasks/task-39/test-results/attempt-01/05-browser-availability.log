@@ -1,0 +1,5 @@
+Real browser attempt
+Built-in Codex in-app browser attempted the own synthetic backend at loopback port 18769 while the backend session was running. Navigation failed with net::ERR_CONNECTION_TIMED_OUT.
+Installed Chrome was detected. No Playwright/Puppeteer package was available. A headless Chrome launch with a fresh temporary profile returned, but the DevTools /json/version endpoint could not be reached from a separate shell (HttpRequestException); no browser page or scenario was controlled.
+Status: NOT_EXECUTED. Browser had no access to the shell's loopback service across the tool boundary. No user browser/profile, system input, file:// URL, network proxy, or host alias workaround was used. UI navigation, no-key turn, journal confirmation/clear, viewports, keyboard/focus, contrast, and TD-01–TD-05 remain unverified. No real STT/LLM/TTS calls were made.
+Own backend session was stopped with Ctrl+C. No browser process remained controllable; the temporary profile is sandbox-scoped.

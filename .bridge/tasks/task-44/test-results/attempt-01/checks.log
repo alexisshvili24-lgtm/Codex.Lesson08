@@ -1,0 +1,19 @@
+Task-44, attempt 01
+Git HEAD 0e4311b8152d4366275899178e34d9d81d804cdd; both ancestry checks exit 0.
+Initial status, unstaged/cached diff and protected diff empty.
+Changes since task-43 report: tests/test_static_ui.py, project memory, PLAN, TECH_DEBT, ACCEPTANCE, task-44 task.md/run.json only.
+Task-43 author to report diff: five report/diagnostic files, no runtime changes.
+Test diff: fetch count 9 to 10, exactly one stop endpoint; existing assertions retained.
+Rules SHA256 match pinned values.
+run.json schema 1, task/branch/worktree 44; launch/stop equal task-43; backend entry exists. Previous run descriptions unchanged.
+Preflight: approved Python 3.14.10, SQLite 3.50.4, isolated temp and paths, pinned requirements PASS, pip check PASS.
+python -B -m unittest discover -s tests -p test_static_ui.py -v
+test_documents ok
+test_markup_contract ok
+test_offline_ui_fixture_contract ok
+test_run_contract ok
+test_scope_and_tokens ok
+test_settings_navigation_scope ok
+test_settings_status_near_actions_and_cost_labels ok
+Ran 7 tests in 0.120s. OK. Exit 0. Stopwatch 0.785s.
+Own temp cleanup PASS.

@@ -1,0 +1,85 @@
+{
+  "episode": {
+    "at": "2026-12-13T19:47:10.648623+00:00",
+    "episode_id": "d6419a23-858d-419d-b4c2-643ba18d3e5b",
+    "facts": {
+      "actions_taken": [],
+      "actual": {
+        "diagnostic": null,
+        "findings": 1,
+        "last_confirmed_step": "TESTER_RESULT_VALIDATED"
+      },
+      "attempt_id": "763cdd14-4241-472f-ac84-39c0b8495802",
+      "cause": null,
+      "code": "PARTIAL_REPORT",
+      "component": "managed_git",
+      "consequences": [
+        "Доказательства неполны. Оценка не подтверждена."
+      ],
+      "continuation": "SAFE",
+      "delivery_id": null,
+      "dispatch_id": "72e000c1-0361-4325-af5c-3ef2c613f9ad",
+      "expected": "PINNED_WORKTREE_AND_DECLARED_REPORTS",
+      "level": "WARN",
+      "objects": [
+        {
+          "diagnostic": "The isolated in-app browser returned net::ERR_CONNECTION_TIMED_OUT opening the generated loopback fixture; no network workaround was used.",
+          "name": "Isolated browser fixture scenario",
+          "status": "NOT_EXECUTED"
+        }
+      ],
+      "operation": "report_validation",
+      "pr": 25,
+      "project_id": "project-05578ecb1c17",
+      "recovery": "Сверить причины TESTER и решить, нужны ли проверки.",
+      "result_reliability": "INCOMPLETE",
+      "run_id": "5da7d3bb-102c-4d09-ac54-2a3bc9d14c0a",
+      "symptom": "Не выполнялись перечисленные проверки."
+    },
+    "kind": "PROBLEM",
+    "links": [
+      "3ccb28ea-21ca-483a-a217-f89a6cdd8978"
+    ],
+    "occurrence_id": "18de3b65676808977429b8074cc74b46d9618ecc5854694f17b14b52428f5d31",
+    "ordinal": 10,
+    "project_id": "project-05578ecb1c17"
+  },
+  "events": [
+    {
+      "at": "2026-12-13T19:47:10.648623+00:00",
+      "attempt": "64a519b3a00349f9a4d663080027dffe",
+      "authorized": null,
+      "category": "WARNING",
+      "details": {
+        "bytes": 361,
+        "component": "managed",
+        "data": {
+          "findings": [
+            {
+              "diagnostic": "The isolated in-app browser returned net::ERR_CONNECTION_TIMED_OUT opening the generated loopback fixture; no network workaround was used.",
+              "name": "Isolated browser fixture scenario",
+              "status": "NOT_EXECUTED"
+            }
+          ]
+        },
+        "level": "WARN",
+        "operation_id": "64a519b3a00349f9a4d663080027dffe",
+        "schema": 1,
+        "sha256": "058ebda75b72b4ade70d3146bb43f22e754fe3c3cf5df356f1a95f974694f590",
+        "version": "V0.3"
+      },
+      "elapsed_ms": null,
+      "event": "MANAGED_REPORT_DIAGNOSTIC",
+      "event_uid": "3ccb28ea-21ca-483a-a217-f89a6cdd8978",
+      "http_status": null,
+      "id": 13100,
+      "operation": "advance",
+      "project": "project-05578ecb1c17",
+      "reason": "PARTIAL_REPORT",
+      "related_attempt": "763cdd14-4241-472f-ac84-39c0b8495802",
+      "stage": "inventory"
+    }
+  ],
+  "missing_event_ids": [],
+  "schema": "cbm-diagnostic-episode/1"
+}

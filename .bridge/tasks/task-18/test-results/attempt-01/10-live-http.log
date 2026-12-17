@@ -1,0 +1,10 @@
+TEMP_ROOT=<external-temp-root>
+PYTHON=D:\Programming\lessons\Codex\lesson08-test-runtime\.venv\Scripts\python.exe
+SERVER_PID=22496
+SERVER_BIND=127.0.0.1:<ephemeral-loopback-port>
+PASS health stage=5 external_calls=false; settings key_state=absent; schedule=200; prompt text available
+PASS isolated empty dialogs; explicit create/list/get; empty turns; total_rub=0; reservation=null
+PASS private APIs/files 404: {"/api/reservations":404,"/.bridge/project_context.json":404,"/api/mcp":404,"/data/restaurant.sqlite3":404}
+PASS UI assets match local SHA-256 and no-store: /=200 no-store sha256=536DDE4D87FD6606908C4994EA48FF923215FA54AA28D8D60AEE16B19B50C0ED; /styles.css=200 no-store sha256=36ACD5717A39C9C7B0A49C58E12BDA6A7B0BFA8B8DBBC9F88FF1393F47B46077; /app.js=200 no-store sha256=823E2728B8F41502C68A7B4193FB0636EEAAE2A51FAA9827D6E56A421B2348CD
+No credentials or provider requests; no valid turn submitted
+SERVER_LEFT_RUNNING_FOR_SEPARATE_BROWSER_AVAILABILITY_CHECK

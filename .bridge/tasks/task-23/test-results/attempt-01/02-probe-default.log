@@ -1,0 +1,8 @@
+CASE=02-probe-default.log MODE=normal sandbox TEMP_ROOT=TEST_ROOT
+ISOLATED=True
+RUNNER Python 3.14.10, deadline 120s
+PROBE: before asyncio.run
+PROBE: event loop entered
+PROBE: task scheduling completed
+PROBE: asyncio.run returned
+EXIT=0

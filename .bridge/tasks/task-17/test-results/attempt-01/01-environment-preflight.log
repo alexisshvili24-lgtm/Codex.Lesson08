@@ -1,0 +1,15 @@
+TEMP_ROOT=<external-temp-root>
+PYTHON=D:\Programming\lessons\Codex\lesson08-test-runtime\.venv\Scripts\python.exe
+COMMAND=--version
+Python 3.14.10
+EXIT_CODE=0
+COMMAND=runtime pins/imports and configured path isolation
+SQLite: 3.50.4
+Direct: {'fastapi': '0.165.1', 'uvicorn': '0.55.0', 'tzdata': '2026.6', 'mcp': '1.30.0', 'cryptography': '51.0.1', 'httpx': '0.29.0'}
+Transitive: {'anyio': '4.16.0', 'pydantic': '2.14.4', 'starlette': '1.10.0', 'opentelemetry-api': '1.46.1'}
+ISOLATED=PASS
+EXIT_CODE=0
+COMMAND=pip check
+No broken requirements found.
+EXIT_CODE=0
+No dependency changes; no install performed

@@ -1,0 +1,19 @@
+PYTHON=D:\Programming\lessons\Codex\lesson08-test-runtime\.venv\Scripts\python.exe
+TEMP_ROOT=D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\.cbm-test-temp-task16-7a2c1f09
+COMMAND=python -B tests/run_suite.py --probe --timeout 20
+EXIT_CODE=0
+RUNNER Python 3.14.10, deadline 20s
+PROBE: before asyncio.run
+PROBE: event loop entered
+PROBE: task scheduling completed
+PROBE: asyncio.run returned
+HEAD_AFTER=7c4de884055f59473bbacaa518ce1a553cf8ab62
+STATUS_AFTER_BLOCK:
+?? .bridge/tasks/task-16/test-results/attempt-01/01-environment-preflight.log
+?? .bridge/tasks/task-16/test-results/attempt-01/02-llm-probe-tests.log
+?? .bridge/tasks/task-16/test-results/attempt-01/03-full-runner.log
+?? .bridge/tasks/task-16/test-results/attempt-01/04-unittest-discovery.log
+WORKTREE_DIFF:
+NONE
+CACHED_DIFF:
+NONE

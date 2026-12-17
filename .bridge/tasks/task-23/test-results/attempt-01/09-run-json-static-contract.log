@@ -1,0 +1,18 @@
+MODE=normal sandbox; ISOLATED=True
+RUNNER Python 3.14.10, deadline 90s
+RUNNER: loading tests
+RUNNER: discovered 1 cases
+TIMING_START test_static_ui.StaticContract.test_offline_ui_fixture_contract
+test_offline_ui_fixture_contract (test_static_ui.StaticContract.test_offline_ui_fixture_contract) ... ok
+TIMING_END test_static_ui.StaticContract.test_offline_ui_fixture_contract seconds=0.011
+
+----------------------------------------------------------------------
+Ran 1 test in 0.011s
+
+OK
+EXIT_CODE=0
+MANUAL_PARSE=PASS
+schema_version=1; task=23; branch=bridge/task-23; worktree=task-23
+launch.working_directory=.; backend/__main__.py exists
+launch args are python -B -m backend; readiness and browser URLs are loopback only; no secrets, explicit PID, shell chaining, or external action
+launch and stop objects match task-22

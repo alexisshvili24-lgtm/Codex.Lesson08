@@ -1,0 +1,20 @@
+HEAD=7510718e41da91930ac337e60b2f1f2f5f6b6add; EXPECTED=7510718e41da91930ac337e60b2f1f2f5f6b6add; MATCH=True
+ANCESTOR 0f2e95ad416f1c90e9c6f0d34c34bb7e57fa2473 EXIT_CODE=0
+ANCESTOR dbf32ef977493a74c444c6f914c8aa30e8863e76 EXIT_CODE=0
+ANCESTOR efb71c8105f5148bf1ea6a8d7f848cf61fbf3a9c EXIT_CODE=0
+RUN_JSON_CONTRACT=True task=17 branch=bridge/task-17 worktree=task-17 launch_equal_task16=True stop_equal_task16=True
+PROTECTED_DIFF_COUNT=0; EMPTY=True
+STATUS before final report:
+?? .bridge/tasks/task-17/test-results/attempt-01/01-environment-preflight.log
+?? .bridge/tasks/task-17/test-results/attempt-01/02-runner-probe.log
+?? .bridge/tasks/task-17/test-results/attempt-01/03-target-dialog-agent.log
+?? .bridge/tasks/task-17/test-results/attempt-01/04-target-static-ui.log
+?? .bridge/tasks/task-17/test-results/attempt-01/05-full-runner.log
+?? .bridge/tasks/task-17/test-results/attempt-01/06-node-ui-tests.log
+?? .bridge/tasks/task-17/test-results/attempt-01/07-isolated-rerun-environment.log
+?? .bridge/tasks/task-17/test-results/attempt-01/08-unittest-discovery.log
+?? .bridge/tasks/task-17/test-results/attempt-01/08-unittest-discovery.stderr.log
+?? .bridge/tasks/task-17/test-results/attempt-01/08-unittest-discovery.stdout.log
+?? .bridge/tasks/task-17/test-results/attempt-01/09-live-http.log
+?? .bridge/tasks/task-17/test-results/attempt-01/10-git-run-contract.log
+DIFF_HEAD_COUNT=0; CACHED_COUNT=0

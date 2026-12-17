@@ -1,0 +1,14 @@
+TEMP_ROOT=C:\Users\KisaHome\AppData\Local\Packages\openai.codex_2p2nqsd0c76g0\AC\#!sandbox.{bc605294-e1f7-47d8-812f-9861010d9d58}\Temp\l21-browser-2fec82a3-98da-4869-ac5a-8c6723d06651
+FIXTURE=settings-ui-77a510ac-7c10-4e9a-bc6c-38412aaf8c12.html
+FIXTURE_EXIT=0
+FIXTURE_INSPECTION={"ContainsResult":true,"ContainsCSP":true,"ContainsScript":true,"FixtureBytes":80441}
+HTTP_LOCAL=200
+SERVER_PID=16168
+BROWSER_URL=http://127.0.0.1:65419/settings-ui-77a510ac-7c10-4e9a-bc6c-38412aaf8c12.html
+SERVER_STDOUT=C:\Users\KisaHome\AppData\Local\Packages\openai.codex_2p2nqsd0c76g0\AC\#!sandbox.{bc605294-e1f7-47d8-812f-9861010d9d58}\Temp\l21-browser-2fec82a3-98da-4869-ac5a-8c6723d06651\server.stdout.log
+SERVER_STDERR=C:\Users\KisaHome\AppData\Local\Packages\openai.codex_2p2nqsd0c76g0\AC\#!sandbox.{bc605294-e1f7-47d8-812f-9861010d9d58}\Temp\l21-browser-2fec82a3-98da-4869-ac5a-8c6723d06651\server.stderr.log
+--- BROWSER ATTEMPT ---
+Browser inventory: in-app isolated browser available; no browser executable or Playwright/Puppeteer package found in shell PATH/module resolution.
+Fixture server: TESTER loopback returned HTTP 200; isolated browser returned net::ERR_CONNECTION_REFUSED. A second attempt kept the same owned loopback server alive; isolated browser returned net::ERR_CONNECTION_TIMED_OUT.
+No system mouse/keyboard or desktop automation used. Fixture did not execute in a real browser; no screenshot or ui-regression-result evidence exists.
+--- END BROWSER ATTEMPT ---

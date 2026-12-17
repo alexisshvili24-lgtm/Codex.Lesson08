@@ -1,0 +1,29 @@
+PASS 01 health: stage 10; STT/TTS available; external calls false
+PASS 02 settings: absent key; TTS off; voice null (verified against key_state/models object)
+PASS 03 catalog: all voices marked voices_verified=false
+PASS 04-06 assets: /, /app.js, /styles.css SHA-256 matches; Cache-Control no-store
+PASS 07 UI markers: microphone inactive; speech controls present but hidden/disabled as applicable
+PASS 08 no external script or stylesheet references
+PASS 09 synthetic dialog created
+PASS 10 fresh dialog has no turns and total_rub=0
+PASS 11 TTS without fresh grant: 409 TTS_NOT_FRESH
+PASS 12 TTS rejects arbitrary client text: 422
+PASS 13 TTS rejects extra query: 422
+PASS 14 TTS rejects foreign Host: 403
+PASS 15 TTS rejects foreign Origin: 403
+PASS 16 valid synthetic RIFF STT without key: 409 KEY_MISSING (rechecked against an existing synthetic dialog)
+PASS 17 STT invalid MIME: 415
+PASS 18 STT empty container: 422
+PASS 19 STT malformed container: 422
+PASS 20 STT extra query: 422
+PASS 21 STT foreign Host: 403
+PASS 22 STT foreign Origin: 403
+PASS 23-27 private paths: 5/5 return 404
+PASS 28 audit request.body has exact keys mime, omitted, size_bytes; omitted=audio_bytes; size=12; MIME=audio/wav
+PASS 29 audit contains neither exact synthetic audio bytes nor their exact Base64
+PASS 30 no generated .wav/.mp3 files
+PASS 31 owned backend process stopped
+PASS 32 owned backend listener on 8768 released
+PASS cleanup confirmed: loopback ports 8768 and 8769 free after owned processes stopped
+
+Tester setup note: first assertion pass used incorrect JSON field assumptions and a nonexistent dialog ID. The observed 422/404 responses were fixture errors, not application failures. Read-only source inspection established the response contract; follow-up requests used the actual settings/dialog fields and an existing synthetic dialog. Follow-up logs record corrected PASS results. No app or test source was changed.

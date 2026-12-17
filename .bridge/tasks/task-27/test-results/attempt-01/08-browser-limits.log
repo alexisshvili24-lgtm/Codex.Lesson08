@@ -1,0 +1,3 @@
+Browser: isolated ChatGPT IAB navigation to the prepared fixture returned ERR_CONNECTION_REFUSED. The local host server had answered on its own loopback.
+The CUA browser surface exposes no viewport override for 1440/320; no separate isolated browser automation tool was available. Existing desktop Chrome/Firefox user profiles were not used.
+NOT_EXECUTED: responsive browser matrix, browser focus interaction, and browser JSONL view. No system input, microphone, user profile, network workaround, or dependency installation used.

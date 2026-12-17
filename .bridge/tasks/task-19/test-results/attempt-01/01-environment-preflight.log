@@ -1,0 +1,15 @@
+WORKTREE=D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\managed-task-19
+TEST_ROOT=<external-temp-root>
+PYTHON=D:\Programming\lessons\Codex\lesson08-test-runtime\.venv\Scripts\python.exe
+HEAD=082d02fc19287782c82125aba79f813d20ab6936
+TEMP_VARS=TEST_ROOT; PYTHONDONTWRITEBYTECODE=1
+Python 3.14.10
+VERSION_EXIT=0
+Interpreter D:\Programming\lessons\Codex\lesson08-test-runtime\.venv\Scripts\python.exe
+SQLite 3.50.4
+Direct {'fastapi': '0.165.1', 'uvicorn': '0.55.0', 'tzdata': '2026.6', 'mcp': '1.30.0', 'cryptography': '51.0.1', 'httpx': '0.29.0'}
+Transitive {'anyio': '4.16.0', 'pydantic': '2.14.4', 'starlette': '1.10.0', 'opentelemetry-api': '1.46.1'}
+ISOLATED [WindowsPath('D:/Programming/lessons/Codex/lesson08/.cbm-worktrees/.cbm-test-temp-task19-b02f445f-30d0-4b9f-8f02-6d690692ade4/restaurant.sqlite3'), WindowsPath('D:/Programming/lessons/Codex/lesson08/.cbm-worktrees/.cbm-test-temp-task19-b02f445f-30d0-4b9f-8f02-6d690692ade4/events.jsonl'), WindowsPath('D:/Programming/lessons/Codex/lesson08/.cbm-worktrees/.cbm-test-temp-task19-b02f445f-30d0-4b9f-8f02-6d690692ade4'), WindowsPath('D:/Programming/lessons/Codex/lesson08/.cbm-worktrees/.cbm-test-temp-task19-b02f445f-30d0-4b9f-8f02-6d690692ade4/pycache'), WindowsPath('D:/Programming/lessons/Codex/lesson08/.cbm-worktrees/.cbm-test-temp-task19-b02f445f-30d0-4b9f-8f02-6d690692ade4/pip-cache')]
+PREFLIGHT_EXIT=0
+No broken requirements found.
+PIP_CHECK_EXIT=0

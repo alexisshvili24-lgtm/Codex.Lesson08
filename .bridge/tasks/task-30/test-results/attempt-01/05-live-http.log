@@ -1,0 +1,32 @@
+PASS health stage 10; STT/TTS available; external calls false
+PASS settings absent key, TTS off, voice null
+PASS catalog voices explicitly unverified
+PASS asset hash/no-store /
+PASS asset hash/no-store /app.js
+PASS asset hash/no-store /styles.css
+PASS inactive microphone and play/stop controls
+PASS no external script or stylesheet
+PASS synthetic dialog created
+PASS dialog empty, zero cost
+PASS TTS requires fresh turn
+PASS TTS rejects arbitrary text
+PASS TTS rejects extra query
+PASS TTS rejects foreign Host
+PASS TTS rejects foreign Origin
+PASS valid RIFF STT without key returns KEY_MISSING
+PASS STT invalid MIME returns 415
+PASS STT empty container returns 422
+PASS STT malformed container returns 422
+PASS STT extra query returns 422
+PASS STT rejects foreign Host
+PASS STT rejects foreign Origin
+PASS private path 404 /logs/events.jsonl
+PASS private path 404 /data/restaurant.sqlite3
+PASS private path 404 /.git/config
+PASS private path 404 /docs/TZ.md
+PASS private path 404 /backend/main.py
+PASS STT audit request has exact metadata shape
+PASS no audio raw or Base64 bytes in audit
+PASS no generated audio files
+PASS own server stopped
+PASS loopback listener free

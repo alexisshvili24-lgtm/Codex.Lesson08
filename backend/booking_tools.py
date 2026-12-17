@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from .database import DatabaseError
 from .journal import JournalUnavailable
 from .schedule import ScheduleInputError, ensure_future, validate_interval, relative_weekday
-from .schema import INSERT_RESERVATION
+from .schema import INSERT_RESERVATION, EMPTY_DIALOG_SLOTS
 
 
 class ToolFailure(ValueError):
@@ -38,17 +38,23 @@ class AvailabilityArgs(DayArgs):
     end_hour: int = Field(ge=13, le=24)
 
 
-class CreateArgs(AvailabilityArgs):
-    name: str = Field(min_length=1, max_length=200)
+class ProposalArgs(AvailabilityArgs):
+    name: str | None = Field(min_length=1, max_length=200)
     table_id: Literal["table_2", "table_4", "table_10"]
 
     @field_validator("name")
     @classmethod
     def clean_name(cls, value):
+        if value is None:
+            return None
         value = value.strip()
         if not value or any(ord(c) < 32 or ord(c) == 127 for c in value):
             raise ValueError("Invalid name")
         return value
+
+
+class CreateArgs(ProposalArgs):
+    name: str = Field(min_length=1, max_length=200)
 
 
 class CancelArgs(NoArgs):
@@ -102,10 +108,11 @@ class WriteGrant:
     arguments_json: str
     expires_at: datetime
     reservation_id: int | None = None
+    proposal_id: str | None = None
 
     @classmethod
-    def confirmed_create(cls, context, arguments, expires_at):
-        return cls._from_action("create_reservation", context, arguments, expires_at)
+    def confirmed_create(cls, context, arguments, expires_at, proposal_id=None):
+        return cls._from_action("create_reservation", context, arguments, expires_at, proposal_id=proposal_id)
 
     @classmethod
     def explicit_cancel(cls, context, arguments, expires_at, reservation_id):
@@ -114,14 +121,14 @@ class WriteGrant:
         return cls._from_action("cancel_reservation", context, arguments, expires_at, reservation_id)
 
     @classmethod
-    def _from_action(cls, kind, context, arguments, expires_at, reservation_id=None):
+    def _from_action(cls, kind, context, arguments, expires_at, reservation_id=None, proposal_id=None):
         if not context.dialog_id or not context.operation_id:
             raise ValueError("Trusted operation and dialog required")
         if expires_at.tzinfo is None or expires_at.utcoffset() is None:
             raise ValueError("Timezone-aware expiry required")
         data = parse_args(kind, arguments).model_dump(mode="json")
         return cls(kind, context.operation_id, context.dialog_id,
-                   canonical(data), expires_at, reservation_id)
+                   canonical(data), expires_at, reservation_id, proposal_id)
 
 
 class BookingTools:
@@ -195,7 +202,21 @@ class BookingTools:
                     raise ToolFailure("DIALOG_NOT_FOUND", "Текущий диалог не найден.")
                 stamp = now.astimezone(self.db.config.zone).isoformat(timespec="seconds")
                 if tool == "create_reservation":
+                    if grant.proposal_id is not None:
+                        proposal = self.db.execute(conn, context,
+                            """SELECT arguments_json,day_reference,expires_at FROM booking_proposals
+                               WHERE dialog_id=? AND proposal_id=?""", (context.dialog_id,grant.proposal_id))
+                        # The trusted grant can supply a name for an unnamed offer.
+                        # Every other argument must match the persisted offer.
+                        unnamed_payload = canonical({**args.model_dump(mode="json"), "name": None})
+                        if (not proposal or proposal[0]["arguments_json"] not in (payload, unnamed_payload)
+                                or proposal[0]["day_reference"]!=now.astimezone(self.db.config.zone).date().isoformat()
+                                or datetime.fromisoformat(proposal[0]["expires_at"])!=grant.expires_at):
+                            raise ToolFailure("CONFIRMATION_CHANGED","Предложение изменилось или устарело; подтвердите новое.")
                     data = self._create(conn, context, args, now, stamp)
+                    if grant.proposal_id is not None:
+                        self.db.execute(conn,context,"DELETE FROM booking_proposals WHERE dialog_id=? AND proposal_id=?",
+                                        (context.dialog_id,grant.proposal_id))
                 else:
                     data = self._cancel(conn, context, args, grant.reservation_id, stamp)
                 self.db.execute(conn, context,
@@ -254,7 +275,14 @@ class BookingTools:
         if updated != [{"status": "cancelled"}]:
             raise DatabaseError("Не удалось подтвердить отмену.")
         self.db.execute(conn, context, "UPDATE dialogs SET updated_at=? WHERE id=?", (stamp, context.dialog_id))
-        # Persist only the booking's status here. The future dialog-state layer
-        # clears slots except name at stage 7; no fictional dialog state yet.
+        # Reset the trusted dialog context and any proposal in the very same
+        # transaction as the booking status and processed_operations record.
+        # This remains true if the final LLM answer or client delivery fails.
+        slots={**EMPTY_DIALOG_SLOTS,"name":row["name"]}
+        self.db.execute(conn,context,"""INSERT INTO dialog_context(dialog_id,slots_json,day_reference,availability_checked)
+            VALUES(?,?,NULL,0) ON CONFLICT(dialog_id) DO UPDATE SET
+            slots_json=excluded.slots_json,day_reference=NULL,availability_checked=0""",
+            (context.dialog_id,canonical(slots)))
+        self.db.execute(conn,context,"DELETE FROM booking_proposals WHERE dialog_id=?",(context.dialog_id,))
         row["status"] = "cancelled"
         return {"reservation_id": row.pop("id"), **row}

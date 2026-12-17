@@ -1,0 +1,95 @@
+{
+  "episode": {
+    "at": "2026-12-13T23:49:44.725862+00:00",
+    "episode_id": "3e500db3-a8ae-4cec-8b23-6f2c0eca73bc",
+    "facts": {
+      "actions_taken": [],
+      "actual": {
+        "diagnostic": null,
+        "findings": 2,
+        "last_confirmed_step": "TESTER_RESULT_VALIDATED"
+      },
+      "attempt_id": "97d3c94c-461c-4567-a4c0-d1d7adb6f7dd",
+      "cause": null,
+      "code": "PARTIAL_REPORT",
+      "component": "managed_git",
+      "consequences": [
+        "Доказательства неполны. Оценка не подтверждена."
+      ],
+      "continuation": "SAFE",
+      "delivery_id": null,
+      "dispatch_id": "285f7fa5-b6f6-48f3-8383-cf230bf175ad",
+      "expected": "PINNED_WORKTREE_AND_DECLARED_REPORTS",
+      "level": "WARN",
+      "objects": [
+        {
+          "diagnostic": "Изолированный IAB завершился ERR_CONNECTION_TIMED_OUT на loopback; Playwright/Puppeteer недоступны. Viewport/zoom/keyboard/focus не проверялись.",
+          "name": "Isolated browser matrix",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "Запрещено заданием для TESTER; реальные ключи и аудиоустройства не использовались.",
+          "name": "Real provider, paid synthesis and physical audio",
+          "status": "NOT_EXECUTED"
+        }
+      ],
+      "operation": "report_validation",
+      "pr": 30,
+      "project_id": "project-05578ecb1c17",
+      "recovery": "Сверить причины TESTER и решить, нужны ли проверки.",
+      "result_reliability": "INCOMPLETE",
+      "run_id": "8f885b1a-1aa8-4a02-9f25-9812fb51e963",
+      "symptom": "Не выполнялись перечисленные проверки."
+    },
+    "kind": "PROBLEM",
+    "links": [
+      "0bd88be6-5462-4e7f-9998-2595b3f1b3ff"
+    ],
+    "occurrence_id": "5ceb90d92e5bd6444b0b323527cdca1884dbd47a277992cf1476ac0a3bf20d9b",
+    "ordinal": 15,
+    "project_id": "project-05578ecb1c17"
+  },
+  "events": [
+    {
+      "at": "2026-12-13T23:49:44.725862+00:00",
+      "attempt": "144aacce50da4728b000996f6cd330d3",
+      "authorized": null,
+      "category": "WARNING",
+      "details": {
+        "bytes": 1104,
+        "component": "managed",
+        "data": {
+          "findings": [
+            {
+              "diagnostic": "Изолированный IAB завершился ERR_CONNECTION_TIMED_OUT на loopback; Playwright/Puppeteer недоступны. Viewport/zoom/keyboard/focus не проверялись.",
+              "name": "Isolated browser matrix",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "Запрещено заданием для TESTER; реальные ключи и аудиоустройства не использовались.",
+              "name": "Real provider, paid synthesis and physical audio",
+              "status": "NOT_EXECUTED"
+            }
+          ]
+        },
+        "level": "WARN",
+        "operation_id": "144aacce50da4728b000996f6cd330d3",
+        "schema": 1,
+        "sha256": "0e39964f9447dd17ff6245a91a108710ae2929313e339cae8e6285add436d51e",
+        "version": "V0.3"
+      },
+      "elapsed_ms": null,
+      "event": "MANAGED_REPORT_DIAGNOSTIC",
+      "event_uid": "0bd88be6-5462-4e7f-9998-2595b3f1b3ff",
+      "http_status": null,
+      "id": 15601,
+      "operation": "advance",
+      "project": "project-05578ecb1c17",
+      "reason": "PARTIAL_REPORT",
+      "related_attempt": "97d3c94c-461c-4567-a4c0-d1d7adb6f7dd",
+      "stage": "inventory"
+    }
+  ],
+  "missing_event_ids": [],
+  "schema": "cbm-diagnostic-episode/1"
+}

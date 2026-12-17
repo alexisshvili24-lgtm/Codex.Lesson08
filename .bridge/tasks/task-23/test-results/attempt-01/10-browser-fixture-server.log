@@ -1,0 +1,6 @@
+MODE=normal sandbox; fixture=existing builder
+HOST_HTTP_STATUS=200
+FIXTURE_LENGTH=80441
+IAB_RESULT=net::ERR_CONNECTION_REFUSED
+NO_PROXY_OR_TUNNEL_USED=TRUE
+SERVER_CLEANUP=No listener remained on the unique fixture port when checked; CIM access was unavailable, so no PID was selected or terminated

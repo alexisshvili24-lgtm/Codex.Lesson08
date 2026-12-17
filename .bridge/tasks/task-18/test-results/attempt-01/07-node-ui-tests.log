@@ -1,0 +1,24 @@
+COMMAND=python -B tests/build_settings_ui_fixture.py --output D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\.cbm-test-temp-task18-e3c884d1-6419-434c-a81c-23d4d416f54d\settings-ui.html
+Fixture prepared: html
+EXIT_CODE=0
+COMMAND=python -B tests/build_settings_ui_fixture.py --format dom-json --output D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\.cbm-test-temp-task18-e3c884d1-6419-434c-a81c-23d4d416f54d\settings-ui-dom.json
+Fixture prepared: dom-json
+EXIT_CODE=0
+NODE_VERSION=v24.22.3
+COMMAND=node tests/run_settings_ui_node.js <external-temp-root>\settings-ui-dom.json
+DOM MODEL ONLY (no browser/network)
+PASS: navigation and initial settings load
+PASS: key focus, mouse click and input events
+PASS: TTS draft is not reset by bubbled clicks
+PASS: pending and successful explicit check
+PASS: model save and explicit navigation
+PASS: error statuses preserve draft and do not invent success
+PASS: replace/delete/re-add and navigation clears typed key
+PASS: chat and schedule regressions
+PASS: paid probe explicit consent and live partial output
+PASS: global prompt save and reload without model call
+PASS: real dialog submit stream cost and isolation
+PASS: turn error and durable history, no automatic paid replay
+PASS: actual KEY_MISSING error: guidance, persisted history, no replay
+PASS: actual LLM_INVALID_KEY error: guidance, persisted history, no replay
+EXIT_CODE=0

@@ -1,22 +1,25 @@
 """Settings application service; provider-specific IO stays in adapters."""
+from dataclasses import replace
 from datetime import datetime
 from decimal import Decimal, localcontext
 import threading
+from uuid import uuid4
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .contracts import Cost
 from .polza import PolzaAdapter, ProviderError, money
 from .secret_store import EncryptedKeyStore, SecretUnavailable
+from .schema import TTS_VOICES
 
 STT = "ai-sage/gigaam-v3"
 LLM = "deepseek/deepseek-v4.1-flash"
-TTS = {"off":None, "flash":"google/gemini-3.8-flash-tts",
-       "lite":"google/gemini-3.8-flash-lite-tts", "mai":"microsoft/mai-voice-2-flash"}
+TTS = {"off":None, "mai":"microsoft/mai-voice-2-flash"}
 CATALOG = {"stt":[{"id":STT,"label":"GigaAM-v3","provider":"polza"}],
            "llm":[{"id":LLM,"label":"DeepSeek V4.1 Flash","provider":"polza"}],
-           "tts":[{"id":k,"model":v,"provider":"polza" if v else None,"voices":[]} for k,v in TTS.items()]}
+           "tts":[{"id":k,"model":v,"provider":"polza" if v else None,
+                   "voices":list(TTS_VOICES[k]),"voices_verified":bool(TTS_VOICES[k])} for k,v in TTS.items()]}
 
 
 class SettingsError(RuntimeError):
@@ -43,9 +46,15 @@ class KeyInput(EmptyInput):
 class ModelInput(EmptyInput):
     stt: Literal["ai-sage/gigaam-v3"]
     llm: Literal["deepseek/deepseek-v4.1-flash"]
-    tts: Literal["off","flash","lite","mai"]
-    # Real compatible voices are not invented at stage 4.
-    voice: None = None
+    tts: Literal["off","mai"]
+    # A null voice does not authorize synthesis.
+    voice: str | None = Field(default=None,max_length=80)
+
+    @model_validator(mode="after")
+    def validate_voice(self):
+        if self.voice is not None and self.voice not in TTS_VOICES[self.tts]:
+            raise ValueError("Invalid voice for selected model")
+        return self
 
 
 class SettingsService:
@@ -54,6 +63,8 @@ class SettingsService:
         self.vault=EncryptedKeyStore(secret_source)
         self.provider=PolzaAdapter(database.journal,provider_transport)
         self.lock=threading.RLock()
+        # A persisted value is historical until refreshed in this process.
+        self.key_usage_stale=True
 
     def _row(self, context, conn=None):
         sql="SELECT instance_id,key_id,key_cipher,stt,llm,tts,voice,key_usage_rub,checked_at FROM settings WHERE id=1"
@@ -80,15 +91,18 @@ class SettingsService:
                     state="configured"
                 except SecretUnavailable:
                     state="unavailable"
-            models={"stt":row["stt"],"llm":row["llm"],"tts":row["tts"],"voice":row["voice"]}
+            selection=row["tts"] if row["tts"] in TTS else "off"
+            models={"stt":row["stt"],"llm":row["llm"],"tts":selection,
+                    "voice":row["voice"] if selection!="off" else None}
             costs={}
-            for role,model in (("stt",row["stt"]),("llm",row["llm"]),("tts",TTS[row["tts"]])):
+            for role,model in (("stt",row["stt"]),("llm",row["llm"]),("tts",TTS[selection])):
                 costs[role]=self.totals(context,row["key_id"],role,model)
             return {"provider":"polza","key_state":state,"key_mask":"••••••••" if state!="absent" else None,
                     "key_usage_rub":row["key_usage_rub"] if state=="configured" else None,
                     "checked_at":row["checked_at"] if state=="configured" else None,
+                    "key_usage_stale":self.key_usage_stale or state!="configured",
                     "models":models,"catalog":CATALOG,"costs":costs,
-                    "model_calls_enabled":False}
+                    "model_calls_enabled":True}
 
     def save_key(self,context,value):
         with self.lock:
@@ -102,6 +116,8 @@ class SettingsService:
                     self.db.execute(conn,context,
                         "UPDATE settings SET key_id=?,key_cipher=?,key_usage_rub=NULL,checked_at=NULL WHERE id=1",
                         (identity,cipher))
+            self.key_usage_stale=True
+            self.refresh_usage(context,identity)
             return self.snapshot(context)
 
     def delete_key(self,context):
@@ -110,6 +126,7 @@ class SettingsService:
                 with self.db.transaction(conn,context):
                     self.db.execute(conn,context,
                         "UPDATE settings SET key_id=NULL,key_cipher=NULL,key_usage_rub=NULL,checked_at=NULL WHERE id=1")
+            self.key_usage_stale=True
             # No decrypted cache exists. Financial rows keep historical
             # opaque key IDs; encryption key stays in the OS vault.
             return self.snapshot(context)
@@ -118,29 +135,120 @@ class SettingsService:
         with self.lock:
             with self.db.connection(context) as conn:
                 with self.db.transaction(conn,context):
-                    self.db.execute(conn,context,"UPDATE settings SET stt=?,llm=?,tts=?,voice=NULL WHERE id=1",
-                                    (model.stt,model.llm,model.tts))
+                    self.db.execute(conn,context,"UPDATE settings SET stt=?,llm=?,tts=?,voice=? WHERE id=1",
+                                    (model.stt,model.llm,model.tts,model.voice))
+            return self.snapshot(context)
+
+    def _refresh_key(self,context,row):
+        # Caller holds lifecycle lock; network outside SQL transaction.
+        self.key_usage_stale=True
+        metadata_context=replace(context,call_id=uuid4().hex,attempt=1)
+        result=self.provider.check_key(metadata_context,self._secret(row))
+        with self.db.connection(context) as conn:
+            with self.db.transaction(conn,context):
+                self.db.execute(conn,context,"UPDATE settings SET key_usage_rub=?,checked_at=? WHERE id=1",
+                                (result["usage_rub"],self._stamp()))
+        self.key_usage_stale=False
+
+    def refresh_usage(self,context,identity=None):
+        """Best-effort metadata only; never retry or create usage_events."""
+        with self.lock:
+            row=self._row(context)
+            if row["key_cipher"] is None or (identity is not None and row["key_id"]!=identity):
+                return None
+            try:
+                self._refresh_key(context,row)
+            except (ProviderError,SecretUnavailable):
+                # Provider adapter audits failures. Preserve last confirmed
+                # total; a failed metadata read is not a failed generation.
+                self.key_usage_stale=True
+            row=self._row(context)
+            return {"key_usage_rub":row["key_usage_rub"],"checked_at":row["checked_at"],
+                    "key_usage_stale":self.key_usage_stale}
+
+    def refresh_snapshot(self,context):
+        with self.lock:
+            self.refresh_usage(context)
             return self.snapshot(context)
 
     def check_key(self,context):
-        # Serialize key lifecycle with checks; never hold SQL transaction
-        # during network IO. A concurrent delete/replace waits for this
-        # bounded call, not the other way round.
+        with self.lock:
+            self._refresh_key(context,self._row(context))
+            return self.snapshot(context)
+
+    def llm_identity(self,context):
+        """Return only the configured identity and model for a trusted call."""
         with self.lock:
             row=self._row(context)
-            value=self._secret(row)
-            try:
-                result=self.provider.check_key(context,value)
-            except ProviderError:
-                with self.db.connection(context) as conn:
-                    with self.db.transaction(conn,context):
-                        self.db.execute(conn,context,"UPDATE settings SET key_usage_rub=NULL,checked_at=NULL WHERE id=1")
-                raise
-            with self.db.connection(context) as conn:
-                with self.db.transaction(conn,context):
-                    self.db.execute(conn,context,"UPDATE settings SET key_usage_rub=?,checked_at=? WHERE id=1",
-                                    (result["usage_rub"],self._stamp()))
-            return self.snapshot(context)
+            self._secret(row)
+            return row["key_id"],row["llm"]
+
+    def llm_key(self,context,identity,model):
+        with self.lock:
+            row=self._row(context)
+            if row["key_id"]!=identity or row["llm"]!=model:
+                raise SettingsError("KEY_CHANGED","Ключ или модель изменились; дальнейший вызов остановлен.",409)
+            return self._secret(row)
+
+    def stt_identity(self,context):
+        with self.lock:
+            row=self._row(context)
+            self._secret(row)
+            return row["key_id"],row["stt"]
+
+    def stt_key(self,context,identity,model):
+        with self.lock:
+            row=self._row(context)
+            if row["key_id"]!=identity or row["stt"]!=model:
+                raise SettingsError("KEY_CHANGED","Ключ или модель изменились; распознавание остановлено.",409)
+            return self._secret(row)
+
+    def tts_selection(self,context):
+        # Off skips even key decryption. Internal adapter only.
+        identity,selection,_=self.tts_assignment(context)
+        return identity,selection
+
+    def tts_assignment(self,context):
+        with self.lock:
+            row=self._row(context)
+            if row["tts"] not in TTS:
+                return row["key_id"],"off",None
+            return row["key_id"],row["tts"],row["voice"]
+
+    def tts_key(self,context,identity,selection,voice=None):
+        with self.lock:
+            row=self._row(context)
+            if row["key_id"]!=identity or row["tts"]!=selection or (voice is not None and row["voice"]!=voice):
+                raise SettingsError("KEY_CHANGED","Ключ или модель изменились; синтез остановлен.",409)
+            return self._secret(row)
+
+    def finish_attempt(self,context,cost:Cost,status):
+        """Settle exactly the durable pending attempt; never double charge."""
+        if status not in {"ok","error","unknown"} or not context.call_id:
+            raise ValueError("Invalid attempt settlement")
+        data=cost.to_json()
+        if cost.cost_rub is not None:
+            money(cost.cost_rub)
+        fields=("status","cost_status","cost_rub","source","quantity","unit","tariff_reference")
+        values=(status,*(data[k] for k in fields[1:]))
+        with self.db.connection(context) as conn:
+            with self.db.transaction(conn,context):
+                rows=self.db.execute(conn,context,
+                    """SELECT status,cost_status,cost_rub,source,quantity,unit,tariff_reference
+                       FROM usage_events WHERE call_id=? AND operation_id=?""",(context.call_id,context.operation_id))
+                if not rows:
+                    raise ValueError("Unknown attempt")
+                row=rows[0]
+                if tuple(row.values())==values:
+                    return False
+                if row["status"]!="unknown" or row["source"]!="attempt_started":
+                    raise ValueError("Attempt already settled")
+                self.db.execute(conn,context,
+                    """UPDATE usage_events SET status=?,cost_status=?,cost_rub=?,source=?,quantity=?,unit=?,tariff_reference=?
+                       WHERE call_id=? AND operation_id=?""",(*values,context.call_id,context.operation_id))
+        with self.lock:
+            self.key_usage_stale=True
+        return True
 
     def record_usage(self,context,*,key_id,role,model,cost:Cost,status):
         # Internal future model adapter boundary; never exposed as HTTP.

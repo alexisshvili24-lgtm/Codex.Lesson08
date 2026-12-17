@@ -1,0 +1,16 @@
+TEST_ROOT=TEST_ROOT; MODE=normal sandbox
+COMMAND=python -B tests/run_suite.py --case test_mcp.MCPTests.test_database_unavailable_is_error_not_free_schedule --timings --timeout 90
+ISOLATED=True
+ISOLATION_EXIT=0
+RUNNER Python 3.14.10, deadline 90s
+RUNNER: loading tests
+RUNNER: discovered 1 cases
+TIMING_START test_mcp.MCPTests.test_database_unavailable_is_error_not_free_schedule
+test_database_unavailable_is_error_not_free_schedule (test_mcp.MCPTests.test_database_unavailable_is_error_not_free_schedule) ... ok
+TIMING_END test_mcp.MCPTests.test_database_unavailable_is_error_not_free_schedule seconds=1.018
+
+----------------------------------------------------------------------
+Ran 1 test in 1.018s
+
+OK
+EXIT=0 PROCESS_SECONDS=5.103

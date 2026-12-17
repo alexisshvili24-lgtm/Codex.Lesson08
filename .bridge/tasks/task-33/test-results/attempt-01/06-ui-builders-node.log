@@ -1,0 +1,36 @@
+Fixture prepared: html
+Fixture prepared: dom-json
+v24.24.0
+DOM MODEL ONLY (no browser/network)
+PASS: navigation and initial settings load
+PASS: key focus, mouse click and input events
+PASS: TTS draft is not reset by bubbled clicks
+PASS: pending and successful explicit check
+PASS: model save and explicit navigation
+PASS: error statuses preserve draft and do not invent success
+PASS: replace/delete/re-add and navigation clears typed key
+PASS: chat and schedule regressions
+PASS: paid probe explicit consent and live partial output
+PASS: global prompt save and reload without model call
+PASS: real dialog submit stream cost and isolation
+PASS: turn error and durable history, no automatic paid replay
+PASS: actual KEY_MISSING error: guidance, persisted history, no replay
+PASS: actual LLM_INVALID_KEY error: guidance, persisted history, no replay
+PASS: booking proposal ID, explicit confirmation and authoritative restored reservation
+PASS: cancelled booking status and cleared slots restored without cross-dialog leakage
+PASS: rebooking and cancellation committed despite final reply error
+PASS: journal read on expansion, literal JSON, paging and error
+PASS: late journal response cannot reappear after navigation
+PASS: voice session and explicit microphone, two editable fragments and one text turn
+PASS: send during recording waits for recognition, including empty draft
+PASS: send while STT pending preserves edits and waits exactly once
+PASS: STT error and mismatched response retain draft, cost and no automatic turn
+PASS: permission denial, unsupported format, empty/oversized capture and recorder error are local
+PASS: end session and navigation discard unsent capture and stale permission
+PASS: late STT after navigation or end cannot leak text or auto-send
+PASS: overlength combined transcript is not truncated or sent; pagehide releases capture
+PASS: TTS model candidate selection and off never synthesizes
+PASS: TTS text visible before speech, cost, mic lock and end release
+PASS: autoplay denial uses in-memory playback without another paid request
+PASS: TTS error and late response do not repeat or leak text/audio
+NODE_EXIT=0 HTML_BYTES=133354 JSON_BYTES=19936

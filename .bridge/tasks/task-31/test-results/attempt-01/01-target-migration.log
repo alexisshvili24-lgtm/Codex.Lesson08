@@ -1,0 +1,18 @@
+COMMAND: python -B tests/run_suite.py --case test_mcp.MigrationTests --timings --timeout 120
+ENV: ISOLATED=True; approved Python 3.14.10; fresh TEST_ROOT
+DURATION_SECONDS: 7,224
+EXIT_CODE: 0
+RUNNER Python 3.14.10, deadline 120s
+RUNNER: loading tests
+RUNNER: discovered 2 cases
+TIMING_START test_mcp.MigrationTests.test_failed_migration_rolls_back_without_reset
+test_failed_migration_rolls_back_without_reset (test_mcp.MigrationTests.test_failed_migration_rolls_back_without_reset) ... ok
+TIMING_END test_mcp.MigrationTests.test_failed_migration_rolls_back_without_reset seconds=0.936
+TIMING_START test_mcp.MigrationTests.test_v1_migration_preserves_rows_and_restart
+test_v1_migration_preserves_rows_and_restart (test_mcp.MigrationTests.test_v1_migration_preserves_rows_and_restart) ... ok
+TIMING_END test_mcp.MigrationTests.test_v1_migration_preserves_rows_and_restart seconds=2.465
+
+----------------------------------------------------------------------
+Ran 2 tests in 3.401s
+
+OK

@@ -1,0 +1,11 @@
+PASS health stage=7 external_calls=False
+PASS asset / status=200 cache=no-store, max-age=0 source_sha256=536dde4d87fd6606908c4994ea48ff923215fa54aa28d8d60aee16b19b50c0ed response_sha256=536dde4d87fd6606908c4994ea48ff923215fa54aa28d8d60aee16b19b50c0ed
+PASS asset /styles.css status=200 cache=no-store, max-age=0 source_sha256=36acd5717a39c9c7b0a49c58e12bda6a7b0bfa8b8dbbc9f88ff1393f47b46077 response_sha256=36acd5717a39c9c7b0a49c58e12bda6a7b0bfa8b8dbbc9f88ff1393f47b46077
+PASS asset /app.js status=200 cache=no-store, max-age=0 source_sha256=d578bb419c5a4432ba58b88ad311ef76d4c2f7f633097e79fa909861b225cdc0 response_sha256=d578bb419c5a4432ba58b88ad311ef76d4c2f7f633097e79fa909861b225cdc0
+PASS settings key_state=absent
+PASS list dialogs count=0
+PASS create empty dialog id=a39794cea1f845b1984491fad8a1b473 proposal=False reservation=False cancelled=False costs=0
+PASS get dialog id=a39794cea1f845b1984491fad8a1b473 reservation=False cancelled=False
+PASS prompt status=200 text_present=True
+PASS schedule status=200
+NOTE Browser also loaded live UI at 1440px and AX tree at 320px; heading says stage 5 while health says stage 7.

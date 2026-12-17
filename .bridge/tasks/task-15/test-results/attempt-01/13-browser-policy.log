@@ -1,0 +1,1 @@
+Offline fixture navigation attempt: file:///.../settings-ui.html in the isolated in-app browser. Browser URL policy rejected the file: protocol; allowed protocols were http: and https:. No alternate browser surface, indirect execution, or protocol workaround was attempted.

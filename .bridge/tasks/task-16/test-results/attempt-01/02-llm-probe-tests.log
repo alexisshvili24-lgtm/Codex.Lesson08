@@ -1,0 +1,36 @@
+PYTHON=D:\Programming\lessons\Codex\lesson08-test-runtime\.venv\Scripts\python.exe
+TEMP_ROOT=D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\.cbm-test-temp-task16-7a2c1f09
+COMMAND=python -B tests/run_suite.py --case test_llm_probe --timeout 240
+ELAPSED_SECONDS=14.07
+EXIT_CODE=0
+RUNNER Python 3.14.10, deadline 240s
+RUNNER: loading tests
+RUNNER: discovered 16 cases
+test_explicit_consent_missing_key_and_origin (test_llm_probe.ProbeTests.test_explicit_consent_missing_key_and_origin) ... ok
+test_explicit_http_error_even_broken_body_never_retries (test_llm_probe.ProbeTests.test_explicit_http_error_even_broken_body_never_retries) ... ok
+test_final_http_audit_failure_does_not_emit_success (test_llm_probe.ProbeTests.test_final_http_audit_failure_does_not_emit_success) ... ok
+test_forbidden_write_tool_never_executed (test_llm_probe.ProbeTests.test_forbidden_write_tool_never_executed) ... ok
+test_invalid_json_does_not_retry_and_cost_is_preserved (test_llm_probe.ProbeTests.test_invalid_json_does_not_retry_and_cost_is_preserved) ... ok
+test_key_deleted_between_calls_stops_second_paid_step (test_llm_probe.ProbeTests.test_key_deleted_between_calls_stops_second_paid_step) ... ok
+test_missing_usage_is_unknown_not_free (test_llm_probe.ProbeTests.test_missing_usage_is_unknown_not_free) ... ok
+test_partial_text_forwarded_before_provider_finishes (test_llm_probe.ProbeTests.test_partial_text_forwarded_before_provider_finishes) ... ok
+test_prefix_and_exact_decimal_contract (test_llm_probe.ProbeTests.test_prefix_and_exact_decimal_contract) ... ok
+test_real_mcp_streaming_json_and_exact_costs (test_llm_probe.ProbeTests.test_real_mcp_streaming_json_and_exact_costs) ... ok
+test_replay_does_not_charge_again (test_llm_probe.ProbeTests.test_replay_does_not_charge_again) ... ok
+test_second_transport_failure_stops (test_llm_probe.ProbeTests.test_second_transport_failure_stops) ... ok
+test_secret_reflection_in_provider_metadata_is_not_returned (test_llm_probe.ProbeTests.test_secret_reflection_in_provider_metadata_is_not_returned) ... ok
+test_single_chunk_does_not_prove_progressive_text (test_llm_probe.ProbeTests.test_single_chunk_does_not_prove_progressive_text) ... ok
+test_task15_launch_and_fixed_endpoint_contract (test_llm_probe.ProbeTests.test_task15_launch_and_fixed_endpoint_contract) ... ok
+test_transport_retry_is_one_separate_unknown_attempt (test_llm_probe.ProbeTests.test_transport_retry_is_one_separate_unknown_attempt) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 9.688s
+
+OK
+HEAD_AFTER=7c4de884055f59473bbacaa518ce1a553cf8ab62
+STATUS_AFTER_BLOCK:
+?? .bridge/tasks/task-16/test-results/attempt-01/01-environment-preflight.log
+WORKTREE_DIFF:
+NONE
+CACHED_DIFF:
+NONE

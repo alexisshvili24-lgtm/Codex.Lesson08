@@ -1,0 +1,53 @@
+HEAD=a2f907ee25cb81e13792f35f561d3184014129f8; EXPECTED=a2f907ee25cb81e13792f35f561d3184014129f8; MATCH=True
+ANCESTOR 0f2e95ad416f1c90e9c6f0d34c34bb7e57fa2473 EXIT_CODE=0
+ANCESTOR 27ff5320aadefd7f2a2e8c81d9560c2e2ca1f01c EXIT_CODE=0
+ANCESTOR dbf32ef977493a74c444c6f914c8aa30e8863e76 EXIT_CODE=0
+RUN_JSON_CONTRACT=True task=18 branch=bridge/task-18 worktree=task-18 launch_equal_task17=True stop_equal_task17=True
+DIFF_FROM_TASK17_COUNT=9
+CHANGED=.bridge/project_memory.md
+CHANGED=.bridge/tasks/task-18/run.json
+CHANGED=.bridge/tasks/task-18/task.md
+CHANGED=app.js
+CHANGED=docs/CHAT.md
+CHANGED=docs/PLAN.md
+CHANGED=tests/settings_ui_fixture.js
+CHANGED=tests/test_dialog_agent.py
+CHANGED=tests/test_task4_contract.py
+DIFF_MATCH_EXPECTED=True
+PROTECTED_DIFF_COUNT=0; EMPTY=True
+STATUS before final report:
+?? .bridge/tasks/task-18/test-results/attempt-01/01-environment-preflight.log
+?? .bridge/tasks/task-18/test-results/attempt-01/02-runner-probe.log
+?? .bridge/tasks/task-18/test-results/attempt-01/03-task4-contract.log
+?? .bridge/tasks/task-18/test-results/attempt-01/04-invalid-key-real-turn.log
+?? .bridge/tasks/task-18/test-results/attempt-01/05-static-ui.log
+?? .bridge/tasks/task-18/test-results/attempt-01/06-full-runner.log
+?? .bridge/tasks/task-18/test-results/attempt-01/06-full-runner.stderr.log
+?? .bridge/tasks/task-18/test-results/attempt-01/06-full-runner.stdout.log
+?? .bridge/tasks/task-18/test-results/attempt-01/07-node-ui-tests.log
+?? .bridge/tasks/task-18/test-results/attempt-01/08-ui-negative-control.log
+?? .bridge/tasks/task-18/test-results/attempt-01/09-unittest-discovery.log
+?? .bridge/tasks/task-18/test-results/attempt-01/09-unittest-discovery.stderr.log
+?? .bridge/tasks/task-18/test-results/attempt-01/09-unittest-discovery.stdout.log
+?? .bridge/tasks/task-18/test-results/attempt-01/10-live-http.log
+?? .bridge/tasks/task-18/test-results/attempt-01/11-browser-attempt.log
+DIFF_HEAD_COUNT=0; CACHED_COUNT=0
+STATUS after result report:
+?? .bridge/tasks/task-18/result.md
+?? .bridge/tasks/task-18/test-results/attempt-01/01-environment-preflight.log
+?? .bridge/tasks/task-18/test-results/attempt-01/02-runner-probe.log
+?? .bridge/tasks/task-18/test-results/attempt-01/03-task4-contract.log
+?? .bridge/tasks/task-18/test-results/attempt-01/04-invalid-key-real-turn.log
+?? .bridge/tasks/task-18/test-results/attempt-01/05-static-ui.log
+?? .bridge/tasks/task-18/test-results/attempt-01/06-full-runner.log
+?? .bridge/tasks/task-18/test-results/attempt-01/06-full-runner.stderr.log
+?? .bridge/tasks/task-18/test-results/attempt-01/06-full-runner.stdout.log
+?? .bridge/tasks/task-18/test-results/attempt-01/07-node-ui-tests.log
+?? .bridge/tasks/task-18/test-results/attempt-01/08-ui-negative-control.log
+?? .bridge/tasks/task-18/test-results/attempt-01/09-unittest-discovery.log
+?? .bridge/tasks/task-18/test-results/attempt-01/09-unittest-discovery.stderr.log
+?? .bridge/tasks/task-18/test-results/attempt-01/09-unittest-discovery.stdout.log
+?? .bridge/tasks/task-18/test-results/attempt-01/10-live-http.log
+?? .bridge/tasks/task-18/test-results/attempt-01/11-browser-attempt.log
+?? .bridge/tasks/task-18/test-results/attempt-01/12-git-run-contract.log
+TRACKED_DIFF_COUNT=0; CACHED_DIFF_COUNT=0

@@ -1,0 +1,10 @@
+TEST_ROOT=TEST_ROOT; MODE=normal sandbox
+COMMAND=python -B tests/run_suite.py --probe --timeout 20
+ISOLATION_EXIT=0
+ISOLATED=True
+RUNNER Python 3.14.10, deadline 20s
+PROBE: before asyncio.run
+PROBE: event loop entered
+PROBE: task scheduling completed
+PROBE: asyncio.run returned
+EXIT=0 PROCESS_SECONDS=0.914

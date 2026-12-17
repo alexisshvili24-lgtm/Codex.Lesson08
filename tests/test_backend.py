@@ -227,7 +227,8 @@ class APITests(unittest.TestCase):
             status, hdr, raw = await request(self.app, "/api/health")
             self.assertEqual(status, 200)
             result = json.loads(raw)
-            self.assertEqual(result["data"]["stage"], 4)
+            self.assertEqual(result["data"]["stage"], 10)
+            self.assertTrue(result["data"]["tts_api_available"])
             self.assertEqual(hdr[b"x-operation-id"].decode(), result["operation_id"])
             status, _, raw = await request(self.app, "/api/diagnostics/check", "POST",
                                            '{"message":"Привет"}'.encode(), [(b"content-type", b"application/json")])

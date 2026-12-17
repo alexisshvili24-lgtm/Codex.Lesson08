@@ -1,0 +1,125 @@
+{
+  "episode": {
+    "at": "2026-12-14T06:06:28.879660+00:00",
+    "episode_id": "b05f2ce0-1963-442c-92fc-6fa24f19244d",
+    "facts": {
+      "actions_taken": [],
+      "actual": {
+        "diagnostic": null,
+        "findings": 5,
+        "last_confirmed_step": "TESTER_RESULT_VALIDATED"
+      },
+      "attempt_id": "ec21d911-18ea-4697-8e69-a345726d8986",
+      "cause": null,
+      "code": "PARTIAL_REPORT",
+      "component": "managed_git",
+      "consequences": [
+        "Доказательства неполны. Оценка не подтверждена."
+      ],
+      "continuation": "SAFE",
+      "delivery_id": null,
+      "dispatch_id": "39e67c36-1d38-4a7c-8994-b78de4c291b6",
+      "expected": "PINNED_WORKTREE_AND_DECLARED_REPORTS",
+      "level": "WARN",
+      "objects": [
+        {
+          "diagnostic": "Required loopback port 127.0.0.1:8768 was already listening before the isolated server launch; no request was sent to the existing service.",
+          "name": "LiveJournalPaginationAndExport",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "Requires a separate isolated live instance on the configured port, which was occupied.",
+          "name": "LiveCorruptJournalResponse",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "These HTTP checks require the isolated server on configured port 8768, which was occupied.",
+          "name": "LiveHealthAssetsAndNoKeyBoundaries",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "No isolated Task 33 server instance was available for interactive browser checks; the existing service was left untouched.",
+          "name": "RealBrowserJournalUIAndDownload",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "Real providers/devices and owner acceptance were outside this automated attempt; no external calls were made.",
+          "name": "OwnerAndRealProviderAcceptance",
+          "status": "NOT_EXECUTED"
+        }
+      ],
+      "operation": "report_validation",
+      "pr": 33,
+      "project_id": "project-05578ecb1c17",
+      "recovery": "Сверить причины TESTER и решить, нужны ли проверки.",
+      "result_reliability": "INCOMPLETE",
+      "run_id": "b5d3f7a6-f5fe-4f46-8d00-9d8ee4be310d",
+      "symptom": "Не выполнялись перечисленные проверки."
+    },
+    "kind": "PROBLEM",
+    "links": [
+      "56cb5893-c483-4433-bb9c-b4c7f04c0ea3"
+    ],
+    "occurrence_id": "599ceccde32a274b04371e4de19a0735fe3526fa82041ad44446a86adfdfc8ae",
+    "ordinal": 18,
+    "project_id": "project-05578ecb1c17"
+  },
+  "events": [
+    {
+      "at": "2026-12-14T06:06:28.879660+00:00",
+      "attempt": "5c34116afebf40efbd9bf6aecf219aa5",
+      "authorized": null,
+      "category": "WARNING",
+      "details": {
+        "bytes": 1095,
+        "component": "managed",
+        "data": {
+          "findings": [
+            {
+              "diagnostic": "Required loopback port 127.0.0.1:8768 was already listening before the isolated server launch; no request was sent to the existing service.",
+              "name": "LiveJournalPaginationAndExport",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "Requires a separate isolated live instance on the configured port, which was occupied.",
+              "name": "LiveCorruptJournalResponse",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "These HTTP checks require the isolated server on configured port 8768, which was occupied.",
+              "name": "LiveHealthAssetsAndNoKeyBoundaries",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "No isolated Task 33 server instance was available for interactive browser checks; the existing service was left untouched.",
+              "name": "RealBrowserJournalUIAndDownload",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "Real providers/devices and owner acceptance were outside this automated attempt; no external calls were made.",
+              "name": "OwnerAndRealProviderAcceptance",
+              "status": "NOT_EXECUTED"
+            }
+          ]
+        },
+        "level": "WARN",
+        "operation_id": "5c34116afebf40efbd9bf6aecf219aa5",
+        "schema": 1,
+        "sha256": "4915f5e1ec07bd091046801f61680c2afe02da51954bff468048b41e25eb4617",
+        "version": "V0.3"
+      },
+      "elapsed_ms": null,
+      "event": "MANAGED_REPORT_DIAGNOSTIC",
+      "event_uid": "56cb5893-c483-4433-bb9c-b4c7f04c0ea3",
+      "http_status": null,
+      "id": 19511,
+      "operation": "advance",
+      "project": "project-05578ecb1c17",
+      "reason": "PARTIAL_REPORT",
+      "related_attempt": "ec21d911-18ea-4697-8e69-a345726d8986",
+      "stage": "inventory"
+    }
+  ],
+  "missing_event_ids": [],
+  "schema": "cbm-diagnostic-episode/1"
+}

@@ -1,0 +1,2 @@
+Isolated browser availability
+Current browser inventory exposes ChatGPT IAB (no open tabs) and Codex MCP Apps only. The available CUA browser API documents navigation and observation but no viewport/zoom controls required for the 1440/320 and 200% matrix. Task-27's recorded local fixture attempt in IAB ended in ERR_CONNECTION_REFUSED. No user Chrome/Firefox profile, system input, camera, or microphone was used. No new browser fixture attempt was made.

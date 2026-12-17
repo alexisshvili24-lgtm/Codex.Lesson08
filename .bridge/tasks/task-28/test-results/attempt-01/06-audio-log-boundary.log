@@ -1,0 +1,6 @@
+Live HTTP audit metadata verification
+Two no-key synthetic audio POSTs (valid 16-byte RIFF header and malformed text) were observed in the isolated event log.
+Each audio request stores only request.body keys: omitted, size_bytes, mime; omitted=audio_bytes and size_bytes is present.
+Raw RIFF marker: absent. Malformed synthetic audio text: absent. Matching Base64 payload: absent.
+Earlier corrected live run: no audio media files; no-key STT returned 409 KEY_MISSING; dialog turns=0, cost=0; server process owned by this attempt stopped and loopback port 8768 free.
+No external provider call or real microphone/audio was used.

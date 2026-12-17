@@ -1,0 +1,4 @@
+COMMAND=30 synthetic write/flush/fsync operations, 256 bytes each
+TEMP_ROOT=TEST_ROOT; MODE=normal sandbox; process_limit_seconds=30
+FSYNC samples=30 median_ms=3.132 max_ms=5.853 total_ms=101.130
+EXIT=0 PROCESS_SECONDS=0.513

@@ -1,0 +1,95 @@
+{
+  "episode": {
+    "at": "2026-12-17T05:40:37.870379+00:00",
+    "episode_id": "e5e6044e-8dce-4dac-b123-79c7cc4d2646",
+    "facts": {
+      "actions_taken": [],
+      "actual": {
+        "diagnostic": null,
+        "findings": 2,
+        "last_confirmed_step": "TESTER_RESULT_VALIDATED"
+      },
+      "attempt_id": "d150badf-9390-4aa5-9d46-b908c4226de0",
+      "cause": null,
+      "code": "PARTIAL_REPORT",
+      "component": "managed_git",
+      "consequences": [
+        "Доказательства неполны. Оценка не подтверждена."
+      ],
+      "continuation": "SAFE",
+      "delivery_id": null,
+      "dispatch_id": "6a0d51e5-996b-41db-8964-ee56d1361c89",
+      "expected": "PINNED_WORKTREE_AND_DECLARED_REPORTS",
+      "level": "WARN",
+      "objects": [
+        {
+          "diagnostic": "Separate Node run not assigned with unchanged UI.",
+          "name": "Separate UI regression",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "Real browser, Polza and voice remain owner acceptance; synthetic transport only.",
+          "name": "Owner acceptance",
+          "status": "NOT_EXECUTED"
+        }
+      ],
+      "operation": "report_validation",
+      "pr": 46,
+      "project_id": "project-05578ecb1c17",
+      "recovery": "Сверить причины TESTER и решить, нужны ли проверки.",
+      "result_reliability": "INCOMPLETE",
+      "run_id": "d9fdf7fb-7e10-4cc4-b8c0-1cbf7e8fc965",
+      "symptom": "Не выполнялись перечисленные проверки."
+    },
+    "kind": "PROBLEM",
+    "links": [
+      "70e870b5-72ae-4e00-bdfd-60e2832d1b09"
+    ],
+    "occurrence_id": "9a2f62355ac0ceb51e4ba9fa59bc62c00aa1a557e8aa7da229023fe7f3248f7f",
+    "ordinal": 55,
+    "project_id": "project-05578ecb1c17"
+  },
+  "events": [
+    {
+      "at": "2026-12-17T05:40:37.870379+00:00",
+      "attempt": "4f5303b6e6e74879b01fda6ea0be9ff3",
+      "authorized": null,
+      "category": "WARNING",
+      "details": {
+        "bytes": 409,
+        "component": "managed",
+        "data": {
+          "findings": [
+            {
+              "diagnostic": "Separate Node run not assigned with unchanged UI.",
+              "name": "Separate UI regression",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "Real browser, Polza and voice remain owner acceptance; synthetic transport only.",
+              "name": "Owner acceptance",
+              "status": "NOT_EXECUTED"
+            }
+          ]
+        },
+        "level": "WARN",
+        "operation_id": "4f5303b6e6e74879b01fda6ea0be9ff3",
+        "schema": 1,
+        "sha256": "83c65c5fa8d9c8533890a752ad3c9161bb029fb59d79421c26188e23194fa533",
+        "version": "V0.3"
+      },
+      "elapsed_ms": null,
+      "event": "MANAGED_REPORT_DIAGNOSTIC",
+      "event_uid": "70e870b5-72ae-4e00-bdfd-60e2832d1b09",
+      "http_status": null,
+      "id": 62475,
+      "operation": "advance",
+      "project": "project-05578ecb1c17",
+      "reason": "PARTIAL_REPORT",
+      "related_attempt": "d150badf-9390-4aa5-9d46-b908c4226de0",
+      "stage": "inventory"
+    }
+  ],
+  "missing_event_ids": [],
+  "schema": "cbm-diagnostic-episode/1"
+}

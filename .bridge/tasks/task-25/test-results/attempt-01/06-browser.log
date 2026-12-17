@@ -1,0 +1,3 @@
+Isolated in-app browser check: NOT_EXECUTED.
+Attempted to open the generated local UI fixture from the isolated browser at http://127.0.0.1:8768/stage8-ui.html.
+The browser returned net::ERR_CONNECTION_TIMED_OUT. No alternate transport or network workaround was used.

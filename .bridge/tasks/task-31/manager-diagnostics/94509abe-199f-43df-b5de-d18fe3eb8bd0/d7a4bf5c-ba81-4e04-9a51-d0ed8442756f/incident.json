@@ -1,0 +1,95 @@
+{
+  "episode": {
+    "at": "2026-12-14T00:33:25.201819+00:00",
+    "episode_id": "d7a4bf5c-ba81-4e04-9a51-d0ed8442756f",
+    "facts": {
+      "actions_taken": [],
+      "actual": {
+        "diagnostic": null,
+        "findings": 2,
+        "last_confirmed_step": "TESTER_RESULT_VALIDATED"
+      },
+      "attempt_id": "94509abe-199f-43df-b5de-d18fe3eb8bd0",
+      "cause": null,
+      "code": "PARTIAL_REPORT",
+      "component": "managed_git",
+      "consequences": [
+        "Доказательства неполны. Оценка не подтверждена."
+      ],
+      "continuation": "SAFE",
+      "delivery_id": null,
+      "dispatch_id": "e4f06574-3465-489e-b095-7a8dd19b8874",
+      "expected": "PINNED_WORKTREE_AND_DECLARED_REPORTS",
+      "level": "WARN",
+      "objects": [
+        {
+          "diagnostic": "The isolated in-app browser returned net::ERR_CONNECTION_TIMED_OUT opening the fresh loopback fixture server; no static substitute was used.",
+          "name": "Isolated browser scenarios",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "Stage 11 checks are outside this attempt; no provider requests, costs, microphone, or audio devices were used.",
+          "name": "Live providers and physical audio devices",
+          "status": "NOT_EXECUTED"
+        }
+      ],
+      "operation": "report_validation",
+      "pr": 31,
+      "project_id": "project-05578ecb1c17",
+      "recovery": "Сверить причины TESTER и решить, нужны ли проверки.",
+      "result_reliability": "INCOMPLETE",
+      "run_id": "2426fa64-3170-4318-ba72-ecafc2d74309",
+      "symptom": "Не выполнялись перечисленные проверки."
+    },
+    "kind": "PROBLEM",
+    "links": [
+      "113f6840-4f8e-4406-a32c-a397d04cb519"
+    ],
+    "occurrence_id": "6974f564ec9871761ba4254f34cf9be416820d4b00e88e50d94f660ce0ee8862",
+    "ordinal": 16,
+    "project_id": "project-05578ecb1c17"
+  },
+  "events": [
+    {
+      "at": "2026-12-14T00:33:25.201819+00:00",
+      "attempt": "1d230cc9346246babf46fa7035ec349e",
+      "authorized": null,
+      "category": "WARNING",
+      "details": {
+        "bytes": 559,
+        "component": "managed",
+        "data": {
+          "findings": [
+            {
+              "diagnostic": "The isolated in-app browser returned net::ERR_CONNECTION_TIMED_OUT opening the fresh loopback fixture server; no static substitute was used.",
+              "name": "Isolated browser scenarios",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "Stage 11 checks are outside this attempt; no provider requests, costs, microphone, or audio devices were used.",
+              "name": "Live providers and physical audio devices",
+              "status": "NOT_EXECUTED"
+            }
+          ]
+        },
+        "level": "WARN",
+        "operation_id": "1d230cc9346246babf46fa7035ec349e",
+        "schema": 1,
+        "sha256": "5904613b1f2ff0eebe7ea68434bb40d5292da30d7cda540b0f1accde6e2ed10e",
+        "version": "V0.3"
+      },
+      "elapsed_ms": null,
+      "event": "MANAGED_REPORT_DIAGNOSTIC",
+      "event_uid": "113f6840-4f8e-4406-a32c-a397d04cb519",
+      "http_status": null,
+      "id": 16002,
+      "operation": "advance",
+      "project": "project-05578ecb1c17",
+      "reason": "PARTIAL_REPORT",
+      "related_attempt": "94509abe-199f-43df-b5de-d18fe3eb8bd0",
+      "stage": "inventory"
+    }
+  ],
+  "missing_event_ids": [],
+  "schema": "cbm-diagnostic-episode/1"
+}

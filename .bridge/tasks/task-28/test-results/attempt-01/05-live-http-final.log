@@ -1,0 +1,21 @@
+PASS health_stage9_stt_external_off — stage=9, stt=True, external=False
+PASS key_absent — key_state=absent
+PASS static_index.html — status=200; sha256_match=True; no_store=no-store, max-age=0
+PASS static_styles.css — status=200; sha256_match=True; no_store=no-store, max-age=0
+PASS static_app.js — status=200; sha256_match=True; no_store=no-store, max-age=0
+PASS ui_stage9_markup — stage 9, voice status, inactive mic, controls and no external script
+PASS journal_no_store — response cache-control
+PASS synthetic_dialog_created — one isolated dialog created
+PASS stt_missing_key_short_circuit — synthetic RIFF, status=409; error=KEY_MISSING
+PASS stt_invalid_mime_415 — status=415; error=UNSUPPORTED_MEDIA
+PASS stt_empty_422 — status=422; error=STT_SIZE
+PASS stt_invalid_422 — status=422; error=STT_AUDIO_INVALID
+PASS stt_extra_query_422 — status=422; error=INVALID_INPUT
+PASS foreign_host_rejected — status=403; error=HOST_REJECTED
+PASS foreign_origin_rejected — status=403; error=ORIGIN_REJECTED
+PASS dialog_empty_free — turns=0; cost=0
+PASS private_logs_events.jsonl — status=404
+PASS private_data_restaurant.sqlite3 — status=404
+FAIL event_log_metadata_only — omission_rows=7; payload_marker_present=True
+PASS no_audio_files_written — no audio media files
+PASS owned_server_stopped_port_free — listener free=True

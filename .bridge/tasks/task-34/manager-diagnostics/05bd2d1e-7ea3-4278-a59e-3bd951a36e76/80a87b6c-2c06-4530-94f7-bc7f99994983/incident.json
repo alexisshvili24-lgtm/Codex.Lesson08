@@ -1,0 +1,105 @@
+{
+  "episode": {
+    "at": "2026-12-14T07:19:54.342490+00:00",
+    "episode_id": "80a87b6c-2c06-4530-94f7-bc7f99994983",
+    "facts": {
+      "actions_taken": [],
+      "actual": {
+        "diagnostic": null,
+        "findings": 3,
+        "last_confirmed_step": "TESTER_RESULT_VALIDATED"
+      },
+      "attempt_id": "05bd2d1e-7ea3-4278-a59e-3bd951a36e76",
+      "cause": null,
+      "code": "PARTIAL_REPORT",
+      "component": "managed_git",
+      "consequences": [
+        "Доказательства неполны. Оценка не подтверждена."
+      ],
+      "continuation": "SAFE",
+      "delivery_id": null,
+      "dispatch_id": "ab63f959-9e2e-4d7b-bb98-8293c2b92bbd",
+      "expected": "PINNED_WORKTREE_AND_DECLARED_REPORTS",
+      "level": "WARN",
+      "objects": [
+        {
+          "diagnostic": "The isolated server did not pass its readiness request, so journal/export, health/assets, no-key STT/TTS, access-boundary, and corrupted-journal HTTP scenarios were not run. Task 32 server and port 8768 were untouched; see 06-live-http.log.",
+          "name": "Live HTTP regression scenarios",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "The isolated browser could not connect to its local test endpoint (ERR_CONNECTION_TIMED_OUT), and its fixture was unavailable; live browser assertions could not run.",
+          "name": "Real-browser journal/export, viewport, zoom, and keyboard scenarios",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "The task prohibits real provider/audio/paid calls; manual acceptance remains with the owner.",
+          "name": "Real provider and owner manual acceptance",
+          "status": "NOT_EXECUTED"
+        }
+      ],
+      "operation": "report_validation",
+      "pr": 34,
+      "project_id": "project-05578ecb1c17",
+      "recovery": "Сверить причины TESTER и решить, нужны ли проверки.",
+      "result_reliability": "INCOMPLETE",
+      "run_id": "5288e066-35aa-4cf2-a70d-3ea3314da440",
+      "symptom": "Не выполнялись перечисленные проверки."
+    },
+    "kind": "PROBLEM",
+    "links": [
+      "414ce985-93f8-4e02-8edd-562aa6d7ed3d"
+    ],
+    "occurrence_id": "cc19566dbe1b2b0138087a5dc0fa3d95b0a9e6a0165a7ce161b5a11e2825f688",
+    "ordinal": 19,
+    "project_id": "project-05578ecb1c17"
+  },
+  "events": [
+    {
+      "at": "2026-12-14T07:19:54.342490+00:00",
+      "attempt": "8bbe5cfd422b4a47bd803d552a7ad12d",
+      "authorized": null,
+      "category": "WARNING",
+      "details": {
+        "bytes": 929,
+        "component": "managed",
+        "data": {
+          "findings": [
+            {
+              "diagnostic": "The isolated server did not pass its readiness request, so journal/export, health/assets, no-key STT/TTS, access-boundary, and corrupted-journal HTTP scenarios were not run. Task 32 server and port 8768 were untouched; see 06-live-http.log.",
+              "name": "Live HTTP regression scenarios",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "The isolated browser could not connect to its local test endpoint (ERR_CONNECTION_TIMED_OUT), and its fixture was unavailable; live browser assertions could not run.",
+              "name": "Real-browser journal/export, viewport, zoom, and keyboard scenarios",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "The task prohibits real provider/audio/paid calls; manual acceptance remains with the owner.",
+              "name": "Real provider and owner manual acceptance",
+              "status": "NOT_EXECUTED"
+            }
+          ]
+        },
+        "level": "WARN",
+        "operation_id": "8bbe5cfd422b4a47bd803d552a7ad12d",
+        "schema": 1,
+        "sha256": "fa99b937e29dda451276720e59bb78604a8a2d31771e9a48218cf075c5ea798b",
+        "version": "V0.3"
+      },
+      "elapsed_ms": null,
+      "event": "MANAGED_REPORT_DIAGNOSTIC",
+      "event_uid": "414ce985-93f8-4e02-8edd-562aa6d7ed3d",
+      "http_status": null,
+      "id": 20205,
+      "operation": "advance",
+      "project": "project-05578ecb1c17",
+      "reason": "PARTIAL_REPORT",
+      "related_attempt": "05bd2d1e-7ea3-4278-a59e-3bd951a36e76",
+      "stage": "inventory"
+    }
+  ],
+  "missing_event_ids": [],
+  "schema": "cbm-diagnostic-episode/1"
+}

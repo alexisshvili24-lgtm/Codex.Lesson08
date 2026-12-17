@@ -1,0 +1,6 @@
+Selected port: 18768
+Harness result: owned_process_stopped PASS; owned_listener_released FAIL.
+Immediate bounded observations: connect_ex=0 at 0.001 s; connect_ex=10035 at 1.259, 2.514, 3.768, 5.029, 6.282, 7.534, 8.793, and 10.010 s.
+Read-only Get-NetTCPConnection query failed: CIM client could not access the CIM resource.
+Independent netstat query completed successfully; matching LISTENING rows for selected local port after harness exit: 0.
+Post-run absence does not prove immediate release. No process was terminated except the harness-owned child.

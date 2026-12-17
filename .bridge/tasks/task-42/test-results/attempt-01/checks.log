@@ -1,0 +1,9 @@
+Task-42, attempt 01.
+HEAD d756eab20e427b424cdee7180b6d482b3be3ba78; ancestry base/source exit 0; status, diff HEAD, cached and protected diff empty.
+Source diff: dialog_agent.py, stt.py, corresponding tests, docs and task files. UI unchanged.
+Rules SHA256 match. run.json task/branch/worktree 42, launch/stop inherited from task-41, backend/__main__.py present.
+Python 3.14.10, SQLite 3.50.4, isolated TEMP, pins PASS, pip check PASS.
+python -B -m unittest discover -s tests -p test_*.py -v
+Exit 0. Stopwatch 693.2697991s. Ran 189 tests in 682.104s. OK; no failures, errors or skips.
+Calendar, native protocol, finish/length safety, STT history cost, and prior regressions passed within discovery.
+UI builders and Node 32/32: historical task-40 results, unchanged files; no repeat assigned. Real provider, voice and browser reserved for manual acceptance. Prior IAB/HTTP timeouts and headless missing DOM remain historical.

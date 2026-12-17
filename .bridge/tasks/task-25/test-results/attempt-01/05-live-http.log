@@ -1,0 +1,21 @@
+Port 8768 bind precheck: PASS (loopback only)
+Owned backend process started hidden
+GET /api/health: PASS stage=8 external_calls=false
+GET /api/settings: PASS key_state=absent
+GET /: PASS status=200 no-store=present sha256=match
+GET /styles.css: PASS status=200 no-store=present sha256=match
+GET /app.js: PASS status=200 no-store=present sha256=match
+GET journal offset=0 twice: PASS status=200; event_count=20; next_offset=8881; audit_hash_unchanged=True; response_bodies_equal=False
+Next journal page: PASS status=200; event_count=20; cursor_advanced=True; duplicate_event_count=0
+Journal audit hash unchanged after paging: PASS
+GET invalid journal offset: PASS status=422
+GET protected path: PASS status=404
+GET protected path: PASS status=404
+GET protected path: PASS status=404
+Foreign Host: PASS status=403
+Foreign Origin: PASS status=403
+POST journal: PASS status=405
+Real keys and paid calls: not used
+OVERALL_HTTP=PASS
+Owned backend process stop requested
+Port 8768 released: PASS

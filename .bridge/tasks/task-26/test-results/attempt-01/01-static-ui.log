@@ -1,0 +1,41 @@
+ISOLATED=True
+PRELIGHT=PASS
+Python 3.14.10
+SQLite: 3.50.4
+Direct pins verified
+Transitive: {'anyio': '4.16.0', 'pydantic': '2.14.4', 'starlette': '1.10.0', 'opentelemetry-api': '1.46.1'}
+Imports PASS
+No broken requirements found.
+PIP_CHECK_EXIT=0
+STATIC_UI_SUITE
+RUNNER Python 3.14.10, deadline 90s
+RUNNER: loading tests
+RUNNER: discovered 7 cases
+TIMING_START test_static_ui.StaticContract.test_documents
+test_documents (test_static_ui.StaticContract.test_documents) ... ok
+TIMING_END test_static_ui.StaticContract.test_documents seconds=0.004
+TIMING_START test_static_ui.StaticContract.test_markup_contract
+test_markup_contract (test_static_ui.StaticContract.test_markup_contract) ... ok
+TIMING_END test_static_ui.StaticContract.test_markup_contract seconds=0.004
+TIMING_START test_static_ui.StaticContract.test_offline_ui_fixture_contract
+test_offline_ui_fixture_contract (test_static_ui.StaticContract.test_offline_ui_fixture_contract) ... ok
+TIMING_END test_static_ui.StaticContract.test_offline_ui_fixture_contract seconds=0.013
+TIMING_START test_static_ui.StaticContract.test_run_contract
+test_run_contract (test_static_ui.StaticContract.test_run_contract) ... ok
+TIMING_END test_static_ui.StaticContract.test_run_contract seconds=0.001
+TIMING_START test_static_ui.StaticContract.test_scope_and_tokens
+test_scope_and_tokens (test_static_ui.StaticContract.test_scope_and_tokens) ... ok
+TIMING_END test_static_ui.StaticContract.test_scope_and_tokens seconds=0.001
+TIMING_START test_static_ui.StaticContract.test_settings_navigation_scope
+test_settings_navigation_scope (test_static_ui.StaticContract.test_settings_navigation_scope) ... ok
+TIMING_END test_static_ui.StaticContract.test_settings_navigation_scope seconds=0.001
+TIMING_START test_static_ui.StaticContract.test_settings_status_near_actions_and_cost_labels
+test_settings_status_near_actions_and_cost_labels (test_static_ui.StaticContract.test_settings_status_near_actions_and_cost_labels) ... ok
+TIMING_END test_static_ui.StaticContract.test_settings_status_near_actions_and_cost_labels seconds=0.001
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.026s
+
+OK
+CAPTURE_EXIT=0
+PROCESS_SECONDS=0.97

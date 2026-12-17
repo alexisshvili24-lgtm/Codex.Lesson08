@@ -1,0 +1,5 @@
+Late read-only listener observation
+Command: netstat -ano -p tcp; filtered only for LISTENING on the test harness port 18768.
+Result: 0 matching listeners after the harness had completed and its own child process was stopped.
+Status: PASS for this late observation only. This is not proof of immediate port release and does not resolve the historical task-36 immediate-release FAIL.
+No process outside this attempt was inspected or stopped.

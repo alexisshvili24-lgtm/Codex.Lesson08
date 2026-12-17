@@ -1,0 +1,44 @@
+ISOLATED=True
+CAPTURE_META={"mode":"target","outcome":"EXITED","exit_code":0,"process_seconds":30.599}
+CAPTURE_WRAPPER_EXIT=0
+TIMING_START_COUNT=9 UNIQUE=9
+TIMING_END_COUNT=9 UNIQUE=9
+PER_CASE_OUTPUT_BEGIN
+RUNNER Python 3.14.10, deadline 120s
+RUNNER: loading tests
+RUNNER: discovered 9 cases
+TIMING_START test_stt.STTTests.test_ambiguous_history_unknown
+test_ambiguous_history_unknown (test_stt.STTTests.test_ambiguous_history_unknown) ... ok
+TIMING_END test_stt.STTTests.test_ambiguous_history_unknown seconds=2.439
+TIMING_START test_stt.STTTests.test_explicit_error_and_invalid_json_never_retry
+test_explicit_error_and_invalid_json_never_retry (test_stt.STTTests.test_explicit_error_and_invalid_json_never_retry) ... ok
+TIMING_END test_stt.STTTests.test_explicit_error_and_invalid_json_never_retry seconds=3.292
+TIMING_START test_stt.STTTests.test_history_exact_id_actual_and_duplicate_attribution
+test_history_exact_id_actual_and_duplicate_attribution (test_stt.STTTests.test_history_exact_id_actual_and_duplicate_attribution) ... ok
+TIMING_END test_stt.STTTests.test_history_exact_id_actual_and_duplicate_attribution seconds=3.602
+TIMING_START test_stt.STTTests.test_history_unique_estimated
+test_history_unique_estimated (test_stt.STTTests.test_history_unique_estimated) ... ok
+TIMING_END test_stt.STTTests.test_history_unique_estimated seconds=2.482
+TIMING_START test_stt.STTTests.test_local_boundary_and_shared_lock
+test_local_boundary_and_shared_lock (test_stt.STTTests.test_local_boundary_and_shared_lock) ... ok
+TIMING_END test_stt.STTTests.test_local_boundary_and_shared_lock seconds=1.684
+TIMING_START test_stt.STTTests.test_missing_key_and_invalid_input_no_provider
+test_missing_key_and_invalid_input_no_provider (test_stt.STTTests.test_missing_key_and_invalid_input_no_provider) ... ok
+TIMING_END test_stt.STTTests.test_missing_key_and_invalid_input_no_provider seconds=2.353
+TIMING_START test_stt.STTTests.test_secret_reflection_and_journal_failure
+test_secret_reflection_and_journal_failure (test_stt.STTTests.test_secret_reflection_and_journal_failure) ... ok
+TIMING_END test_stt.STTTests.test_secret_reflection_and_journal_failure seconds=2.774
+TIMING_START test_stt.STTTests.test_success_exact_cost_and_restart_duplicate
+test_success_exact_cost_and_restart_duplicate (test_stt.STTTests.test_success_exact_cost_and_restart_duplicate) ... ok
+TIMING_END test_stt.STTTests.test_success_exact_cost_and_restart_duplicate seconds=4.052
+TIMING_START test_stt.STTTests.test_transport_retry_separate_costs
+test_transport_retry_separate_costs (test_stt.STTTests.test_transport_retry_separate_costs) ... ok
+TIMING_END test_stt.STTTests.test_transport_retry_separate_costs seconds=3.378
+----------------------------------------------------------------------
+Ran 9 tests in 26.056s
+OK
+PER_CASE_OUTPUT_END
+SUMMARY_BEGIN
+Ran 9 tests in 26.056s
+OK
+SUMMARY_END

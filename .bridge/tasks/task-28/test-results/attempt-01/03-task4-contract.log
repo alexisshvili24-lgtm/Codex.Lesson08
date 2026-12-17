@@ -1,0 +1,22 @@
+RUNNER Python 3.14.10, deadline 90s
+RUNNER: loading tests
+RUNNER: discovered 4 cases
+TIMING_START test_task4_contract.Task4Contract.test_icon_only_controls
+test_icon_only_controls (test_task4_contract.Task4Contract.test_icon_only_controls) ... ok
+TIMING_END test_task4_contract.Task4Contract.test_icon_only_controls seconds=0.003
+TIMING_START test_task4_contract.Task4Contract.test_layout_contract
+test_layout_contract (test_task4_contract.Task4Contract.test_layout_contract) ... ok
+TIMING_END test_task4_contract.Task4Contract.test_layout_contract seconds=0.001
+TIMING_START test_task4_contract.Task4Contract.test_live_error_action_contract
+test_live_error_action_contract (test_task4_contract.Task4Contract.test_live_error_action_contract) ... ok
+TIMING_END test_task4_contract.Task4Contract.test_live_error_action_contract seconds=0.001
+TIMING_START test_task4_contract.Task4Contract.test_run_contract_task4
+test_run_contract_task4 (test_task4_contract.Task4Contract.test_run_contract_task4) ... ok
+TIMING_END test_task4_contract.Task4Contract.test_run_contract_task4 seconds=0.003
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.009s
+
+OK
+
+EXIT_CODE=0

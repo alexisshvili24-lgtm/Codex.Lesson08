@@ -1,0 +1,116 @@
+TEMP_ROOT=C:\Users\KisaHome\AppData\Local\Packages\openai.codex_2p2nqsd0c76g0\AC\#!sandbox.{ee96168e-7e8f-4ebe-821c-4a44d2a02077}\Temp\l21-full-5c4f59e7-9b34-43e4-ac12-e8fa67087480
+COMMAND=python -B tests/run_suite.py --timeout 300
+RUNNER Python 3.14.10, deadline 300s
+RUNNER: loading tests
+RUNNER: discovered 134 cases
+test_credentials_in_query_and_headers (test_backend.APITests.test_credentials_in_query_and_headers) ... ok
+test_fail_closed_and_startup_failure (test_backend.APITests.test_fail_closed_and_startup_failure) ... ok
+test_framework_telemetry_disabled_without_bypassing_audit (test_backend.APITests.test_framework_telemetry_disabled_without_bypassing_audit) ... ok
+test_health_and_json_audit (test_backend.APITests.test_health_and_json_audit) ... ok
+test_response_log_failure_is_not_success (test_backend.APITests.test_response_log_failure_is_not_success) ... ok
+test_static_exclusion_and_no_repository_exposure (test_backend.APITests.test_static_exclusion_and_no_repository_exposure) ... ok
+test_unexpected_error_is_safe (test_backend.APITests.test_unexpected_error_is_safe) ... ok
+test_validation_and_error_envelopes (test_backend.APITests.test_validation_and_error_envelopes) ... ok
+test_append_read_correlation_timezone (test_backend.JournalTests.test_append_read_correlation_timezone) ... ok
+test_concurrent_append (test_backend.JournalTests.test_concurrent_append) ... ok
+test_cost_contract (test_backend.JournalTests.test_cost_contract) ... ok
+test_redact_and_binary (test_backend.JournalTests.test_redact_and_binary) ... ok
+test_write_and_read_failure_visible (test_backend.JournalTests.test_write_and_read_failure_visible) ... ok
+test_run (test_backend.Task6Contract.test_run) ... ok
+test_inherits_launch_and_stop (test_backend.Task7Contract.test_inherits_launch_and_stop) ... ok
+test_inherits_launch_and_stop (test_backend.Task8Contract.test_inherits_launch_and_stop) ... ok
+test_disconnect_only_after_complete_response (test_backend.TransportTests.test_disconnect_only_after_complete_response) ... ok
+test_incomplete_response_times_out_with_context (test_backend.TransportTests.test_incomplete_response_times_out_with_context) ... ok
+test_concurrent_writers (test_database.DatabaseTests.test_concurrent_writers) ... ok
+test_constraints_and_rollback (test_database.DatabaseTests.test_constraints_and_rollback) ... ok
+test_failed_transaction_not_persisted (test_database.DatabaseTests.test_failed_transaction_not_persisted) ... ok
+test_journal_failure_prevents_write (test_database.DatabaseTests.test_journal_failure_prevents_write) ... {"level": "CRITICAL", "code": "JOURNAL_UNAVAILABLE", "reason_type": "PermissionError"}
+ok
+test_parallel_tables_adjacent_and_cancelled (test_database.DatabaseTests.test_parallel_tables_adjacent_and_cancelled) ... ok
+test_persistence_and_schema (test_database.DatabaseTests.test_persistence_and_schema) ... ok
+test_read_all_days_and_capacity (test_database.DatabaseTests.test_read_all_days_and_capacity) ... ok
+test_sql_log_correlation_and_parameterization (test_database.DatabaseTests.test_sql_log_correlation_and_parameterization) ... ok
+test_unknown_version_no_reset (test_database.DatabaseTests.test_unknown_version_no_reset) ... ok
+test_unversioned_nonempty_database_preserved (test_database.DatabaseTests.test_unversioned_nonempty_database_preserved) ... ok
+test_clock_and_interval (test_database.RulesTests.test_clock_and_interval) ... ok
+test_seed_profile (test_database.RulesTests.test_seed_profile) ... ok
+test_database_unavailable_is_not_empty_schedule (test_database.ScheduleAPITests.test_database_unavailable_is_not_empty_schedule) ... ok
+test_invalid_queries_and_no_write_or_file_route (test_database.ScheduleAPITests.test_invalid_queries_and_no_write_or_file_route) ... ok
+test_schedule_api_and_sql_audit (test_database.ScheduleAPITests.test_schedule_api_and_sql_audit) ... ok
+test_inherits_launch_and_stop (test_database.Task10Contract.test_inherits_launch_and_stop) ... ok
+test_asgi_partial_before_finish_and_concurrent_turn_blocked (test_dialog_agent.DialogTests.test_asgi_partial_before_finish_and_concurrent_turn_blocked) ... ok
+test_availability_native_mcp_and_no_booking (test_dialog_agent.DialogTests.test_availability_native_mcp_and_no_booking) ... ok
+test_booking_confirm_exact_persisted_offer_after_restart (test_dialog_agent.DialogTests.test_booking_confirm_exact_persisted_offer_after_restart) ... ok
+test_booking_expired_offer_no_model_or_write (test_dialog_agent.DialogTests.test_booking_expired_offer_no_model_or_write) ... ok
+test_booking_final_model_error_keeps_committed_reservation (test_dialog_agent.DialogTests.test_booking_final_model_error_keeps_committed_reservation) ... ok
+test_booking_missing_name_and_no_implicit_confirmation (test_dialog_agent.DialogTests.test_booking_missing_name_and_no_implicit_confirmation) ... ok
+test_booking_parameter_change_invalidates_prior_offer (test_dialog_agent.DialogTests.test_booking_parameter_change_invalidates_prior_offer) ... ok
+test_booking_requires_matching_proposal_and_same_dialog (test_dialog_agent.DialogTests.test_booking_requires_matching_proposal_and_same_dialog) ... ok
+test_booking_schedule_conflict_rechecked_in_mcp_transaction (test_dialog_agent.DialogTests.test_booking_schedule_conflict_rechecked_in_mcp_transaction) ... ok
+test_booking_tool_cannot_modify_confirmed_arguments (test_dialog_agent.DialogTests.test_booking_tool_cannot_modify_confirmed_arguments) ... ok
+test_booking_v4_migration_preserves_custom_prompt_and_rows (test_dialog_agent.DialogTests.test_booking_v4_migration_preserves_custom_prompt_and_rows) ... ok
+test_cancel_and_rebook_same_dialog_preserves_history_and_cost (test_dialog_agent.DialogTests.test_cancel_and_rebook_same_dialog_preserves_history_and_cost) ... ok
+test_cancel_final_error_keeps_atomic_reset_across_restart (test_dialog_agent.DialogTests.test_cancel_final_error_keeps_atomic_reset_across_restart) ... ok
+test_cancel_mismatched_day_and_time_preserve_active_booking (test_dialog_agent.DialogTests.test_cancel_mismatched_day_and_time_preserve_active_booking) ... ok
+test_cancel_model_only_intent_and_unparsed_qualifiers_fail_closed (test_dialog_agent.DialogTests.test_cancel_model_only_intent_and_unparsed_qualifiers_fail_closed) ... ok
+test_cancel_tool_cannot_omit_or_substitute_user_qualifier (test_dialog_agent.DialogTests.test_cancel_tool_cannot_omit_or_substitute_user_qualifier) ... ok
+test_cancel_without_own_active_booking_cannot_touch_other_dialog (test_dialog_agent.DialogTests.test_cancel_without_own_active_booking_cannot_touch_other_dialog) ... ok
+test_clarification_and_resume_updated_prompt (test_dialog_agent.DialogTests.test_clarification_and_resume_updated_prompt) ... ok
+test_explicit_cancellation_parser_and_time_normalization (test_dialog_agent.DialogTests.test_explicit_cancellation_parser_and_time_normalization) ... ok
+test_info_native_tool_mcp_streaming_cost_and_history (test_dialog_agent.DialogTests.test_info_native_tool_mcp_streaming_cost_and_history) ... ok
+test_invalid_key_real_turn_does_not_retry_and_keeps_history (test_dialog_agent.DialogTests.test_invalid_key_real_turn_does_not_retry_and_keeps_history) ... ok
+test_invalid_plan_and_unsupported_tool_stop_without_success (test_dialog_agent.DialogTests.test_invalid_plan_and_unsupported_tool_stop_without_success) ... ok
+test_missing_key_user_turn_saved_and_no_provider_call (test_dialog_agent.DialogTests.test_missing_key_user_turn_saved_and_no_provider_call) ... ok
+test_past_and_cancel_do_not_call_mcp_or_write (test_dialog_agent.DialogTests.test_past_and_cancel_do_not_call_mcp_or_write) ... ok
+test_pending_restart_keeps_message_and_does_not_retry (test_dialog_agent.DialogTests.test_pending_restart_keeps_message_and_does_not_retry) ... ok
+test_protected_text_origin_and_input_validation (test_dialog_agent.DialogTests.test_protected_text_origin_and_input_validation) ... ok
+test_replay_different_dialog_and_unknown_cost (test_dialog_agent.DialogTests.test_replay_different_dialog_and_unknown_cost) ... ok
+test_run_contract (test_dialog_agent.DialogTests.test_run_contract) ... ok
+test_schedule_and_oversize_group (test_dialog_agent.DialogTests.test_schedule_and_oversize_group) ... ok
+test_stage7_factory_prompt_update_does_not_replace_custom_text (test_dialog_agent.DialogTests.test_stage7_factory_prompt_update_does_not_replace_custom_text) ... ok
+test_strict_slots_and_future_day_contract (test_dialog_agent.DialogTests.test_strict_slots_and_future_day_contract) ... ok
+test_v3_migration_failure_rolls_back (test_dialog_agent.DialogTests.test_v3_migration_failure_rolls_back) ... ok
+test_v3_migration_preserves_key_usage_and_rows (test_dialog_agent.DialogTests.test_v3_migration_preserves_key_usage_and_rows) ... ok
+test_wrong_facts_never_stream_or_persist_as_reply (test_dialog_agent.DialogTests.test_wrong_facts_never_stream_or_persist_as_reply) ... ok
+test_explicit_consent_missing_key_and_origin (test_llm_probe.ProbeTests.test_explicit_consent_missing_key_and_origin) ... ok
+test_explicit_http_error_even_broken_body_never_retries (test_llm_probe.ProbeTests.test_explicit_http_error_even_broken_body_never_retries) ... ok
+test_final_http_audit_failure_does_not_emit_success (test_llm_probe.ProbeTests.test_final_http_audit_failure_does_not_emit_success) ... ok
+test_forbidden_write_tool_never_executed (test_llm_probe.ProbeTests.test_forbidden_write_tool_never_executed) ... ok
+test_invalid_json_does_not_retry_and_cost_is_preserved (test_llm_probe.ProbeTests.test_invalid_json_does_not_retry_and_cost_is_preserved) ... ok
+test_key_deleted_between_calls_stops_second_paid_step (test_llm_probe.ProbeTests.test_key_deleted_between_calls_stops_second_paid_step) ... ok
+test_missing_usage_is_unknown_not_free (test_llm_probe.ProbeTests.test_missing_usage_is_unknown_not_free) ... ok
+test_partial_text_forwarded_before_provider_finishes (test_llm_probe.ProbeTests.test_partial_text_forwarded_before_provider_finishes) ... ok
+test_prefix_and_exact_decimal_contract (test_llm_probe.ProbeTests.test_prefix_and_exact_decimal_contract) ... ok
+test_real_mcp_streaming_json_and_exact_costs (test_llm_probe.ProbeTests.test_real_mcp_streaming_json_and_exact_costs) ... ok
+test_replay_does_not_charge_again (test_llm_probe.ProbeTests.test_replay_does_not_charge_again) ... ok
+test_second_transport_failure_stops (test_llm_probe.ProbeTests.test_second_transport_failure_stops) ... ok
+test_secret_reflection_in_provider_metadata_is_not_returned (test_llm_probe.ProbeTests.test_secret_reflection_in_provider_metadata_is_not_returned) ... ok
+test_single_chunk_does_not_prove_progressive_text (test_llm_probe.ProbeTests.test_single_chunk_does_not_prove_progressive_text) ... ok
+test_task15_launch_and_fixed_endpoint_contract (test_llm_probe.ProbeTests.test_task15_launch_and_fixed_endpoint_contract) ... ok
+test_transport_retry_is_one_separate_unknown_attempt (test_llm_probe.ProbeTests.test_transport_retry_is_one_separate_unknown_attempt) ... ok
+test_application_private_mcp_no_http_routes (test_mcp.MCPTests.test_application_private_mcp_no_http_routes) ... ok
+test_audit_error_before_delivery_and_recovery_of_committed_write (test_mcp.MCPTests.test_audit_error_before_delivery_and_recovery_of_committed_write) ... ok
+test_cancel_mismatch_foreign_seed_and_rebook (test_mcp.MCPTests.test_cancel_mismatch_foreign_seed_and_rebook) ... ok
+test_concurrent_conflict_and_atomic_idempotency (test_mcp.MCPTests.test_concurrent_conflict_and_atomic_idempotency) ... ok
+test_confirmation_scope_expiry_and_exact_parameters (test_mcp.MCPTests.test_confirmation_scope_expiry_and_exact_parameters) ... ok
+test_create_idempotent_restart_and_one_active (test_mcp.MCPTests.test_create_idempotent_restart_and_one_active) ... ok
+test_database_unavailable_is_error_not_free_schedule (test_mcp.MCPTests.test_database_unavailable_is_error_not_free_schedule) ... Timeout (0:05:00)!
+Thread 0x00004af4 (most recent call first):
+  File "D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\managed-task-21\backend\journal.py", line 117 in write
+  File "D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\managed-task-21\backend\database.py", line 30 in event
+  File "D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\managed-task-21\backend\database.py", line 38 in execute
+  File "D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\managed-task-21\backend\database.py", line 151 in initialize
+  File "D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\managed-task-21\tests\test_mcp.py", line 43 in setUp
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\case.py", line 612 in _callSetUp
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\case.py", line 665 in run
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\case.py", line 725 in __call__
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\suite.py", line 122 in run
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\suite.py", line 84 in __call__
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\suite.py", line 122 in run
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\suite.py", line 84 in __call__
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\suite.py", line 122 in run
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\suite.py", line 84 in __call__
+  File "C:\Users\KisaHome\AppData\Local\Programs\Python\Python314\Lib\unittest\runner.py", line 257 in run
+  File "D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\managed-task-21\tests\run_suite.py", line 49 in main
+  File "D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\managed-task-21\tests\run_suite.py", line 56 in <module>
+EXIT=1

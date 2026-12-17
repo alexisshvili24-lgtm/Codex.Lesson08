@@ -1,0 +1,8 @@
+Python 3.14.10
+SQLite=3.50.4
+PIP_CHECK:
+No broken requirements found.
+fastapi=MISSING uvicorn=MISSING tzdata=MISSING mcp=MISSING cryptography=MISSING httpx=MISSING anyio=MISSING pydantic=MISSING starlette=MISSING
+NODE=v24.22.3
+TEMP_ROOT=D:\Programming\lessons\Codex\lesson08\.cbm-worktrees\.cbm-temp-task15-70c8a0ee
+TEMP_OUTSIDE_WORKTREE=True

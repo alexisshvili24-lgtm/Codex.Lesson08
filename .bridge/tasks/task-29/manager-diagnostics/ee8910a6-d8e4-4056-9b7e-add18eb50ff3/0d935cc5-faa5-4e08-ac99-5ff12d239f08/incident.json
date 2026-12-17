@@ -1,0 +1,95 @@
+{
+  "episode": {
+    "at": "2026-12-13T22:34:43.279363+00:00",
+    "episode_id": "0d935cc5-faa5-4e08-ac99-5ff12d239f08",
+    "facts": {
+      "actions_taken": [],
+      "actual": {
+        "diagnostic": null,
+        "findings": 2,
+        "last_confirmed_step": "TESTER_RESULT_VALIDATED"
+      },
+      "attempt_id": "ee8910a6-d8e4-4056-9b7e-add18eb50ff3",
+      "cause": null,
+      "code": "PARTIAL_REPORT",
+      "component": "managed_git",
+      "consequences": [
+        "Доказательства неполны. Оценка не подтверждена."
+      ],
+      "continuation": "SAFE",
+      "delivery_id": null,
+      "dispatch_id": "6897a2b4-eecf-4759-a9c0-6375fce1fb2f",
+      "expected": "PINNED_WORKTREE_AND_DECLARED_REPORTS",
+      "level": "WARN",
+      "objects": [
+        {
+          "diagnostic": "Изолированный IAB вернул ERR_CONNECTION_REFUSED для временного loopback fixture; изолированная вкладка Chrome не появилась. Визуальный сценарий и viewport/zoom проверить не удалось.",
+          "name": "isolated_browser_matrix",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "Внешний провайдер, реальные ключи, микрофон, воспроизведение и расходы не проверялись: текущая задача ограничена синтетическим этапом.",
+          "name": "live_provider_audio_cost",
+          "status": "NOT_EXECUTED"
+        }
+      ],
+      "operation": "report_validation",
+      "pr": 29,
+      "project_id": "project-05578ecb1c17",
+      "recovery": "Сверить причины TESTER и решить, нужны ли проверки.",
+      "result_reliability": "INCOMPLETE",
+      "run_id": "dc5361ec-7b06-44e5-ae5f-cd24f757dd54",
+      "symptom": "Не выполнялись перечисленные проверки."
+    },
+    "kind": "PROBLEM",
+    "links": [
+      "594d0825-ab67-4b07-8444-ec6aff793c9d"
+    ],
+    "occurrence_id": "22d8d3227e1a1203469aaa64c3f315febdd12443a686109c833ca7f4621bcf65",
+    "ordinal": 14,
+    "project_id": "project-05578ecb1c17"
+  },
+  "events": [
+    {
+      "at": "2026-12-13T22:34:43.279363+00:00",
+      "attempt": "60c725ca4d0d44d8b97bd9e28f417719",
+      "authorized": null,
+      "category": "WARNING",
+      "details": {
+        "bytes": 1679,
+        "component": "managed",
+        "data": {
+          "findings": [
+            {
+              "diagnostic": "Изолированный IAB вернул ERR_CONNECTION_REFUSED для временного loopback fixture; изолированная вкладка Chrome не появилась. Визуальный сценарий и viewport/zoom проверить не удалось.",
+              "name": "isolated_browser_matrix",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "Внешний провайдер, реальные ключи, микрофон, воспроизведение и расходы не проверялись: текущая задача ограничена синтетическим этапом.",
+              "name": "live_provider_audio_cost",
+              "status": "NOT_EXECUTED"
+            }
+          ]
+        },
+        "level": "WARN",
+        "operation_id": "60c725ca4d0d44d8b97bd9e28f417719",
+        "schema": 1,
+        "sha256": "a6e356724b146619d6d04e8693897920b4083cc5e145a34a202d0af32500a164",
+        "version": "V0.3"
+      },
+      "elapsed_ms": null,
+      "event": "MANAGED_REPORT_DIAGNOSTIC",
+      "event_uid": "594d0825-ab67-4b07-8444-ec6aff793c9d",
+      "http_status": null,
+      "id": 15022,
+      "operation": "advance",
+      "project": "project-05578ecb1c17",
+      "reason": "PARTIAL_REPORT",
+      "related_attempt": "ee8910a6-d8e4-4056-9b7e-add18eb50ff3",
+      "stage": "inventory"
+    }
+  ],
+  "missing_event_ids": [],
+  "schema": "cbm-diagnostic-episode/1"
+}

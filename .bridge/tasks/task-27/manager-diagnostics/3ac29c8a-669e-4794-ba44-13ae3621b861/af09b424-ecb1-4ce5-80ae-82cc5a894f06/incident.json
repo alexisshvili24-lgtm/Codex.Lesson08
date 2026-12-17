@@ -1,0 +1,95 @@
+{
+  "episode": {
+    "at": "2026-12-13T21:16:16.763160+00:00",
+    "episode_id": "af09b424-ecb1-4ce5-80ae-82cc5a894f06",
+    "facts": {
+      "actions_taken": [],
+      "actual": {
+        "diagnostic": null,
+        "findings": 2,
+        "last_confirmed_step": "TESTER_RESULT_VALIDATED"
+      },
+      "attempt_id": "3ac29c8a-669e-4794-ba44-13ae3621b861",
+      "cause": null,
+      "code": "PARTIAL_REPORT",
+      "component": "managed_git",
+      "consequences": [
+        "Доказательства неполны. Оценка не подтверждена."
+      ],
+      "continuation": "SAFE",
+      "delivery_id": null,
+      "dispatch_id": "bbbe2118-1859-46a2-9bb1-49674b476f07",
+      "expected": "PINNED_WORKTREE_AND_DECLARED_REPORTS",
+      "level": "WARN",
+      "objects": [
+        {
+          "diagnostic": "Isolated ChatGPT IAB returned ERR_CONNECTION_REFUSED when opening the host-local fixture; exposed CUA API has no 1440/320 viewport override, and no other permitted isolated browser automation tool was available. Existing desktop browser profiles were not used.",
+          "name": "browser_fixture_matrix",
+          "status": "NOT_EXECUTED"
+        },
+        {
+          "diagnostic": "Real Polza/STT requests and microphone capture were not run as prohibited by the task; they require an external key/audio and owner acceptance at stage 11.",
+          "name": "real_stt_and_microphone",
+          "status": "NOT_EXECUTED"
+        }
+      ],
+      "operation": "report_validation",
+      "pr": 27,
+      "project_id": "project-05578ecb1c17",
+      "recovery": "Сверить причины TESTER и решить, нужны ли проверки.",
+      "result_reliability": "INCOMPLETE",
+      "run_id": "fcd7e942-8d03-4932-85b2-46671da6892f",
+      "symptom": "Не выполнялись перечисленные проверки."
+    },
+    "kind": "PROBLEM",
+    "links": [
+      "59933dd0-a366-4092-bbb5-7e48e11735a7"
+    ],
+    "occurrence_id": "4faef31122b57b89c22d24da133b95bd03d402729a98123ce5556021340b3c2d",
+    "ordinal": 12,
+    "project_id": "project-05578ecb1c17"
+  },
+  "events": [
+    {
+      "at": "2026-12-13T21:16:16.763160+00:00",
+      "attempt": "d5bd9407112d4389bb964f15584c2b88",
+      "authorized": null,
+      "category": "WARNING",
+      "details": {
+        "bytes": 702,
+        "component": "managed",
+        "data": {
+          "findings": [
+            {
+              "diagnostic": "Isolated ChatGPT IAB returned ERR_CONNECTION_REFUSED when opening the host-local fixture; exposed CUA API has no 1440/320 viewport override, and no other permitted isolated browser automation tool was available. Existing desktop browser profiles were not used.",
+              "name": "browser_fixture_matrix",
+              "status": "NOT_EXECUTED"
+            },
+            {
+              "diagnostic": "Real Polza/STT requests and microphone capture were not run as prohibited by the task; they require an external key/audio and owner acceptance at stage 11.",
+              "name": "real_stt_and_microphone",
+              "status": "NOT_EXECUTED"
+            }
+          ]
+        },
+        "level": "WARN",
+        "operation_id": "d5bd9407112d4389bb964f15584c2b88",
+        "schema": 1,
+        "sha256": "5a11d19f0e050171f790d92c35ab817cb4d1a8b340cfe391f74b63f1213556d9",
+        "version": "V0.3"
+      },
+      "elapsed_ms": null,
+      "event": "MANAGED_REPORT_DIAGNOSTIC",
+      "event_uid": "59933dd0-a366-4092-bbb5-7e48e11735a7",
+      "http_status": null,
+      "id": 14091,
+      "operation": "advance",
+      "project": "project-05578ecb1c17",
+      "reason": "PARTIAL_REPORT",
+      "related_attempt": "3ac29c8a-669e-4794-ba44-13ae3621b861",
+      "stage": "inventory"
+    }
+  ],
+  "missing_event_ids": [],
+  "schema": "cbm-diagnostic-episode/1"
+}

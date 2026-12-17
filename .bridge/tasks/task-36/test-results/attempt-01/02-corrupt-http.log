@@ -1,0 +1,26 @@
+PASS approved_python_version
+PASS required_isolation
+PASS filesystem_preflight
+PATH_LENGTHS base=139 root=152 nested_file=176
+SERVER_PORT=18768
+PASS own_server_started
+PASS own_server_health
+PASS health_stage10
+PASS health_no_store
+PASS own_startup_audit
+PASS corrupt_export_rejected
+PASS no_partial_attachment
+PASS corrupt_source_preserved
+PASS corrupt_export_no_store
+PASS owned_process_stopped
+RELEASE_OBSERVATION {"attempt": 1, "elapsed_seconds": 0.001, "connect_ex": 0}
+RELEASE_OBSERVATION {"attempt": 2, "elapsed_seconds": 1.259, "connect_ex": 10035}
+RELEASE_OBSERVATION {"attempt": 3, "elapsed_seconds": 2.514, "connect_ex": 10035}
+RELEASE_OBSERVATION {"attempt": 4, "elapsed_seconds": 3.768, "connect_ex": 10035}
+RELEASE_OBSERVATION {"attempt": 5, "elapsed_seconds": 5.029, "connect_ex": 10035}
+RELEASE_OBSERVATION {"attempt": 6, "elapsed_seconds": 6.282, "connect_ex": 10035}
+RELEASE_OBSERVATION {"attempt": 7, "elapsed_seconds": 7.534, "connect_ex": 10035}
+RELEASE_OBSERVATION {"attempt": 8, "elapsed_seconds": 8.793, "connect_ex": 10035}
+RELEASE_OBSERVATION {"attempt": 9, "elapsed_seconds": 10.01, "connect_ex": 10035}
+CHECK_FAILED owned_listener_released
+DIAGNOSTIC_FAILURE {"type": "AssertionError", "errno": null, "winerror": null, "frames": [{"file": "task35_diagnostics.py", "function": "<module>", "line": 393}, {"file": "task35_diagnostics.py", "function": "corrupt", "line": 368}, {"file": "contextlib.py", "function": "__exit__", "line": 148}, {"file": "task35_diagnostics.py", "function": "server", "line": 242}, {"file": "task35_diagnostics.py", "function": "observe_listener_release", "line": 197}, {"file": "task35_diagnostics.py", "function": "check", "line": 37}]}

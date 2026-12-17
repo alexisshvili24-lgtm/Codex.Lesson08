@@ -1,0 +1,29 @@
+TEMP_ROOT=<external-temp-root>
+COMMAND=D:\Programming\lessons\Codex\lesson08-test-runtime\.venv\Scripts\python.exe -B tests/run_suite.py --case test_mcp --timeout 120
+RUNNER Python 3.14.10, deadline 120s
+RUNNER: loading tests
+RUNNER: discovered 16 cases
+test_application_private_mcp_no_http_routes (test_mcp.MCPTests.test_application_private_mcp_no_http_routes) ... ok
+test_audit_error_before_delivery_and_recovery_of_committed_write (test_mcp.MCPTests.test_audit_error_before_delivery_and_recovery_of_committed_write) ... ok
+test_cancel_mismatch_foreign_seed_and_rebook (test_mcp.MCPTests.test_cancel_mismatch_foreign_seed_and_rebook) ... ok
+test_concurrent_conflict_and_atomic_idempotency (test_mcp.MCPTests.test_concurrent_conflict_and_atomic_idempotency) ... ok
+test_confirmation_scope_expiry_and_exact_parameters (test_mcp.MCPTests.test_confirmation_scope_expiry_and_exact_parameters) ... ok
+test_create_idempotent_restart_and_one_active (test_mcp.MCPTests.test_create_idempotent_restart_and_one_active) ... ok
+test_database_unavailable_is_error_not_free_schedule (test_mcp.MCPTests.test_database_unavailable_is_error_not_free_schedule) ... ok
+test_day_schedule_seed_and_availability (test_mcp.MCPTests.test_day_schedule_seed_and_availability) ... ok
+test_mcp_error_logging_and_secret_redaction (test_mcp.MCPTests.test_mcp_error_logging_and_secret_redaction) ... ok
+test_past_today_and_future_same_weekday (test_mcp.MCPTests.test_past_today_and_future_same_weekday) ... ok
+test_sdk_handshake_discovery_and_wire_audit (test_mcp.MCPTests.test_sdk_handshake_discovery_and_wire_audit) ... ok
+test_selected_table_change_requires_confirmation (test_mcp.MCPTests.test_selected_table_change_requires_confirmation) ... ok
+test_strict_arguments_unknown_tool_and_time (test_mcp.MCPTests.test_strict_arguments_unknown_tool_and_time) ... Tool 'run_sql' not listed, no validation will be performed
+ok
+test_failed_migration_rolls_back_without_reset (test_mcp.MigrationTests.test_failed_migration_rolls_back_without_reset) ... ok
+test_v1_migration_preserves_rows_and_restart (test_mcp.MigrationTests.test_v1_migration_preserves_rows_and_restart) ... ok
+test_inherits_launch_and_stop (test_mcp.Task11Contract.test_inherits_launch_and_stop) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 7.652s
+
+OK
+ELAPSED_SECONDS=11.53
+EXIT_CODE=0

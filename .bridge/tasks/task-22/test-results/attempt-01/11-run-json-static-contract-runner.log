@@ -1,0 +1,11 @@
+RUNNER Python 3.14.10, deadline 90s
+RUNNER: loading tests
+RUNNER: discovered 1 cases
+TIMING_START test_static_ui.StaticContract.test_offline_ui_fixture_contract
+test_offline_ui_fixture_contract (test_static_ui.StaticContract.test_offline_ui_fixture_contract) ... ok
+TIMING_END test_static_ui.StaticContract.test_offline_ui_fixture_contract seconds=0.020
+
+----------------------------------------------------------------------
+Ran 1 test in 0.020s
+
+OK

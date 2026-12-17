@@ -1,0 +1,70 @@
+ISOLATED=True
+3.14.10 3.50.4
+PINS=PASS
+PREFLIGHT_EXIT=0
+No broken requirements found.
+PIP_EXIT=0
+COMMAND=tests/task35_diagnostics.py clear
+PASS approved_python_version
+PASS required_isolation
+PASS filesystem_preflight
+PATH_LENGTHS base=145 root=158 nested_file=182
+SERVER_PORT=18768
+PASS own_server_started
+PASS own_server_health
+PASS health_stage10
+PASS health_no_store
+PASS own_startup_audit
+PASS POST /api/dialogs
+PASS api_no_store
+PASS api_success
+PASS created_isolated_dialog
+PASS GET /api/settings/journal
+PASS api_no_store
+PASS api_success
+PASS clear_reject_missing_origin
+PASS clear_reject_contract_missing_origin
+PASS clear_reject_preserves_files_missing_origin
+PASS clear_reject_wrong_origin
+PASS clear_reject_contract_wrong_origin
+PASS clear_reject_preserves_files_wrong_origin
+PASS clear_reject_wrong_host
+PASS clear_reject_contract_wrong_host
+PASS clear_reject_preserves_files_wrong_host
+PASS clear_reject_missing_confirmation
+PASS clear_reject_contract_missing_confirmation
+PASS clear_reject_preserves_files_missing_confirmation
+PASS clear_reject_wrong_method
+PASS clear_reject_contract_wrong_method
+PASS clear_reject_preserves_files_wrong_method
+PASS clear_reject_unexpected_query
+PASS clear_reject_contract_unexpected_query
+PASS clear_reject_preserves_files_unexpected_query
+PASS clear_reject_unexpected_body
+PASS clear_reject_contract_unexpected_body
+PASS clear_reject_preserves_files_unexpected_body
+PASS confirmed_clear_http
+PASS clear_response
+PASS clear_only_new_audit
+PASS clear_preserves_db_bytes
+PASS GET /api/settings/journal
+PASS api_no_store
+PASS api_success
+PASS fresh_snapshot
+PASS old_snapshot_invalid_after_clear
+PASS old_snapshot_error
+PASS new_journal_export
+PASS new_export_headers
+PASS new_export_exact_records
+PASS read_export_preserves_files
+PASS GET /api/dialogs
+PASS api_no_store
+PASS api_success
+PASS dialog_survived_clear
+PASS no_paid_requests
+CLEAR_HTTP_SCENARIOS_PASS
+PASS owned_process_stopped
+IMMEDIATE_RELEASE_NOT_RETESTED: historical task-36 FAIL remains open
+CLEAR_HTTP_AND_OWN_PROCESS_STOP_PASS
+TEST_EXIT=0
+ELAPSED_SECONDS=12,659
