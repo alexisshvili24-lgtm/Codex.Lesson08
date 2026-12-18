@@ -200,7 +200,10 @@ window.LiveConversation=class{
        }
       }
      }else if(data.type==="dialog"){
-      this.dialog(data.data);
+      const displayed=this.dialog(data.data);
+      if(displayed===true&&data.data.proposal){
+       socket.send(JSON.stringify({type:"proposal_presented",proposal_id:data.data.proposal.id,turn_id:data.turn_id}));
+      }
      }else if(data.type==="transcript"){
       this.update("Вы сказали — "+data.text);
      }else if(data.type==="notice"){

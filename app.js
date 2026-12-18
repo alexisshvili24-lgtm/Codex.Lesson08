@@ -50,7 +50,9 @@
    if(activeDialog?.id===dialog.id){
     dialogs=dialogs.map(item=>item.id===dialog.id?dialog:item);
     showDialog(dialog);
+    return true;
    }
+   return false;
   });
  byId("live-toggle").addEventListener("click",async()=>{
   if(live.active){await live.stop();input.focus();return;}

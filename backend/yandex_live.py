@@ -144,7 +144,7 @@ async def run(socket, dialog_id, settings, mcp, journal, session_lock):
                                     raise ValueError("Playback control limit")
                                 event = json.loads(text)
                                 if not isinstance(event,dict) or event.get("type") not in (
-                                        "playback_interrupted","playback_completed"):
+                                        "playback_interrupted","playback_completed","proposal_presented"):
                                     raise ValueError("Invalid playback control")
                                 await events.put(("browser",event))
                     except Exception as exc:

@@ -44,6 +44,7 @@ class RealtimeSession:
         self.tool_task = None
         self.seen_calls = set()
         self.audio_items = {}
+        self.display_offer = None
         self.cancelled = set()
         self.deadline = None
 
@@ -146,7 +147,9 @@ class RealtimeSession:
         turn = self.current
         turn.reply = result["reply"]
         turn.stage = "ready_to_speak"
-        await self.browser({"type":"dialog","data":result["dialog"]})
+        proposal=result["dialog"].get("proposal")
+        await self.browser({"type":"dialog","data":result["dialog"],"turn_id":turn.ctx.turn_id})
+        self.display_offer=(proposal["id"],turn.ctx.turn_id) if proposal else None
         if turn.call:
             await self.send({"type":"conversation.item.create","item":{
                 "id":uuid4().hex,"type":"function_call_output","call_id":turn.call["call_id"],"output":turn.reply}})
@@ -308,6 +311,13 @@ class RealtimeSession:
         await self.pump()
 
     async def playback(self,event):
+        if event.get("type")=="proposal_presented":
+            pair=(event.get("proposal_id"),event.get("turn_id"))
+            proposal=self.service.snapshot(self.ctx).get("proposal")
+            if self.display_offer is not None and pair==self.display_offer and proposal and proposal["id"]==pair[0]:
+                self.service.presented_offer=pair[0]
+                self.log("proposal_presented",{"proposal_id":pair[0],"turn_id":pair[1]})
+            return
         ident = event.get("item_id")
         item = self.audio_items.get(ident)
         if not item or event.get("turn_id")!=item["turn"].ctx.turn_id or item["truncated"]:

@@ -31,7 +31,7 @@ INSTRUCTIONS = """Ты администратор ресторана, говор
 Для вопроса об УЖЕ СОЗДАННОЙ брони используй get_current_booking.
 Согласие «да, бронируй» НЕ является вопросом о текущей брони.
 Создание возможно только при явном согласии ТЕКУЩЕЙ реплики с неизменным proposal.
-Если proposal_heard=true и гость явно согласен, вызови create_reservation,
+Если гость явно согласен и (proposal_presented=true или proposal_heard=true), вызови create_reservation,
 а не respond/get_current_booking. Не проси то же подтверждение ещё раз.
 Если гость назвал только имя, передай его в slots через respond: сервер
 подготовит точное предложение. respond не может сообщать о создании брони.
@@ -49,10 +49,10 @@ INSTRUCTIONS = """Ты администратор ресторана, говор
 def tools(snapshot=None):
     descriptions={**INTENT_DESCRIPTIONS,"respond":
         "Передать уточнённые параметры визита/имя или запросить недостающие. Сервер сам проверит доступность и подготовит предложение. Не использовать вместо create_reservation при согласии с proposal.",
-        "create_reservation":"Гость явно подтверждает неизменное прослушанное proposal текущей репликой. Создать бронь, не переспрашивать согласие. Скопируй proposal_id и текущий user_text дословно."}
+        "create_reservation":"Гость явно подтверждает неизменное показанное или прослушанное proposal текущей репликой. Создать бронь, не переспрашивать согласие. Скопируй proposal_id и текущий user_text дословно."}
     names=set(INTENT_MODELS)
     if snapshot is not None:
-        if not snapshot.get("proposal") or not snapshot.get("proposal_heard") or snapshot.get("reservation"):
+        if not snapshot.get("proposal") or not (snapshot.get("proposal_presented") or snapshot.get("proposal_heard")) or snapshot.get("reservation"):
             names.discard("create_reservation")
         if not snapshot.get("reservation"):
             names.discard("cancel_reservation")
@@ -79,6 +79,7 @@ class RealtimeRestaurant:
         self.store = DialogStore(settings.db)
         self.journal = settings.db.journal
         self.heard_offer = None
+        self.presented_offer = None
 
     def protect_text(self, ctx, text):
         # Same credential boundary, without acquiring a sequential agent.
@@ -97,6 +98,7 @@ class RealtimeRestaurant:
         return {"calendar":allowed_dates(now), "slots":calendar_state(dialog["slots"],now),
                 "proposal":dialog["proposal"], "reservation":dialog["reservation"],
                 "proposal_heard":bool(dialog["proposal"] and self.heard_offer==dialog["proposal"]["id"]),
+                "proposal_presented":bool(dialog["proposal"] and self.presented_offer==dialog["proposal"]["id"]),
                 "recent_turns":dialog["turns"][-6:]}
 
     def abandon(self,ctx,text):
@@ -134,8 +136,8 @@ class RealtimeRestaurant:
                                     required_slots=name in ("respond","get_restaurant_info","get_day_schedule","check_availability"))
                 if name == "create_reservation":
                     if (not offer or active or intent.proposal_id!=offer["id"] or intent.user_text!=text
-                            or self.heard_offer!=offer["id"]):
-                        raise LLMError("CONFIRMATION_CHANGED","Сначала прослушайте новое предложение и подтвердите его параметры.")
+                            or offer["id"] not in (self.heard_offer,self.presented_offer)):
+                        raise LLMError("CONFIRMATION_CHANGED","Сначала получите новое предложение и подтвердите его параметры.")
                     args = dict(offer["arguments"])
                     if args["name"] is None:
                         supplied = intent.name.strip() if intent.name else ""

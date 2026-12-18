@@ -212,6 +212,35 @@ class RealtimeQueueTests(unittest.TestCase):
         self.assertNotIn("cancel_reservation",names(offered))
 
     @bounded_async
+    async def test_displayed_offer_can_be_confirmed_while_speech_is_interrupted(self):
+        s=self.session()
+        await self.utterance(s,"u1","Нужен столик")
+        await self.auto_done(s,"auto1")
+        turn=s.current
+        proposal={"id":"offer-1"}
+        self.service.snapshot.return_value={"proposal":proposal}
+        self.service.presented_offer=None
+        # An unsolicited or stale display acknowledgement authorizes nothing.
+        await s.playback({"type":"proposal_presented","proposal_id":"offer-1","turn_id":turn.ctx.turn_id})
+        self.assertIsNone(self.service.presented_offer)
+        s.requested=None
+        await s.tool_completed({"reply":"Предлагаю бронь","dialog":{"proposal":proposal}})
+        shown=next(e for e in self.browser if e["type"]=="dialog")
+        self.assertEqual(shown["turn_id"],turn.ctx.turn_id)
+        await s.playback({"type":"proposal_presented","proposal_id":"old","turn_id":turn.ctx.turn_id})
+        self.assertIsNone(self.service.presented_offer)
+        await s.playback({"type":"proposal_presented","proposal_id":"offer-1","turn_id":"old-turn"})
+        self.assertIsNone(self.service.presented_offer)
+        await s.playback({"type":"proposal_presented","proposal_id":"offer-1","turn_id":turn.ctx.turn_id})
+        self.assertEqual(self.service.presented_offer,"offer-1")
+        await s.event({"type":"response.created","response":{"id":"offer-speech"}})
+        await s.event({"type":"input_audio_buffer.speech_started","item_id":"confirmation"})
+        self.assertIn("offer-speech",s.cancelled)
+        self.assertEqual(self.service.presented_offer,"offer-1")
+        self.assertIn("create_reservation",{t["name"] for t in tools({
+            "proposal":proposal,"proposal_presented":True,"proposal_heard":False})})
+
+    @bounded_async
     async def test_unverified_audio_limit_cancels_without_partial_playback(self):
         import base64
         s=self.session()
@@ -299,11 +328,13 @@ class RealtimeMCPTests(unittest.TestCase):
         offered=await self.offer()
         old=offered["dialog"]["proposal"]["id"]
         self.service.heard_offer=old
+        self.service.presented_offer=old
         changed=await self.execute("respond",{**self.plan("other",name="Анна",guests=2,
             date="2026-12-11",start_hour=21,end_hour=22),"reply_text":"Бронирую"},"Лучше на двоих")
         self.assertIsNotNone(changed["dialog"]["proposal"],changed)
         self.assertNotEqual(changed["dialog"]["proposal"]["id"],old)
         self.assertEqual(changed["dialog"]["proposal"]["arguments"]["guests"],2)
+        self.assertFalse(self.service.snapshot(self.ctx)["proposal_presented"])
         denied=await self.execute("create_reservation",{"proposal_id":old,"user_text":"Да бронируй"},"Да бронируй")
         self.assertIsNone(denied["dialog"]["reservation"])
 
@@ -315,6 +346,19 @@ class RealtimeMCPTests(unittest.TestCase):
         text="Константин да бронируй я подтверждаю"
         booked=await self.execute("create_reservation",{"proposal_id":self.service.heard_offer,
             "user_text":text,"name":"Константин"},text)
+        self.assertIsNotNone(booked["dialog"]["reservation"],booked)
+        self.assertIn("создана",booked["reply"])
+
+    @bounded_async
+    async def test_visible_offer_confirmation_creates_without_completed_audio(self):
+        offered=await self.offer()
+        offer=offered["dialog"]["proposal"]
+        self.service.presented_offer=offer["id"]
+        snapshot=self.service.snapshot(self.ctx)
+        self.assertTrue(snapshot["proposal_presented"])
+        self.assertFalse(snapshot["proposal_heard"])
+        booked=await self.execute("create_reservation",{
+            "proposal_id":offer["id"],"user_text":"Бронируй"},"Бронируй")
         self.assertIsNotNone(booked["dialog"]["reservation"],booked)
         self.assertIn("создана",booked["reply"])
 

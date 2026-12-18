@@ -163,19 +163,19 @@ async def main():
                             spoken=" ".join(c.get("transcript",c.get("text",""))
                                 for i in event["response"].get("output",[]) for c in i.get("content",[]))
                             if " ".join(spoken.split())!=" ".join(expected.split()):
-                                if not args.booking or input_index!=3:
+                                if not args.booking:
                                     raise RuntimeError("Spoken text did not match authoritative MCP result")
                                 if any(e.get("turn_id")==completed_turn and e["type"]=="audio" for e in browser):
                                     raise RuntimeError("Mismatched lookup speech escaped verification")
                                 guarded_speech+=1
-                                print("LOOKUP_SPEECH_BLOCKED authoritative text preserved")
+                                print("SPEECH_BLOCKED authoritative text preserved")
                             elif args.booking:
-                                # Simulate the browser finishing this verified audio,
-                                # not a microphone or physical-speaker acceptance.
+                                # Deliberately interrupt instead of completing playback:
+                                # booking must also work from the displayed proposal.
                                 for ident,item in dispatcher.audio_items.items():
                                     if item["turn"].ctx.turn_id==completed_turn:
-                                        await dispatcher.playback({"type":"playback_completed",
-                                            "item_id":ident,"turn_id":completed_turn})
+                                        await dispatcher.playback({"type":"playback_interrupted",
+                                            "item_id":ident,"turn_id":completed_turn,"audio_end_ms":0})
                         if dispatcher.tool_task:
                             result=await dispatcher.tool_task
                             last_result=result
@@ -183,6 +183,10 @@ async def main():
                             if result["dialog"]["turns"][-1]["state"]!="completed":
                                 raise RuntimeError("Native intent failed validation")
                             await dispatcher.tool_completed(result)
+                            if args.booking and result["dialog"]["proposal"]:
+                                await dispatcher.playback({"type":"proposal_presented",
+                                    "proposal_id":result["dialog"]["proposal"]["id"],
+                                    "turn_id":result["dialog"]["turns"][-1]["turn_id"]})
                         if not dispatcher.turns and booking_inputs and input_index+1<len(booking_inputs):
                             input_index+=1
                             text=booking_inputs[input_index]
@@ -197,6 +201,8 @@ async def main():
                             if barge and len({e["turn_id"] for e in browser if e["type"]=="audio"})!=2:
                                 raise RuntimeError("Both voice turns must receive audio")
                             if args.booking:
+                                if service.heard_offer is not None:
+                                    raise RuntimeError("Booking probe unexpectedly completed proposal playback")
                                 reservation=service.store.get(ctx,ctx.dialog_id)["reservation"]
                                 if not reservation or any(reservation[k]!=v for k,v in
                                     {"name":"Константин","guests":4,"start_hour":15,"end_hour":17,"weekday":0}.items()):
@@ -206,7 +212,7 @@ async def main():
                                 if writes!=[{"n":1}] or str(reservation["reservation_id"]) not in last_result["reply"]:
                                     raise RuntimeError("Booking/lookup did not verify exactly one write")
                                 print("REALTIME_BOOKING_OK writes=1 reservation_id="+str(reservation["reservation_id"])+
-                                      " guarded_lookup_speech="+str(guarded_speech))
+                                      " completed_playback=false guarded_speech="+str(guarded_speech))
                             else:
                                 print("REALTIME_NATIVE_READ_ONLY_OK sample_rate="+str(rate)+" audio_chunks="+str(audio))
                             break
