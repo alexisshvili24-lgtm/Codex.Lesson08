@@ -40,9 +40,12 @@ async def main():
     parser.add_argument("--handshake",action="store_true",help="Only configure audio, without synthesis or generation")
     parser.add_argument("--booking",action="store_true",help="Book exactly once and find it in an isolated temporary restaurant")
     parser.add_argument("--burst-booking",action="store_true",help="With --booking, queue duration and confirmation fragments before planning completes")
+    parser.add_argument("--change-booking",action="store_true",help="With --booking, cancel the old booking and confirm a replacement in temporary SQLite")
     args=parser.parse_args()
     if args.burst_booking and not args.booking:
         parser.error("--burst-booking requires --booking")
+    if args.change_booking and (not args.booking or args.burst_booking):
+        parser.error("--change-booking requires --booking and cannot combine with --burst-booking")
     if args.booking and (args.audio or args.barge or args.handshake):
         parser.error("--booking cannot be combined with audio/barge/handshake")
     rate=args.rate
@@ -99,6 +102,8 @@ async def main():
                 booking_inputs=[f"Хочу столик на понедельник {monday}, на восемь человек с 17:00",
                                 "Константин","На два","На два часа","Подтверждаю",
                                 "Подтверждаю бронируй","Какая у меня бронь?"]
+            if args.change_booking:
+                booking_inputs[3:3]=["Отмени предыдущую бронь и сделай с 17 до 19", "Да, подтверждаю новую бронь"]
             text=booking_inputs[0]
         dialog=service.store.create(lookup)
         ctx=replace(lookup,dialog_id=dialog["id"])
@@ -123,7 +128,7 @@ async def main():
                     second_feeder=asyncio.create_task(feed())
             dispatcher=RealtimeSession(ctx,service,journal,send,emit,sample_rate=rate)
             await send(session_config("filipp",rate))
-            async with asyncio.timeout(75):
+            async with asyncio.timeout(120 if args.change_booking else 75):
                 while True:
                     event=json.loads(await ws.recv())
                     if event["type"]=="error":
@@ -215,14 +220,17 @@ async def main():
                                     raise RuntimeError("Booking probe unexpectedly completed proposal playback")
                                 reservation=service.store.get(ctx,ctx.dialog_id)["reservation"]
                                 expected={"name":"Константин","guests":8 if args.burst_booking else 4,
-                                    "start_hour":17 if args.burst_booking else 15,"end_hour":19 if args.burst_booking else 17,"weekday":0}
+                                    "start_hour":17 if args.burst_booking or args.change_booking else 15,
+                                    "end_hour":19 if args.burst_booking or args.change_booking else 17,"weekday":0}
                                 if not reservation or any(reservation[k]!=v for k,v in expected.items()):
                                     raise RuntimeError("Expected booking is missing from temporary database")
                                 with db.connection(ctx) as conn:
                                     writes=db.execute(conn,ctx,"SELECT COUNT(*) AS n FROM processed_operations WHERE kind='create_reservation'")
-                                if writes!=[{"n":1}] or str(reservation["reservation_id"]) not in last_result["reply"]:
-                                    raise RuntimeError("Booking/lookup did not verify exactly one write")
-                                print("REALTIME_BOOKING_OK writes=1 reservation_id="+str(reservation["reservation_id"])+
+                                    cancellations=db.execute(conn,ctx,"SELECT COUNT(*) AS n FROM processed_operations WHERE kind='cancel_reservation'")
+                                expected_writes=2 if args.change_booking else 1
+                                if writes!=[{"n":expected_writes}] or cancellations!=[{"n":int(args.change_booking)}] or str(reservation["reservation_id"]) not in last_result["reply"]:
+                                    raise RuntimeError("Booking/lookup did not verify expected create/cancel counts")
+                                print("REALTIME_BOOKING_OK writes="+str(expected_writes)+" cancellations="+str(int(args.change_booking))+" reservation_id="+str(reservation["reservation_id"])+
                                       " completed_playback=false guarded_speech="+str(guarded_speech))
                             else:
                                 print("REALTIME_NATIVE_READ_ONLY_OK sample_rate="+str(rate)+" audio_chunks="+str(audio))

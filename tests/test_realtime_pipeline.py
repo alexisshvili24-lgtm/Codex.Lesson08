@@ -296,6 +296,65 @@ class RealtimeQueueTests(unittest.TestCase):
 
 
 class RealtimeMCPTests(unittest.TestCase):
+    async def booked_offer(self):
+        offered=await self.offer()
+        ident=offered["dialog"]["proposal"]["id"]
+        self.service.presented_offer=ident
+        return await self.execute("create_reservation",{"proposal_id":ident,"user_text":"Бронируй"},"Бронируй")
+
+    @bounded_async
+    async def test_cancel_old_booking_prepares_new_time_but_requires_new_confirmation(self):
+        booked=await self.booked_offer()
+        old=booked["dialog"]["reservation"]
+        change=await self.execute("respond",{**self.plan("other",name="Анна",guests=4,
+            date="2026-12-11",start_hour=22,end_hour=23),"reply_text":"Перенёс"},"Нет, надо с 22 до 23")
+        self.assertEqual(change["dialog"]["reservation"],old)
+        self.assertIn("Текущая бронь сохранена",change["reply"])
+        text="Отмени предыдущую бронь и сделай с 22 до 23"
+        changed=await self.execute("cancel_and_prepare",{"reservation_id":old["reservation_id"],
+            "user_text":text,"date":None,"start_hour":None,"end_hour":None,
+            "replacement":self.plan("visit",name="Анна",guests=4,date="2026-12-11",start_hour=22,end_hour=23)},text)
+        self.assertIsNone(changed["dialog"]["reservation"],changed)
+        self.assertIn("отменена",changed["reply"])
+        self.assertIn("Бронь ещё не создана",changed["reply"])
+        proposal=changed["dialog"]["proposal"]
+        self.assertEqual(proposal["arguments"]["start_hour"],22)
+        self.service.presented_offer=proposal["id"]
+        again=await self.execute("create_reservation",{"proposal_id":proposal["id"],"user_text":"Да"},"Да")
+        self.assertEqual(again["dialog"]["reservation"]["start_hour"],22)
+        self.assertNotEqual(again["dialog"]["reservation"]["reservation_id"],old["reservation_id"])
+
+    @bounded_async
+    async def test_cancel_and_prepare_does_not_ignore_mismatched_old_qualifiers(self):
+        booked=await self.booked_offer()
+        old=booked["dialog"]["reservation"]
+        text="Отмени бронь с 22 до 23 и подбери другую"
+        result=await self.execute("cancel_and_prepare",{"reservation_id":old["reservation_id"],
+            "user_text":text,"date":"2026-12-11","start_hour":22,"end_hour":23,
+            "replacement":self.plan("visit",name="Анна",guests=4,date="2026-12-11",start_hour=22,end_hour=23)},text)
+        self.assertEqual(result["dialog"]["reservation"],old)
+        self.assertIsNone(result["dialog"]["proposal"])
+
+    @bounded_async
+    async def test_failed_replacement_read_keeps_cancellation_fact(self):
+        booked=await self.booked_offer()
+        original=self.mcp.connect
+        calls=0
+        @asynccontextmanager
+        async def connect(ctx,grant=None):
+            nonlocal calls
+            calls+=1
+            if calls==2: raise OSError("read unavailable")
+            async with original(ctx,grant) as session: yield session
+        self.mcp.connect=connect
+        text="Отмени старую и подбери с 22 до 23"
+        result=await self.execute("cancel_and_prepare",{"reservation_id":booked["dialog"]["reservation"]["reservation_id"],
+            "user_text":text,"date":None,"start_hour":None,"end_hour":None,
+            "replacement":self.plan("visit",name="Анна",guests=4,date="2026-12-11",start_hour=22,end_hour=23)},text)
+        self.assertIsNone(result["dialog"]["reservation"])
+        self.assertIsNone(result["dialog"]["proposal"])
+        self.assertIn("Новый интервал пока не проверен",result["reply"])
+
     @bounded_async
     async def test_future_confirmation_cannot_write_or_destroy_current_offer(self):
         offered=await self.offer()
