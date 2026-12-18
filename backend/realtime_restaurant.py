@@ -135,7 +135,9 @@ class RealtimeRestaurant:
                 intent = parse_plan(INTENT_MODELS[name],arguments,
                                     required_slots=name in ("respond","get_restaurant_info","get_day_schedule","check_availability"))
                 if name == "create_reservation":
-                    if (not offer or active or intent.proposal_id!=offer["id"] or intent.user_text!=text
+                    if intent.user_text!=text:
+                        raise LLMError("LIVE_INPUT_MISMATCH","Яндекс сопоставил действие с другой репликой. Предложение сохранено; подтвердите его текущей репликой.")
+                    if (not offer or active or intent.proposal_id!=offer["id"]
                             or offer["id"] not in (self.heard_offer,self.presented_offer)):
                         raise LLMError("CONFIRMATION_CHANGED","Сначала получите новое предложение и подтвердите его параметры.")
                     args = dict(offer["arguments"])
@@ -160,7 +162,9 @@ class RealtimeRestaurant:
                     if name == "respond":
                         changed=any(value is not None and value!=prior["slots"].get(key)
                                     for key,value in plan.slots.model_dump().items())
-                        if plan.action=="other" and changed and active is None:
+                        complete=all(getattr(plan.slots,key) is not None for key in
+                                     ("weekday","guests","start_hour","end_hour"))
+                        if plan.action=="other" and active is None and (changed or (not offer and complete)):
                             plan=Plan(action="visit",slots=plan.slots)
                         required,args=choose_tool(plan,now,active)
                         if required is not None:
@@ -232,7 +236,7 @@ class RealtimeRestaurant:
                 code = "MCP_WRITE_UNKNOWN" if code not in ("MCP_REJECTED",) else code
             self.journal.write(level="ERROR",component="realtime_restaurant",operation="tool",step="failed",
                 context=ctx,result="error",error={"code":code,"location":error_location(exc)})
-            self.store.fail(ctx,code)
+            self.store.fail(ctx,code,keep_proposal=code=="LIVE_INPUT_MISMATCH" and not write_started)
             if code=="MCP_WRITE_UNKNOWN":
                 raise unknown_write(name=="cancel_reservation") from None
             reply = str(exc) if isinstance(exc,(LLMError,SettingsError,ToolFailure)) else "Не удалось разобрать параметры. Повторите, пожалуйста, запрос."

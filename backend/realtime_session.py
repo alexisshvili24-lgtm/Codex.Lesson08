@@ -45,6 +45,7 @@ class RealtimeSession:
         self.seen_calls = set()
         self.audio_items = {}
         self.display_offer = None
+        self.input_deletions = {}
         self.cancelled = set()
         self.deadline = None
 
@@ -80,7 +81,7 @@ class RealtimeSession:
             self.auto.append(ident)
 
     async def pump(self):
-        if self.active or self.requested or self.auto or self.speaking or (self.tool_task and not self.tool_task.done()):
+        if self.active or self.requested or self.auto or self.speaking or self.input_deletions or (self.tool_task and not self.tool_task.done()):
             return
         if self.preparing:
             if self.preparing["ack"]=="ready":
@@ -95,9 +96,16 @@ class RealtimeSession:
             self.current = self.turns[0]
         turn = self.current
         if turn.stage in ("waiting","planning"):
+            context = self.service.snapshot(turn.ctx)
+            proposal=context.get("proposal")
+            if (self.display_offer and proposal and proposal["id"]==self.display_offer[0]
+                    and proposal["id"] not in (self.service.presented_offer,self.service.heard_offer)):
+                # The next utterance may already be queued. Do not construct its
+                # tool menu before the browser acknowledges the previous offer.
+                self.deadline=time.monotonic()+15 if self.deadline is None else self.deadline
+                return
             turn.stage = "planning"
             turn.call = None
-            context = self.service.snapshot(turn.ctx)
             context.update({"current_input_id":turn.item_id,"user_text":turn.text})
             config = {"type":"session.update","session":{
                 "instructions":INSTRUCTIONS+"\nЭтап выбора действия. Доверенный контекст:\n"+
@@ -186,6 +194,8 @@ class RealtimeSession:
             if (self.preparing and self.preparing["ack"]=="item" and
                     item.get("id")==self.preparing["item_id"]):
                 self.preparing["ack"] = "ready"
+        elif kind=="conversation.item.deleted":
+            self.input_deletions.pop(event.get("item_id"),None)
         elif kind=="input_audio_buffer.speech_stopped":
             self.speaking = False
             # Yandex can emit transcription.completed and response.created
@@ -201,7 +211,14 @@ class RealtimeSession:
                 raise ValueError("Invalid voice transcript")
             if turn.text is not None and turn.text!=text:
                 raise ValueError("Transcript changed after final event")
+            if turn.text is not None:
+                return  # Duplicate final event: the provider item was already deleted.
             turn.text = text
+            # Keep immutable transcripts in our queue, not provider audio history:
+            # future guest inputs otherwise override the current planning request.
+            if event["item_id"] not in self.input_deletions:
+                self.input_deletions[event["item_id"]]=time.monotonic()
+                await self.send({"type":"conversation.item.delete","item_id":event["item_id"]})
             await self.browser({"type":"transcript","text":text,"turn_id":turn.ctx.turn_id})
         elif kind=="conversation.item.input_audio_transcription.failed":
             raise ValueError("Provider transcription failed")
@@ -317,6 +334,9 @@ class RealtimeSession:
             if self.display_offer is not None and pair==self.display_offer and proposal and proposal["id"]==pair[0]:
                 self.service.presented_offer=pair[0]
                 self.log("proposal_presented",{"proposal_id":pair[0],"turn_id":pair[1]})
+                if not (self.active or self.requested or self.preparing or self.tool_task):
+                    self.deadline=None
+                await self.pump()
             return
         ident = event.get("item_id")
         item = self.audio_items.get(ident)
@@ -336,8 +356,11 @@ class RealtimeSession:
             # drains. An interrupted or merely generated offer cannot authorize a write.
             if item["complete"] and item["turn"].stage=="done" and item["proposal"]:
                 self.service.heard_offer = item["proposal"]["id"]
+                await self.pump()
 
     def check_deadline(self):
+        if self.input_deletions and time.monotonic()-min(self.input_deletions.values())>15:
+            raise TimeoutError("Provider did not acknowledge input history isolation")
         first = self.turns[0] if self.turns else None
         if first and first.text is None and first.committed_at and time.monotonic()-first.committed_at>20:
             raise TimeoutError("Final transcript not received")

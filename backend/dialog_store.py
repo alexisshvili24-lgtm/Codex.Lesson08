@@ -143,9 +143,10 @@ class DialogStore:
                                     (ctx.dialog_id,uuid4().hex,canonical(args),reference,(now+timedelta(minutes=15)).isoformat()))
                 self.db.execute(conn,ctx,"UPDATE dialogs SET updated_at=? WHERE id=?",(self.stamp(),ctx.dialog_id))
 
-    def fail(self,ctx,code):
+    def fail(self,ctx,code,*,keep_proposal=False):
         with self.db.connection(ctx) as conn:
             with self.db.transaction(conn,ctx):
-                self.db.execute(conn,ctx,"DELETE FROM booking_proposals WHERE dialog_id=? AND EXISTS (SELECT 1 FROM dialog_turns WHERE turn_id=? AND dialog_id=? AND state='pending')",(ctx.dialog_id,ctx.turn_id,ctx.dialog_id))
+                if not keep_proposal:
+                    self.db.execute(conn,ctx,"DELETE FROM booking_proposals WHERE dialog_id=? AND EXISTS (SELECT 1 FROM dialog_turns WHERE turn_id=? AND dialog_id=? AND state='pending')",(ctx.dialog_id,ctx.turn_id,ctx.dialog_id))
                 self.db.execute(conn,ctx,"UPDATE dialog_turns SET state='error',error_code=? WHERE turn_id=? AND dialog_id=? AND state='pending'",
                                 (code,ctx.turn_id,ctx.dialog_id))

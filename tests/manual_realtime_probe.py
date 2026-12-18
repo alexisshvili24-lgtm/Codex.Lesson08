@@ -39,7 +39,10 @@ async def main():
     parser.add_argument("--rate",type=int,choices=(24000,44100),default=24000)
     parser.add_argument("--handshake",action="store_true",help="Only configure audio, without synthesis or generation")
     parser.add_argument("--booking",action="store_true",help="Book exactly once and find it in an isolated temporary restaurant")
+    parser.add_argument("--burst-booking",action="store_true",help="With --booking, queue duration and confirmation fragments before planning completes")
     args=parser.parse_args()
+    if args.burst_booking and not args.booking:
+        parser.error("--burst-booking requires --booking")
     if args.booking and (args.audio or args.barge or args.handshake):
         parser.error("--booking cannot be combined with audio/barge/handshake")
     rate=args.rate
@@ -92,6 +95,10 @@ async def main():
                         if label=="понедельник" and day!=service.store.now().date().isoformat())
             booking_inputs=[f"Хочу забронировать столик на понедельник {monday}, на четверых с 15 до 17",
                             "Константин","Да всё верно да бронируй","Привет какие брони у меня есть"]
+            if args.burst_booking:
+                booking_inputs=[f"Хочу столик на понедельник {monday}, на восемь человек с 17:00",
+                                "Константин","На два","На два часа","Подтверждаю",
+                                "Подтверждаю бронируй","Какая у меня бронь?"]
             text=booking_inputs[0]
         dialog=service.store.create(lookup)
         ctx=replace(lookup,dialog_id=dialog["id"])
@@ -138,7 +145,7 @@ async def main():
                     last_result=None
                     guarded_speech=0
                     if pcm is None:
-                        await send({"type":"conversation.item.create","item":{"type":"message","role":"user",
+                        await send({"type":"conversation.item.create","item":{"id":"synthetic-read-only-input","type":"message","role":"user",
                             "content":[{"type":"input_text","text":text}]}})
                         await dispatcher.event({"type":"conversation.item.input_audio_transcription.completed",
                             "item_id":"synthetic-read-only-input","transcript":text})
@@ -188,12 +195,15 @@ async def main():
                                     "proposal_id":result["dialog"]["proposal"]["id"],
                                     "turn_id":result["dialog"]["turns"][-1]["turn_id"]})
                         if not dispatcher.turns and booking_inputs and input_index+1<len(booking_inputs):
-                            input_index+=1
-                            text=booking_inputs[input_index]
-                            await send({"type":"conversation.item.create","item":{"type":"message","role":"user",
-                                "content":[{"type":"input_text","text":text}]}})
-                            await dispatcher.event({"type":"conversation.item.input_audio_transcription.completed",
-                                "item_id":"booking-input-"+str(input_index),"transcript":text})
+                            last=5 if args.burst_booking and input_index==1 else input_index+1
+                            while input_index<last:
+                                input_index+=1
+                                text=booking_inputs[input_index]
+                                ident="booking-input-"+str(input_index)
+                                await send({"type":"conversation.item.create","item":{"id":ident,"type":"message","role":"user",
+                                    "content":[{"type":"input_text","text":text}]}})
+                                await dispatcher.event({"type":"conversation.item.input_audio_transcription.completed",
+                                    "item_id":ident,"transcript":text})
                         target=len(booking_inputs) if booking_inputs else (2 if barge else 1)
                         if not dispatcher.turns and sum(e["type"]=="dialog" for e in browser)>=target:
                             audio=sum(e["type"]=="audio" for e in browser)
@@ -204,8 +214,9 @@ async def main():
                                 if service.heard_offer is not None:
                                     raise RuntimeError("Booking probe unexpectedly completed proposal playback")
                                 reservation=service.store.get(ctx,ctx.dialog_id)["reservation"]
-                                if not reservation or any(reservation[k]!=v for k,v in
-                                    {"name":"Константин","guests":4,"start_hour":15,"end_hour":17,"weekday":0}.items()):
+                                expected={"name":"Константин","guests":8 if args.burst_booking else 4,
+                                    "start_hour":17 if args.burst_booking else 15,"end_hour":19 if args.burst_booking else 17,"weekday":0}
+                                if not reservation or any(reservation[k]!=v for k,v in expected.items()):
                                     raise RuntimeError("Expected booking is missing from temporary database")
                                 with db.connection(ctx) as conn:
                                     writes=db.execute(conn,ctx,"SELECT COUNT(*) AS n FROM processed_operations WHERE kind='create_reservation'")

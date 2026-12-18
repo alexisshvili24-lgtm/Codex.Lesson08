@@ -34,6 +34,8 @@ class RealtimeQueueTests(unittest.TestCase):
                 await self.session_.event({"type":"session.updated","session":event["session"]})
             elif self.auto_ack and event["type"]=="conversation.item.create":
                 await self.session_.event({"type":"conversation.item.created","item":event["item"]})
+            elif self.auto_ack and event["type"]=="conversation.item.delete":
+                await self.session_.event({"type":"conversation.item.deleted","item_id":event["item_id"]})
         async def browser(event): self.browser.append(event)
         self.service=Mock()
         self.service.snapshot.return_value={"reservation":None,"proposal":None}
@@ -70,6 +72,15 @@ class RealtimeQueueTests(unittest.TestCase):
         self.assertEqual(sum(e["type"]=="response.cancel" for e in self.sent),2)
 
     @bounded_async
+    async def test_duplicate_final_transcript_does_not_delete_input_twice(self):
+        s=self.session()
+        await self.utterance(s,"u1","На два часа")
+        await s.event({"type":"conversation.item.input_audio_transcription.completed",
+                       "item_id":"u1","transcript":"На два часа"})
+        self.assertEqual(sum(e["type"]=="conversation.item.delete" for e in self.sent),1)
+        self.assertEqual(len(s.turns),1)
+
+    @bounded_async
     async def test_real_vad_order_without_committed_event_waits_for_automatic_response(self):
         s=self.session()
         await s.event({"type":"input_audio_buffer.speech_started","item_id":"u1"})
@@ -87,6 +98,10 @@ class RealtimeQueueTests(unittest.TestCase):
         await self.utterance(s,"u1","Столы на завтра")
         await self.auto_done(s,"auto1")
         self.assertFalse(any(e["type"]=="response.create" for e in self.sent))
+        self.assertIn("u1",s.input_deletions)
+        await s.event({"type":"conversation.item.deleted","item_id":"unrelated"})
+        self.assertIn("u1",s.input_deletions)
+        await s.event({"type":"conversation.item.deleted","item_id":"u1"})
         config=self.sent[-1]
         await s.event({"type":"session.updated","session":config["session"]})
         item=self.sent[-1]["item"]
@@ -212,6 +227,27 @@ class RealtimeQueueTests(unittest.TestCase):
         self.assertNotIn("cancel_reservation",names(offered))
 
     @bounded_async
+    async def test_queued_confirmation_menu_waits_for_display_ack(self):
+        s=self.session()
+        first=s.input("offer-input")
+        first.text="На два часа"
+        s.current=first
+        second=s.input("confirmation")
+        second.text="Подтверждаю"
+        self.service.presented_offer=None
+        self.service.heard_offer=None
+        proposal={"id":"offer-1"}
+        self.service.snapshot.side_effect=lambda ctx:{"proposal":proposal,
+            "proposal_presented":self.service.presented_offer=="offer-1"}
+        await s.tool_completed({"reply":"Предлагаю бронь","dialog":{"proposal":proposal}})
+        self.assertIs(s.current,second)
+        self.assertFalse(any(e["type"]=="session.update" for e in self.sent))
+        await s.playback({"type":"proposal_presented","proposal_id":"offer-1","turn_id":first.ctx.turn_id})
+        config=next(e for e in self.sent if e["type"]=="session.update")
+        self.assertIn("create_reservation",{t["name"] for t in config["session"]["tools"]})
+        self.assertIn("Подтверждаю",config["session"]["instructions"])
+
+    @bounded_async
     async def test_displayed_offer_can_be_confirmed_while_speech_is_interrupted(self):
         s=self.session()
         await self.utterance(s,"u1","Нужен столик")
@@ -260,6 +296,29 @@ class RealtimeQueueTests(unittest.TestCase):
 
 
 class RealtimeMCPTests(unittest.TestCase):
+    @bounded_async
+    async def test_future_confirmation_cannot_write_or_destroy_current_offer(self):
+        offered=await self.offer()
+        offer=offered["dialog"]["proposal"]
+        self.service.presented_offer=offer["id"]
+        rejected=await self.execute("create_reservation",{
+            "proposal_id":offer["id"],"user_text":"Подтверждаю бронируй"},"На два")
+        self.assertIsNone(rejected["dialog"]["reservation"])
+        self.assertEqual(rejected["dialog"]["proposal"],offer)
+        booked=await self.execute("create_reservation",{
+            "proposal_id":offer["id"],"user_text":"Подтверждаю бронируй"},"Подтверждаю бронируй")
+        self.assertIsNotNone(booked["dialog"]["reservation"],booked)
+
+    @bounded_async
+    async def test_complete_unchanged_slots_without_offer_recheck_availability(self):
+        offered=await self.offer()
+        # Reproduce a previous turn whose safe failure consumed the proposal.
+        await self.execute("create_reservation",{"proposal_id":"old","user_text":"Да"},"Да")
+        result=await self.execute("respond",{**self.plan("other",name="Анна",guests=4,
+            date="2026-12-11",start_hour=21,end_hour=22),"reply_text":"Бронирую"},"На два часа")
+        self.assertIsNotNone(result["dialog"]["proposal"],result)
+        self.assertIn("Бронь ещё не создана",result["reply"])
+
     def setUp(self):
         self.tmp=TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
