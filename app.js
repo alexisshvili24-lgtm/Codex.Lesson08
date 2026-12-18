@@ -214,7 +214,6 @@
  function showDialog(d){
   activeDialog=d;
   byId("chat-title").textContent=d?.title||"Диалоги";
-  byId("connection").textContent=selectedProvider==="yandex"?"SpeechKit · DeepSeek":"GigaAM · DeepSeek";
   renderMessages();renderContext();renderList();chatControls();
  }
  async function loadDialogs(){
@@ -800,7 +799,6 @@
  function renderProvider(data){
   selectedProvider=data.active;
   byId("provider").value=data.active;
-  byId("connection").textContent=data.active==="yandex"?"SpeechKit · DeepSeek":"GigaAM · DeepSeek";
   byId("yandex-folder").value=data.folder_id||"";
   byId("yandex-voice").value=data.voice||"";
   byId("yandex-key-state").textContent=data.key_saved?"Ключ сохранён защищённо.":"Ключ не настроен.";
