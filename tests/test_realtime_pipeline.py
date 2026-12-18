@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 
 from backend.contracts import Operation
 from backend.realtime_session import RealtimeSession
-from backend.realtime_restaurant import RealtimeRestaurant
+from backend.realtime_restaurant import RealtimeRestaurant, tools
 from backend.config import Config
 from backend.database import Database
 from backend.journal import Journal
@@ -112,10 +112,10 @@ class RealtimeQueueTests(unittest.TestCase):
         await s.tool_completed(s.tool_task.result())
         self.assertEqual(sum(e["type"]=="response.create" for e in self.sent),2)
         await s.event({"type":"response.created","response":{"id":"speak1"}})
-        await s.event({"type":"response.output_audio.delta","response_id":"speak1","item_id":"audio1","delta":"AAAA"})
+        await s.event({"type":"response.output_audio.delta","response_id":"speak1","item_id":"audio1","delta":"AAAAAA=="})
         await self.utterance(s,"u2","Лучше на субботу")
         await s.event({"type":"response.output_audio.delta","response_id":"speak1","item_id":"audio1","delta":"BBBB"})
-        self.assertEqual([e["audio"] for e in self.browser if e["type"]=="audio"],["AAAA"])
+        self.assertEqual([e["audio"] for e in self.browser if e["type"]=="audio"],[],"unverified/cancelled speech must never reach speaker")
         self.assertEqual(sum(e["type"]=="response.create" for e in self.sent),2)
 
     @bounded_async
@@ -154,7 +154,7 @@ class RealtimeQueueTests(unittest.TestCase):
         s.requested=None
         await s.pump()
         await s.event({"type":"response.created","response":{"id":"speak1"}})
-        await s.event({"type":"response.output_audio.delta","response_id":"speak1","item_id":"audio1","delta":"AAAA"})
+        await s.event({"type":"response.output_audio.delta","response_id":"speak1","item_id":"audio1","delta":"AAAAAA=="})
         await s.event({"type":"input_audio_buffer.speech_started","item_id":"u2"})
         await s.playback({"type":"playback_interrupted","item_id":"audio1",
                           "turn_id":turn.ctx.turn_id,"audio_end_ms":9999})
@@ -177,13 +177,57 @@ class RealtimeQueueTests(unittest.TestCase):
         s.requested=None
         await s.pump()
         await s.event({"type":"response.created","response":{"id":"speak1"}})
-        await s.event({"type":"response.output_audio.delta","response_id":"speak1","item_id":"audio1","delta":"AAAA"})
+        await s.event({"type":"response.output_audio.delta","response_id":"speak1","item_id":"audio1","delta":"AAAAAA=="})
         await s.playback({"type":"playback_completed","item_id":"audio1","turn_id":turn.ctx.turn_id})
         self.assertNotEqual(self.service.heard_offer,"offer-1")
         await s.event({"type":"response.done","response":{"id":"speak1","status":"completed",
             "output":[{"type":"message","content":[{"type":"output_audio","transcript":turn.reply}]}]}})
         await s.playback({"type":"playback_completed","item_id":"audio1","turn_id":turn.ctx.turn_id})
         self.assertEqual(self.service.heard_offer,"offer-1")
+
+    @bounded_async
+    async def test_false_spoken_confirmation_is_never_played(self):
+        s=self.session()
+        await self.utterance(s,"u1","Какая у меня бронь?")
+        await self.auto_done(s,"auto1")
+        s.current.stage="ready_to_speak"
+        s.current.reply="Активная бронь текущего диалога не найдена."
+        s.requested=None
+        await s.pump()
+        await s.event({"type":"response.created","response":{"id":"speech"}})
+        await s.event({"type":"response.output_audio.delta","response_id":"speech","item_id":"audio1","delta":"AAAAAA=="})
+        self.assertFalse(any(e["type"]=="audio" for e in self.browser))
+        await s.event({"type":"response.done","response":{"id":"speech","status":"completed",
+            "output":[{"type":"message","id":"false-confirmation","content":[{"transcript":"Бронь подтверждена"}]}]}})
+        self.assertFalse(any(e["type"]=="audio" for e in self.browser))
+        self.assertTrue(any(e["type"]=="notice" for e in self.browser))
+        self.assertIn({"type":"conversation.item.delete","item_id":"false-confirmation"},self.sent)
+
+    def test_write_tools_require_real_state_but_read_booking_stays_available(self):
+        names=lambda state:{t["name"] for t in tools(state)}
+        self.assertNotIn("create_reservation",names({"proposal":None,"reservation":None}))
+        offered={"proposal":{"id":"offer"},"proposal_heard":True,"reservation":None}
+        self.assertIn("create_reservation",names(offered))
+        self.assertIn("get_current_booking",names(offered))
+        self.assertNotIn("cancel_reservation",names(offered))
+
+    @bounded_async
+    async def test_unverified_audio_limit_cancels_without_partial_playback(self):
+        import base64
+        s=self.session()
+        await self.utterance(s,"u1","Расписание")
+        await self.auto_done(s,"auto1")
+        s.current.stage="ready_to_speak"
+        s.current.reply="Расписание"
+        s.requested=None
+        await s.pump()
+        await s.event({"type":"response.created","response":{"id":"speech"}})
+        event={"type":"response.output_audio.delta","response_id":"speech","item_id":"audio1",
+               "delta":base64.b64encode(bytes(1000000)).decode()}
+        with self.assertRaises(ValueError):
+            for _ in range(6): await s.event(event)
+        self.assertFalse(any(e["type"]=="audio" for e in self.browser))
+        self.assertEqual(self.sent[-1]["type"],"response.cancel")
 
 
 class RealtimeMCPTests(unittest.TestCase):
@@ -217,6 +261,62 @@ class RealtimeMCPTests(unittest.TestCase):
     async def offer(self):
         return await self.execute("check_availability",self.plan("visit",name="Анна",guests=4,
             date="2026-12-11",start_hour=21,end_hour=22),"На четверых завтра с 21 до 22, Анна")
+
+    @bounded_async
+    async def test_availability_then_name_and_confirmation_creates_exactly_one_real_booking(self):
+        available=await self.execute("check_availability",self.plan("availability",guests=4,
+            date="2026-12-11",start_hour=21,end_hour=22),"Завтра на четверых с 21 до 22")
+        self.assertIsNotNone(available["dialog"]["proposal"],available)
+        named=await self.execute("respond",{**self.plan("other",name="Константин",guests=4,
+            date="2026-12-11",start_hour=21,end_hour=22),"reply_text":"Бронь подтверждена"},"Константин")
+        self.assertIsNone(named["dialog"]["reservation"])
+        self.assertIn("Бронь ещё не создана",named["reply"])
+        self.assertEqual(named["dialog"]["proposal"]["arguments"]["name"],"Константин")
+        self.service.heard_offer=named["dialog"]["proposal"]["id"]
+        booked=await self.execute("create_reservation",{
+            "proposal_id":self.service.heard_offer,"user_text":"Да всё верно да бронируй"},"Да всё верно да бронируй")
+        self.assertIsNotNone(booked["dialog"]["reservation"],booked)
+        self.assertEqual(booked["dialog"]["reservation"]["name"],"Константин")
+        duplicate=await self.execute("create_reservation",{
+            "proposal_id":self.service.heard_offer,"user_text":"Да всё верно да бронируй"},"Да всё верно да бронируй")
+        self.assertEqual(duplicate["dialog"]["reservation"]["reservation_id"],booked["dialog"]["reservation"]["reservation_id"])
+        with self.db.connection(self.ctx) as conn:
+            writes=self.db.execute(conn,self.ctx,"SELECT COUNT(*) AS n FROM processed_operations WHERE kind='create_reservation'")
+        self.assertEqual(writes,[{"n":1}])
+
+    @bounded_async
+    async def test_respond_cannot_invent_booking_and_complete_new_slots_prepare_offer(self):
+        greeting=await self.execute("respond",{**self.plan("other"),"reply_text":"Бронь создана"},"Привет")
+        self.assertNotIn("Бронь создана",greeting["reply"])
+        offered=await self.execute("respond",{**self.plan("other",guests=4,date="2026-12-11",
+            start_hour=21,end_hour=22),"reply_text":"Стол №1 забронирован"},"Завтра на четверых с 21 до 22")
+        self.assertIsNotNone(offered["dialog"]["proposal"],offered)
+        self.assertIsNone(offered["dialog"]["reservation"])
+        self.assertIn("Бронь ещё не создана",offered["reply"])
+
+    @bounded_async
+    async def test_changed_guest_count_requires_new_offer_and_invalidates_old_confirmation(self):
+        offered=await self.offer()
+        old=offered["dialog"]["proposal"]["id"]
+        self.service.heard_offer=old
+        changed=await self.execute("respond",{**self.plan("other",name="Анна",guests=2,
+            date="2026-12-11",start_hour=21,end_hour=22),"reply_text":"Бронирую"},"Лучше на двоих")
+        self.assertIsNotNone(changed["dialog"]["proposal"],changed)
+        self.assertNotEqual(changed["dialog"]["proposal"]["id"],old)
+        self.assertEqual(changed["dialog"]["proposal"]["arguments"]["guests"],2)
+        denied=await self.execute("create_reservation",{"proposal_id":old,"user_text":"Да бронируй"},"Да бронируй")
+        self.assertIsNone(denied["dialog"]["reservation"])
+
+    @bounded_async
+    async def test_name_and_explicit_acceptance_can_create_unnamed_offer_without_extra_confirmation(self):
+        offered=await self.execute("check_availability",self.plan("availability",guests=4,
+            date="2026-12-11",start_hour=21,end_hour=22),"Завтра на четверых с 21 до 22")
+        self.service.heard_offer=offered["dialog"]["proposal"]["id"]
+        text="Константин да бронируй я подтверждаю"
+        booked=await self.execute("create_reservation",{"proposal_id":self.service.heard_offer,
+            "user_text":text,"name":"Константин"},text)
+        self.assertIsNotNone(booked["dialog"]["reservation"],booked)
+        self.assertIn("создана",booked["reply"])
 
     @bounded_async
     async def test_actual_mcp_schedule_booking_lookup_and_cancel_without_sequential_agent(self):

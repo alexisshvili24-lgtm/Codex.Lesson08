@@ -67,6 +67,8 @@ class RealtimeSession:
     async def cancel(self):
         if self.active and self.active["id"] not in self.cancelled:
             self.cancelled.add(self.active["id"])
+            if self.active["mode"]=="speech":
+                self.active["audio"].clear()
             await self.send({"type":"response.cancel","response_id":self.active["id"]})
 
     def expect_automatic(self,ident):
@@ -99,7 +101,7 @@ class RealtimeSession:
             config = {"type":"session.update","session":{
                 "instructions":INSTRUCTIONS+"\nЭтап выбора действия. Доверенный контекст:\n"+
                                json.dumps(context,ensure_ascii=False),
-                "tools":tools(),"tool_choice":"required","output_modalities":["text"]}}
+                "tools":tools(context),"tool_choice":"required","output_modalities":["text"]}}
             # A fresh explicit planning request prevents Realtime from treating
             # a repeated guest question as a continuation of its earlier speech.
             # tool_choice is not consistently enforced by all Yandex backends.
@@ -212,7 +214,7 @@ class RealtimeSession:
                 self.active = {"id":ident,"mode":"automatic"}
                 await self.cancel()
             elif self.requested:
-                self.active = {"id":ident,"mode":self.requested}
+                self.active = {"id":ident,"mode":self.requested,"audio":[],"audio_bytes":0}
                 self.requested = None
                 if self.speaking:
                     await self.cancel()
@@ -236,13 +238,20 @@ class RealtimeSession:
                 audio, ident = event.get("delta"),event.get("item_id")
                 if not isinstance(audio,str) or len(audio)>2*1024*1024 or not isinstance(ident,str):
                     raise ValueError("Invalid audio event")
-                duration = len(base64.b64decode(audio,validate=True))*1000/(2*self.sample_rate)
+                decoded=base64.b64decode(audio,validate=True)
+                if not decoded or len(decoded)%2:
+                    raise ValueError("Invalid PCM16 speech")
+                self.active["audio_bytes"]+=len(decoded)
+                if self.active["audio_bytes"]>self.sample_rate*2*120:
+                    await self.cancel()
+                    raise ValueError("Unverified speech buffer limit")
+                duration = len(decoded)*1000/(2*self.sample_rate)
                 item = self.audio_items.setdefault(ident,{"duration":0,"turn":self.current,
                     "proposal":self.service.snapshot(self.current.ctx).get("proposal"),
                     "truncated":False,"complete":False})
                 item["duration"] += duration
-                await self.browser({"type":"audio","audio":audio,"sample_rate":self.sample_rate,"item_id":ident,
-                                    "turn_id":self.current.ctx.turn_id})
+                self.active["audio"].append({"type":"audio","audio":audio,"sample_rate":self.sample_rate,"item_id":ident,
+                                           "turn_id":self.current.ctx.turn_id})
         elif kind=="response.done":
             response = event.get("response",{})
             if not self.active or response.get("id")!=self.active["id"]:
@@ -251,6 +260,8 @@ class RealtimeSession:
             self.active = None
             self.deadline = None
             cancelled = previous["id"] in self.cancelled or response.get("status") in ("cancelled","incomplete","failed")
+            if previous["mode"]=="speech" and (self.speaking or len(self.turns)>1):
+                cancelled=True
             if previous["mode"]=="planning":
                 if cancelled:
                     self.current.call = None
@@ -275,11 +286,20 @@ class RealtimeSession:
                 exact = " ".join(spoken.split())==" ".join(self.current.reply.split())
                 if not cancelled and not exact:
                     self.log("speech_text_mismatch",{"expected":self.current.reply,"spoken":spoken},level="WARNING")
+                    # The guest never heard this rejected answer. Remove it from
+                    # native history too, so a false confirmation cannot become
+                    # context for the next booking decision.
+                    for output in response.get("output",[]):
+                        if output.get("type")=="message" and isinstance(output.get("id"),str):
+                            await self.send({"type":"conversation.item.delete","item_id":output["id"]})
                     await self.browser({"type":"notice","message":
-                        "Озвучивание отличается от сохранённого ответа. Проверьте текст в чате."})
+                        "Яндекс изменил текст ответа. Озвучивание не воспроизводится; правильный ответ сохранён в чате."})
                 for item in self.audio_items.values():
                     if item["turn"] is self.current:
                         item["complete"] = not cancelled and exact and response.get("status")=="completed"
+                if not cancelled and exact and response.get("status")=="completed":
+                    for chunk in previous.get("audio",[]):
+                        await self.browser(chunk)
                 await self.browser({"type":"audio_done","turn_id":self.current.ctx.turn_id})
                 self.finish()
         elif kind=="error":

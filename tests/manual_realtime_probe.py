@@ -1,7 +1,7 @@
 """Opt-in PAID native Realtime probe using saved Yandex credentials.
 
-No microphone and no production booking writes. Only a read-only schedule
-question against an isolated temporary restaurant. Provider JSON is audited
+No microphone and no production booking writes. Default is a read-only schedule
+question; --booking checks booking/lookup in an isolated temporary restaurant. Provider JSON is audited
 with the application journal; generated audio bytes are never logged.
 Run from the application root with its Python: python -B tests/manual_realtime_probe.py
 """
@@ -38,7 +38,10 @@ async def main():
     parser.add_argument("--barge",action="store_true")
     parser.add_argument("--rate",type=int,choices=(24000,44100),default=24000)
     parser.add_argument("--handshake",action="store_true",help="Only configure audio, without synthesis or generation")
+    parser.add_argument("--booking",action="store_true",help="Book exactly once and find it in an isolated temporary restaurant")
     args=parser.parse_args()
+    if args.booking and (args.audio or args.barge or args.handshake):
+        parser.error("--booking cannot be combined with audio/barge/handshake")
     rate=args.rate
     cfg=Config()
     journal=Journal(cfg)
@@ -82,6 +85,14 @@ async def main():
         settings.llm_identity=lambda ctx:(identity,model)
         settings.llm_key=lambda *args:key
         service=RealtimeRestaurant(settings,RestaurantMCP(db))
+        booking_inputs=None
+        if args.booking:
+            from backend.dialog_agent import allowed_dates
+            monday=next(day for day,label in allowed_dates(service.store.now()).items()
+                        if label=="понедельник" and day!=service.store.now().date().isoformat())
+            booking_inputs=[f"Хочу забронировать столик на понедельник {monday}, на четверых с 15 до 17",
+                            "Константин","Да всё верно да бронируй","Привет какие брони у меня есть"]
+            text=booking_inputs[0]
         dialog=service.store.create(lookup)
         ctx=replace(lookup,dialog_id=dialog["id"])
         usage=replace(lookup,call_id=uuid4().hex)
@@ -123,6 +134,9 @@ async def main():
                     provider="yandex",cost=Cost("unknown",None,"attempt_started"),status="unknown")
                 try:
                     feeder=None
+                    input_index=0
+                    last_result=None
+                    guarded_speech=0
                     if pcm is None:
                         await send({"type":"conversation.item.create","item":{"type":"message","role":"user",
                             "content":[{"type":"input_text","text":text}]}})
@@ -140,26 +154,61 @@ async def main():
                     while True:
                         event=json.loads(await ws.recv())
                         expected=None
+                        completed_turn=None
                         if event.get("type")=="response.done" and dispatcher.active and dispatcher.active["mode"]=="speech":
                             expected=dispatcher.current.reply
+                            completed_turn=dispatcher.current.ctx.turn_id
                         await dispatcher.event(redact(event,(key,)))
                         if expected is not None and event["response"].get("status")=="completed":
                             spoken=" ".join(c.get("transcript",c.get("text",""))
                                 for i in event["response"].get("output",[]) for c in i.get("content",[]))
                             if " ".join(spoken.split())!=" ".join(expected.split()):
-                                raise RuntimeError("Spoken text did not match authoritative MCP result")
+                                if not args.booking or input_index!=3:
+                                    raise RuntimeError("Spoken text did not match authoritative MCP result")
+                                if any(e.get("turn_id")==completed_turn and e["type"]=="audio" for e in browser):
+                                    raise RuntimeError("Mismatched lookup speech escaped verification")
+                                guarded_speech+=1
+                                print("LOOKUP_SPEECH_BLOCKED authoritative text preserved")
+                            elif args.booking:
+                                # Simulate the browser finishing this verified audio,
+                                # not a microphone or physical-speaker acceptance.
+                                for ident,item in dispatcher.audio_items.items():
+                                    if item["turn"].ctx.turn_id==completed_turn:
+                                        await dispatcher.playback({"type":"playback_completed",
+                                            "item_id":ident,"turn_id":completed_turn})
                         if dispatcher.tool_task:
                             result=await dispatcher.tool_task
+                            last_result=result
                             print("NATIVE_TOOL_RESULT",result["reply"][:300])
                             if result["dialog"]["turns"][-1]["state"]!="completed":
                                 raise RuntimeError("Native intent failed validation")
                             await dispatcher.tool_completed(result)
-                        if not dispatcher.turns and sum(e["type"]=="dialog" for e in browser)>=(2 if barge else 1):
+                        if not dispatcher.turns and booking_inputs and input_index+1<len(booking_inputs):
+                            input_index+=1
+                            text=booking_inputs[input_index]
+                            await send({"type":"conversation.item.create","item":{"type":"message","role":"user",
+                                "content":[{"type":"input_text","text":text}]}})
+                            await dispatcher.event({"type":"conversation.item.input_audio_transcription.completed",
+                                "item_id":"booking-input-"+str(input_index),"transcript":text})
+                        target=len(booking_inputs) if booking_inputs else (2 if barge else 1)
+                        if not dispatcher.turns and sum(e["type"]=="dialog" for e in browser)>=target:
                             audio=sum(e["type"]=="audio" for e in browser)
                             if not audio: raise RuntimeError("No generated audio")
                             if barge and len({e["turn_id"] for e in browser if e["type"]=="audio"})!=2:
                                 raise RuntimeError("Both voice turns must receive audio")
-                            print("REALTIME_NATIVE_READ_ONLY_OK sample_rate="+str(rate)+" audio_chunks="+str(audio))
+                            if args.booking:
+                                reservation=service.store.get(ctx,ctx.dialog_id)["reservation"]
+                                if not reservation or any(reservation[k]!=v for k,v in
+                                    {"name":"Константин","guests":4,"start_hour":15,"end_hour":17,"weekday":0}.items()):
+                                    raise RuntimeError("Expected booking is missing from temporary database")
+                                with db.connection(ctx) as conn:
+                                    writes=db.execute(conn,ctx,"SELECT COUNT(*) AS n FROM processed_operations WHERE kind='create_reservation'")
+                                if writes!=[{"n":1}] or str(reservation["reservation_id"]) not in last_result["reply"]:
+                                    raise RuntimeError("Booking/lookup did not verify exactly one write")
+                                print("REALTIME_BOOKING_OK writes=1 reservation_id="+str(reservation["reservation_id"])+
+                                      " guarded_lookup_speech="+str(guarded_speech))
+                            else:
+                                print("REALTIME_NATIVE_READ_ONLY_OK sample_rate="+str(rate)+" audio_chunks="+str(audio))
                             break
                 finally:
                     if feeder:
