@@ -15,6 +15,7 @@
   model_calls_enabled:true
  });
  const server=initial(), calls=[];
+ let activeProvider="polza";
  const zero=()=>({actual_rub:"0",estimated_rub:"0",total_rub:"0",unknown_count:0,count:0});
  const emptySlots=()=>({name:null,guests:null,weekday:null,day_offset:null,start_hour:null,end_hour:null,duration_hours:null});
  const dialogs=[{id:"a".repeat(32),title:"Столик на среду",slots:{...emptySlots(),weekday:2,day_offset:1,guests:4,start_hour:18,end_hour:20,duration_hours:2},
@@ -224,7 +225,7 @@
     },cancel:async()=>{},releaseLock:()=>{}
    })}};
   }
-  if(url==="/api/settings/providers"&&method==="GET")return reply(true,{active:"polza",costs:{}});
+  if(url==="/api/settings/providers"&&method==="GET")return reply(true,{active:activeProvider,costs:{}});
   if(url==="/api/settings"&&method==="GET"){fakeMetadata();return reply(true,server);}
   if(url==="/api/settings/key"&&method==="PUT"){
    const supplied=JSON.parse(options.body).api_key;
@@ -896,6 +897,33 @@
    assert(el("generation-controls").hidden&&el("stop-generation").disabled&&!el("message").disabled,"stop controls not reset");
    visibleText("messages","Генерация остановлена пользователем");
    visibleText("notice","Генерация остановлена пользователем");
+  });
+  await step("phone in composer switches live mode, locks text and preserves draft",async()=>{
+   activeProvider="yandex";
+   nav("settings").click();await idle();
+   el("chat-list").children[0].click();await idle();
+   typeDraft("Сохранённый черновик");
+   const phone=el("live-toggle"),proto=window.LiveConversation.prototype;
+   const start=proto.start,stop=proto.stop;
+   assert(phone.parentElement===el("composer"),"phone must be beside message input");
+   assert(Array.from(phone.children).some(c=>c.tagName.toLowerCase()==="svg"),"phone icon missing");
+   const before=turnTexts.length;
+   proto.start=async function(){this.active=true;this.update("Живой разговор включён");};
+   proto.stop=async function(){this.active=false;this.update("Разговор завершён");};
+   try{
+    assert(!phone.disabled,"live mode should be available for Yandex");
+    phone.click();await idle();
+    assert(el("message").disabled&&el("mic").disabled&&el("send").disabled,"live must lock sequential input");
+    assert(!phone.disabled&&phone.getAttribute("aria-pressed")==="true","hang up must remain available");
+    assert(phone.getAttribute("aria-label")==="Завершить живой разговор","hang-up accessible label missing");
+    el("composer").dispatchEvent(new Event("submit",{bubbles:true}));await idle();
+    assert(turnTexts.length===before,"live mode submitted sequential request");
+    phone.click();await idle();
+    assert(!el("message").disabled&&!el("mic").disabled&&!el("send").disabled,"hang up must restore input");
+    assert(el("message").value==="Сохранённый черновик","call erased draft");
+    assert(phone.getAttribute("aria-pressed")==="false","phone did not return to idle");
+    assert(phone.children.length>0,"state updates removed phone SVG");
+   }finally{proto.start=start;proto.stop=stop;activeProvider="polza";}
   });
   return named;
  }

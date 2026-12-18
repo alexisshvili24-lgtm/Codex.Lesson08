@@ -53,7 +53,7 @@
    }
   });
  byId("live-toggle").addEventListener("click",async()=>{
-  if(live.active){await live.stop();return;}
+  if(live.active){await live.stop();input.focus();return;}
   if(busy()||!activeDialog||dictation.capture||dictation.pending||speech.player||speech.pending)return;
   await live.start(activeDialog.id);
  });
@@ -68,9 +68,14 @@
   const blocked=busy();
   byId("live-toggle").disabled=!live.active&&(blocked||!activeDialog||selectedProvider!=="yandex"
    ||!!dictation.capture||!!dictation.pending||!!speech.player||!!speech.pending);
-  byId("live-toggle").textContent=live.active?"Завершить живой разговор":"Начать живой разговор · Яндекс";
+  const callLabel=live.active?"Завершить живой разговор":"Начать живой разговор с Яндексом";
+  byId("live-toggle").setAttribute("aria-label",callLabel);
+  byId("live-toggle").setAttribute("title",selectedProvider!=="yandex"&&!live.active?
+   "Выберите Яндекс в настройках для живого разговора":callLabel);
+  byId("live-toggle").setAttribute("aria-pressed",String(live.active));
   generationControls();
   input.disabled=blocked||!activeDialog;
+  input.placeholder=live.active?"Идёт живой разговор. Завершите звонок, чтобы написать сообщение.":"Напишите сообщение…";
   dictationControls(blocked);
   byId("new-chat").disabled=blocked;
   navigationButtons.forEach(b=>b.disabled=blocked);

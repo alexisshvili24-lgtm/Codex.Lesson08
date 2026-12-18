@@ -34,6 +34,7 @@ class Element{
  append(...items){for(const item of items){item.parentElement=this;this.children.push(item);}}
  replaceChildren(...items){for(const c of this.children)c.parentElement=null;this.children=[];this.append(...items);}
  setAttribute(k,v){this.attributes[k]=String(v);}
+ getAttribute(k){return this.attributes[k]??null;}
  hasAttribute(k){return Object.hasOwn(this.attributes,k);}
  addEventListener(type,fn){(this.listeners[type]??=[]).push(fn);}
  dispatchEvent(event){
