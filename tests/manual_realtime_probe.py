@@ -8,6 +8,7 @@ Run from the application root with its Python: python -B tests/manual_realtime_p
 import asyncio
 import base64
 from array import array
+import argparse
 from dataclasses import replace
 import json
 from pathlib import Path
@@ -26,12 +27,19 @@ from backend.settings import SettingsService
 from backend.restaurant_mcp import RestaurantMCP
 from backend.realtime_restaurant import RealtimeRestaurant
 from backend.realtime_session import RealtimeSession
-from backend.yandex_live import session_config, MODEL
+from backend.yandex_live import session_config, validate_audio_clock, MODEL
 from backend.yandex import TTS_URL, tts_cost
 from backend.settings import YANDEX_TTS
 
 
 async def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--audio",action="store_true")
+    parser.add_argument("--barge",action="store_true")
+    parser.add_argument("--rate",type=int,choices=(24000,44100),default=24000)
+    parser.add_argument("--handshake",action="store_true",help="Only configure audio, without synthesis or generation")
+    args=parser.parse_args()
+    rate=args.rate
     cfg=Config()
     journal=Journal(cfg)
     production=SettingsService(Database(cfg,journal))
@@ -42,8 +50,8 @@ async def main():
     journal.known_secrets=(*journal.known_secrets,key)
     text="Какие свободные столики есть завтра?"
     pcm=None
-    barge="--barge" in sys.argv
-    if "--audio" in sys.argv or barge:
+    barge=args.barge
+    if (args.audio or barge) and not args.handshake:
         tts_usage=replace(lookup,call_id=uuid4().hex)
         production.record_usage(tts_usage,key_id=identity,role="tts",model=YANDEX_TTS,
             provider="yandex",cost=Cost("unknown",None,"attempt_started"),status="unknown")
@@ -57,17 +65,16 @@ async def main():
         if response.status_code!=200 or not response.content or len(response.content)%2:
             raise RuntimeError("Synthetic input TTS failed")
         production.finish_attempt(tts_usage,tts_cost(text),"ok")
-        # SpeechKit v1 does not synthesize 24 kHz. Resample this diagnostic
-        # input from 16 to 24 kHz; browser capture itself is already 24 kHz.
+        # SpeechKit v1 input fixture is 16 kHz. Only this diagnostic upsamples
+        # it; the browser sends its native audio rate without any resampling.
         source=array("h",response.content)
         if sys.byteorder!="little": source.byteswap()
         samples=array("h")
-        for index in range(len(source)*3//2):
-            position=index*2
-            base,remainder=divmod(position,3)
-            samples.append(round((source[base]*(3-remainder)+source[min(base+1,len(source)-1)]*remainder)/3))
+        for index in range(len(source)*rate//16000):
+            base,remainder=divmod(index*16000,rate)
+            samples.append(round((source[base]*(rate-remainder)+source[min(base+1,len(source)-1)]*remainder)/rate))
         if sys.byteorder!="little": samples.byteswap()
-        pcm=samples.tobytes()+bytes(48000)
+        pcm=samples.tobytes()+bytes(rate*2)
     with TemporaryDirectory() as tmp:
         db=Database(Config(db_path=Path(tmp)/"probe.sqlite3"),journal)
         db.initialize(lookup)
@@ -96,14 +103,22 @@ async def main():
                     await dispatcher.playback({"type":"playback_interrupted","item_id":event["item_id"],
                         "turn_id":event["turn_id"],"audio_end_ms":0})
                     second_feeder=asyncio.create_task(feed())
-            dispatcher=RealtimeSession(ctx,service,journal,send,emit)
-            await send(session_config("filipp"))
+            dispatcher=RealtimeSession(ctx,service,journal,send,emit,sample_rate=rate)
+            await send(session_config("filipp",rate))
             async with asyncio.timeout(75):
                 while True:
                     event=json.loads(await ws.recv())
                     if event["type"]=="error":
                         raise RuntimeError(redact(event,(key,)))
-                    if event["type"]=="session.updated": break
+                    if event["type"]=="session.updated":
+                        audio=event.get("session",{}).get("audio",{})
+                        formats={direction:audio.get(direction,{}).get("format") for direction in ("input","output")}
+                        journal.write(level="INFO",component="realtime_probe",operation="configure",step="audio_clock",
+                            context=ctx,result="received",response=formats)
+                        print("PROVIDER_AUDIO_CLOCK",json.dumps(formats))
+                        validate_audio_clock(event,rate)
+                        if args.handshake:return
+                        break
                 production.record_usage(usage,key_id=identity,role="llm",model="yandex/"+MODEL,
                     provider="yandex",cost=Cost("unknown",None,"attempt_started"),status="unknown")
                 try:
@@ -115,10 +130,11 @@ async def main():
                             "item_id":"synthetic-read-only-input","transcript":text})
                     else:
                         async def feed():
-                            for offset in range(0,len(pcm),4800):
+                            block=rate//10*2
+                            for offset in range(0,len(pcm),block):
                                 # Log metadata only, never the synthesized input bytes.
                                 await ws.send(json.dumps({"type":"input_audio_buffer.append",
-                                    "audio":base64.b64encode(pcm[offset:offset+4800]).decode("ascii")}))
+                                    "audio":base64.b64encode(pcm[offset:offset+block]).decode("ascii")}))
                                 await asyncio.sleep(0.1)
                         feeder=asyncio.create_task(feed())
                     while True:
@@ -143,7 +159,7 @@ async def main():
                             if not audio: raise RuntimeError("No generated audio")
                             if barge and len({e["turn_id"] for e in browser if e["type"]=="audio"})!=2:
                                 raise RuntimeError("Both voice turns must receive audio")
-                            print("REALTIME_NATIVE_READ_ONLY_OK audio_chunks="+str(audio))
+                            print("REALTIME_NATIVE_READ_ONLY_OK sample_rate="+str(rate)+" audio_chunks="+str(audio))
                             break
                 finally:
                     if feeder:

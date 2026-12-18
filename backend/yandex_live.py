@@ -16,6 +16,7 @@ from .realtime_restaurant import RealtimeRestaurant, INSTRUCTIONS
 from .realtime_session import RealtimeSession
 
 MODEL = "speech-realtime-deepseek-v4-flash"
+SAMPLE_RATES = (24000,44100)
 
 
 def local_connection(socket):
@@ -25,14 +26,54 @@ def local_connection(socket):
             and socket.headers.get("origin") == "http://" + host)
 
 
-def session_config(voice):
+def audio_configuration(message):
+    if message.get("type")=="websocket.disconnect":
+        raise WebSocketDisconnect()
+    raw=message.get("text","")
+    if not isinstance(raw,str) or len(raw)>2000:
+        raise ValueError("Invalid audio configuration")
+    event=json.loads(raw)
+    fields={"type","sample_rate","native_rate","capture_rate","echo_cancellation","noise_suppression","auto_gain_control"}
+    if (not isinstance(event,dict) or set(event)-fields or event.get("type")!="audio_config"
+            or type(event.get("sample_rate")) is not int or event["sample_rate"] not in SAMPLE_RATES):
+        raise ValueError("Unsupported audio clock")
+    native=event.get("native_rate",event["sample_rate"])
+    if type(native) is not int or (native,event["sample_rate"]) not in ((24000,24000),(44100,44100),(48000,24000)):
+        raise ValueError("Unsupported native audio clock")
+    capture_rate=event.get("capture_rate")
+    if capture_rate is not None and (type(capture_rate) is not int or not 8000<=capture_rate<=192000):
+        raise ValueError("Invalid microphone clock")
+    echo=event.get("echo_cancellation")
+    if not (echo is None or type(echo) is bool or echo in ("all","remote-only")):
+        raise ValueError("Invalid echo setting")
+    for name in ("noise_suppression","auto_gain_control"):
+        if event.get(name) is not None and type(event[name]) is not bool:
+            raise ValueError("Invalid capture setting")
+    if echo is False:
+        raise SettingsError("AUDIO_ECHO_DISABLED","Браузер отключил эхоподавление микрофона.",409)
+    return event
+
+
+def session_config(voice,sample_rate=24000):
+    if type(sample_rate) is not int or sample_rate not in SAMPLE_RATES:
+        raise ValueError("Unsupported audio clock")
     return {"type":"session.update","session":{
         "type":"realtime","output_modalities":["audio"],"instructions":INSTRUCTIONS,
-        "audio":{"input":{"format":{"type":"audio/pcm","rate":24000},"languages":["ru"],
+        "audio":{"input":{"format":{"type":"audio/pcm","rate":sample_rate},"languages":["ru"],
                           "turn_detection":{"type":"server_vad","threshold":0.6,
                                             "silence_duration_ms":800}},
-                 "output":{"format":{"type":"audio/pcm","rate":24000},"voice":voice}},
+                 "output":{"format":{"type":"audio/pcm","rate":sample_rate},"voice":voice}},
         "tools":[]}}
+
+
+def validate_audio_clock(event,sample_rate):
+    audio=event.get("session",{}).get("audio",{})
+    for direction in ("input","output"):
+        fmt=audio.get(direction,{}).get("format",{})
+        # Yandex accepts configured rates but returns rate:null in the ACK.
+        # An absent echo is not evidence that the audio clock was changed.
+        if fmt.get("type")!="audio/pcm" or fmt.get("rate") not in (None,sample_rate):
+            raise ValueError("Provider changed audio format/rate")
 
 
 async def run(socket, dialog_id, settings, mcp, journal, session_lock):
@@ -52,6 +93,11 @@ async def run(socket, dialog_id, settings, mcp, journal, session_lock):
         dispatcher = None
         tasks = set()
         try:
+            async with asyncio.timeout(10):
+                capture=audio_configuration(await socket.receive())
+            sample_rate=capture["sample_rate"]
+            journal.write(level="INFO",component="yandex_live",operation="session",step="audio_config",
+                          context=ctx,result="received",request=capture)
             identity, model = settings.llm_identity(ctx)
             if model != YANDEX_LLM:
                 raise SettingsError("PROVIDER","Выберите Яндекс в настройках.",409)
@@ -75,8 +121,8 @@ async def run(socket, dialog_id, settings, mcp, journal, session_lock):
                                       context=ctx,result="prepared",request=redact(event,(key,)))
                     await upstream.send(json.dumps(event,ensure_ascii=False))
 
-                dispatcher = RealtimeSession(ctx,service,journal,send,socket.send_json)
-                await send(session_config(voice))
+                dispatcher = RealtimeSession(ctx,service,journal,send,socket.send_json,sample_rate=sample_rate)
+                await send(session_config(voice,sample_rate))
                 events = asyncio.Queue(maxsize=64)
 
                 async def read_browser():
@@ -106,8 +152,17 @@ async def run(socket, dialog_id, settings, mcp, journal, session_lock):
 
                 async def read_provider():
                     try:
+                        configured=False
                         async for raw in upstream:
                             event = json.loads(raw)
+                            if event.get("type")=="session.updated":
+                                validate_audio_clock(event,sample_rate)
+                                if not configured:
+                                    configured=True
+                                    journal.write(level="INFO",component="yandex_live",operation="session",step="audio_clock",
+                                        context=ctx,result="accepted",response={"requested_rate":sample_rate,
+                                            "reported_input_rate":event["session"]["audio"]["input"]["format"].get("rate"),
+                                            "reported_output_rate":event["session"]["audio"]["output"]["format"].get("rate")})
                             if event.get("type")=="conversation.item.input_audio_transcription.completed":
                                 service.protect_text(ctx,event.get("transcript",""))
                             await events.put(("provider",redact(event,(key,))))
@@ -137,7 +192,7 @@ async def run(socket, dialog_id, settings, mcp, journal, session_lock):
                             else:
                                 if event.get("type")=="session.updated" and not ready:
                                     ready = True
-                                    await socket.send_json({"type":"ready"})
+                                    await socket.send_json({"type":"ready","sample_rate":sample_rate})
                                 await dispatcher.event(event)
                         if dispatcher.tool_task and dispatcher.tool_task in done:
                             await dispatcher.tool_completed(dispatcher.tool_task.result())

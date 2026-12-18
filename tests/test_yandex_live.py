@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
-from backend.yandex_live import run, session_config
+from backend.yandex_live import run, session_config, audio_configuration, validate_audio_clock
 from backend.settings import YANDEX_LLM
 from test_backend import bounded_async
 
@@ -32,8 +32,8 @@ class LiveTest(unittest.TestCase):
                 event=json.loads(data)
                 sent.append(event)
                 if event["type"]=="session.update":
-                    await events.put({"type":"session.updated"})
-                    await events.put({"type":"session.updated"})
+                    await events.put({"type":"session.updated","session":event["session"]})
+                    await events.put({"type":"session.updated","session":event["session"]})
                 if event["type"]=="input_audio_buffer.append":
                     # Wait for the two configuration acknowledgements to pass
                     # through the dispatcher before disconnecting the browser.
@@ -49,10 +49,12 @@ class LiveTest(unittest.TestCase):
         settings.llm_key.return_value="test-key"
         settings.yandex_folder.return_value="folder"
         settings.tts_assignment.return_value=("key-id","yandex","filipp")
+        await incoming.put({"type":"websocket.receive","text":json.dumps({"type":"audio_config","sample_rate":24000,"native_rate":48000})})
         await incoming.put({"type":"websocket.receive","bytes":bytes(8192)})
         with patch("backend.yandex_live.connect",connect), patch("backend.yandex_live.RealtimeRestaurant"):
             await run(Browser(),"a"*32,settings,Mock(),Mock(),asyncio.Lock())
         self.assertEqual(sum(e["type"]=="ready" for e in messages),1)
+        self.assertEqual(next(e for e in messages if e["type"]=="ready")["sample_rate"],24000)
         self.assertTrue(any(e["type"]=="input_audio_buffer.append" for e in sent))
         self.assertEqual(session_config("filipp")["session"]["audio"]["input"]["format"]["rate"],24000)
 
@@ -76,3 +78,23 @@ class LiveTest(unittest.TestCase):
                 await run(socket,"a"*32,Mock(),Mock(),Mock(),lock)
                 connect.assert_not_called()
         self.assertEqual(socket.send_json.call_args.args[0]["type"],"error")
+
+    def test_native_clock_configuration_and_provider_ack_must_match(self):
+        for rate in (24000,44100):
+            config=session_config("filipp",rate)
+            validate_audio_clock(config,rate)
+            parsed=audio_configuration({"text":json.dumps({"type":"audio_config","sample_rate":rate,"echo_cancellation":True})})
+            self.assertEqual(parsed["sample_rate"],rate)
+            config["session"]["audio"]["input"]["format"]["rate"]=None
+            config["session"]["audio"]["output"]["format"]["rate"]=None
+            validate_audio_clock(config,rate)
+        with self.assertRaises(ValueError):
+            validate_audio_clock(session_config("filipp",44100),24000)
+        parsed=audio_configuration({"text":json.dumps({"type":"audio_config","sample_rate":24000,"native_rate":48000})})
+        self.assertEqual(parsed["native_rate"],48000)
+        for event in ({"type":"audio_config","sample_rate":96000},
+                      {"type":"audio_config","sample_rate":48000},
+                      {"type":"audio_config","sample_rate":44100,"native_rate":48000},
+                      {"type":"audio_config","sample_rate":True},
+                      {"type":"audio_config","sample_rate":24000,"deviceId":"private"}):
+            with self.assertRaises(ValueError): audio_configuration({"text":json.dumps(event)})

@@ -304,7 +304,12 @@ class RealtimeMCPTests(unittest.TestCase):
             headers={"host":"localhost:8768","origin":"http://localhost:8768"}
             async def accept(self): pass
             async def close(self,**kwargs): pass
-            async def receive(self): return {"type":"websocket.disconnect"}
+            received_config=False
+            async def receive(self):
+                if not self.received_config:
+                    self.received_config=True
+                    return {"type":"websocket.receive","text":json.dumps({"type":"audio_config","sample_rate":24000,"native_rate":48000})}
+                return {"type":"websocket.disconnect"}
             async def send_json(self,event): pass
         class Upstream:
             async def send(self,data): pass

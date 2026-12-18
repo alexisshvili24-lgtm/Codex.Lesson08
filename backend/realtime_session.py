@@ -28,9 +28,10 @@ class VoiceTurn:
 
 
 class RealtimeSession:
-    def __init__(self,ctx,service,journal,send,browser):
+    def __init__(self,ctx,service,journal,send,browser,*,sample_rate=24000):
         self.ctx, self.service, self.journal = ctx,service,journal
         self.send, self.browser = send,browser
+        self.sample_rate = sample_rate
         self.turns = deque()
         self.inputs = {}
         self.auto = deque()
@@ -235,12 +236,12 @@ class RealtimeSession:
                 audio, ident = event.get("delta"),event.get("item_id")
                 if not isinstance(audio,str) or len(audio)>2*1024*1024 or not isinstance(ident,str):
                     raise ValueError("Invalid audio event")
-                duration = len(base64.b64decode(audio,validate=True))/48
+                duration = len(base64.b64decode(audio,validate=True))*1000/(2*self.sample_rate)
                 item = self.audio_items.setdefault(ident,{"duration":0,"turn":self.current,
                     "proposal":self.service.snapshot(self.current.ctx).get("proposal"),
                     "truncated":False,"complete":False})
                 item["duration"] += duration
-                await self.browser({"type":"audio","audio":audio,"item_id":ident,
+                await self.browser({"type":"audio","audio":audio,"sample_rate":self.sample_rate,"item_id":ident,
                                     "turn_id":self.current.ctx.turn_id})
         elif kind=="response.done":
             response = event.get("response",{})
