@@ -14,6 +14,8 @@ from uuid import uuid4
 
 import httpx
 
+from . import yandex
+from .settings import YANDEX_LLM
 from .contracts import Cost
 from .journal import JournalUnavailable, redact, error_location
 from .polza import money
@@ -142,7 +144,7 @@ class Completion:
                 raise invalid()
             self.usage = data["usage"]
         if data.get("error") is not None:
-            raise LLMError("LLM_PROVIDER_ERROR", "Polza сообщила об ошибке в потоке.")
+            raise LLMError("LLM_PROVIDER_ERROR", "Провайдер сообщил об ошибке в потоке.")
         choices = data.get("choices")
         if not isinstance(choices,list) or len(choices)>1:
             raise invalid()
@@ -229,7 +231,7 @@ class Completion:
         return message
 
 
-HTTP_ERRORS={401:("LLM_INVALID_KEY","Polza отклонила API-ключ."),
+HTTP_ERRORS={401:("LLM_INVALID_KEY","Провайдер отклонил API-ключ."),
              402:("LLM_FUNDS","Недостаточно средств или исчерпан лимит ключа."),
              403:("LLM_FORBIDDEN","Доступ к модели запрещён."),
              429:("LLM_RATE_LIMIT","Polza ограничила частоту запросов."),
@@ -262,15 +264,30 @@ class PolzaLLM:
         api_key=self.settings.llm_key(ctx, identity, model)
         if context.dialog_id is not None and safe_raw(payload,api_key)!=payload:
             raise LLMError("SECRET_IN_CONTEXT","Контекст содержит недопустимые секретные данные.")
+        is_yandex=model==YANDEX_LLM
+        endpoint=URL
+        transport=self.transport
+        calculate_cost=cost_from_usage
+        session_headers={}
+        if is_yandex:
+            folder=self.settings.yandex_folder(ctx,identity)
+            endpoint=yandex.LLM_URL
+            payload={**payload,"model":f"gpt://{folder}/deepseek-v4.1-flash",
+                     "stream_options":{"include_usage":True},"parallel_tool_calls":False}
+            session_headers={"x-session-id":ctx.dialog_id} if ctx.dialog_id else {}
+            transport=lambda key,body: yandex.request(endpoint,key,headers=session_headers,json=body)
+            calculate_cost=yandex.llm_cost
         completion=Completion()
         problem=None
         http_status=None
         start=time.monotonic()
         self.event(ctx,"request","started",
-            request={"method":"POST","url":URL,"authorization":"[REDACTED]",
-                     "payload":safe_raw(payload,api_key)},next_action="send")
+            request={"method":"POST","url":endpoint,"authorization":"[REDACTED]",
+                     "payload":safe_raw(payload,api_key),
+                     **({"headers":session_headers} if session_headers else {})},next_action="send")
         self.settings.record_usage(ctx,key_id=identity,role="llm",model=model,
-            cost=Cost("unknown",None,"attempt_started"),status="unknown")
+            cost=Cost("unknown",None,"attempt_started"),status="unknown",
+            provider="yandex" if is_yandex else "polza")
         first_content=False
         reasoning_seen=False
         loop=asyncio.get_running_loop()
@@ -278,7 +295,7 @@ class PolzaLLM:
         first_deadline=min(deadline,loop.time()+FIRST_RESPONSE_TIMEOUT)
         try:
             async with asyncio.timeout_at(first_deadline) as timer:
-                async with self.transport(api_key,payload) as response:
+                async with transport(api_key,payload) as response:
                     http_status=response.status_code
                     media=response.headers.get("content-type","").split(";",1)[0].strip().lower()
                     self.event(ctx,"http_headers","ok",
@@ -300,9 +317,9 @@ class PolzaLLM:
                             except LLMError:
                                 pass
                         if http_status!=200:
-                            code,msg=HTTP_ERRORS.get(http_status,("LLM_HTTP_ERROR","Polza вернула ошибку HTTP."))
+                            code,msg=HTTP_ERRORS.get(http_status,("LLM_HTTP_ERROR","Провайдер вернул ошибку HTTP."))
                             raise LLMError(code,msg)
-                        raise LLMError("LLM_NOT_SSE","Polza не вернула поток SSE.")
+                        raise LLMError("LLM_NOT_SSE","Провайдер не вернул поток SSE.")
                     frame=[]
                     count=0
                     async for line in lines(response):
@@ -348,30 +365,30 @@ class PolzaLLM:
                         raise LLMError("LLM_SECRET_REFLECTION","Получен недопустимый ответ модели.")
         except (httpx.TransportError,TimeoutError) as exc:
             if http_status is not None and http_status!=200:
-                code,msg=HTTP_ERRORS.get(http_status,("LLM_HTTP_ERROR","Polza вернула ошибку HTTP."))
+                code,msg=HTTP_ERRORS.get(http_status,("LLM_HTTP_ERROR","Провайдер вернул ошибку HTTP."))
                 problem=LLMError(code,msg)
             elif isinstance(exc,TimeoutError):
                 problem=LLMError("LLM_TIMEOUT" if first_content else "LLM_FIRST_RESPONSE_TIMEOUT",
                     "Превышено время получения ответа модели." if first_content else
                     "За 30 секунд модель не вернула текст или аргументы инструмента. Запрос остановлен; автоматического повтора нет.")
             else:
-                problem=LLMError("LLM_TRANSPORT","Транспортный сбой при обращении к Polza. Автоматического повтора нет.")
+                problem=LLMError("LLM_TRANSPORT","Транспортный сбой при обращении к провайдеру. Автоматического повтора нет.")
         except LLMError as exc:
             problem=exc
         except JournalUnavailable:
             # The durable pending row remains unknown. No next attempt.
             raise
         except (asyncio.CancelledError,GeneratorExit):
-            self.settings.finish_attempt(ctx,cost_from_usage(completion.usage),"unknown")
+            self.settings.finish_attempt(ctx,calculate_cost(completion.usage),"unknown")
             self.event(ctx,"response","error",duration_ms=round((time.monotonic()-start)*1000,3),
                 error={"code":"LLM_INTERRUPTED","source":"transport","last_step":"stream"},
-                cost=cost_from_usage(completion.usage),next_action="stop")
+                cost=calculate_cost(completion.usage),next_action="stop")
             raise
         except Exception as exc:
             problem=LLMError("LLM_INTERNAL","Внутренняя ошибка обработки потока.")
             self.event(ctx,"diagnostic","error",error={"code":problem.code,"source":"llm",
                 "location":error_location(exc)},next_action="stop")
-        cost=cost_from_usage(completion.usage)
+        cost=calculate_cost(completion.usage)
         self.settings.finish_attempt(ctx,cost,"error" if problem else "ok")
         self.event(ctx,"response","error" if problem else "ok",
             duration_ms=round((time.monotonic()-start)*1000,3),
@@ -384,10 +401,11 @@ class PolzaLLM:
         yield ("cost",{"attempt":attempt,"call_id":ctx.call_id,"cost":cost.to_json(),
                       "totals":self.settings.totals(ctx,identity,"llm",model)})
         # Cost is delivered before the bounded metadata request.
-        yield ("progress",{"message":"Запрос завершён; обновляю сведения о расходах…"})
-        metadata=await asyncio.to_thread(self.settings.refresh_usage,ctx,identity)
-        if metadata is not None:
-            yield ("key_usage",metadata)
+        if not is_yandex:
+            yield ("progress",{"message":"Запрос завершён; обновляю сведения о расходах…"})
+            metadata=await asyncio.to_thread(self.settings.refresh_usage,ctx,identity)
+            if metadata is not None:
+                yield ("key_usage",metadata)
         if problem is None:
             yield ("complete",completion)
             return

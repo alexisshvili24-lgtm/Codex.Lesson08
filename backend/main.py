@@ -19,7 +19,7 @@ from .database import Database, DatabaseError
 from .schedule import ScheduleInputError
 from .restaurant_mcp import RestaurantMCP
 from .journal import Journal, JournalUnavailable, JournalCursorInvalid, JournalBusy, error_location
-from .settings import SettingsService, SettingsError, KeyInput, ModelInput, EmptyInput
+from .settings import SettingsService, SettingsError, KeyInput, ModelInput, EmptyInput, ActiveProviderInput, YandexInput
 from .secret_store import SecretUnavailable
 from .polza import ProviderError
 from .llm_probe import CompatibilityProbe, ProbeInput
@@ -28,7 +28,7 @@ from .stt import PolzaSTT, STTError, MAX_AUDIO, MEDIA
 from .tts import PolzaTTS, TTSError, CANDIDATE_VOICES, MEDIA as TTS_MEDIA
 from dataclasses import replace
 
-ROUTES = {"/api/health", "/api/diagnostics/check", "/api/schedule", "/api/settings", "/api/settings/key", "/api/settings/models", "/api/settings/check", "/api/settings/llm-probe", "/api/dialogs", "/api/dialogs/get", "/api/dialogs/turn", "/api/dialogs/turn/stop", "/api/dialogs/stt", "/api/dialogs/tts", "/api/prompt"}
+ROUTES = {"/api/health", "/api/diagnostics/check", "/api/schedule", "/api/settings", "/api/settings/key", "/api/settings/models", "/api/settings/providers", "/api/settings/yandex", "/api/settings/check", "/api/settings/llm-probe", "/api/dialogs", "/api/dialogs/get", "/api/dialogs/turn", "/api/dialogs/turn/stop", "/api/dialogs/stt", "/api/dialogs/tts", "/api/prompt"}
 
 
 def failure(context, code, message, source="backend"):
@@ -489,6 +489,26 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
             except JournalUnavailable:
                 return JSONResponse(failure(ctx, "JOURNAL_UNAVAILABLE", "Не удалось очистить журнал. Проверьте файл и доступ.", "journal"),
                                     status_code=503)
+
+    @app.get("/api/settings/providers")
+    def providers(request: Request):
+        return settings_response(request,settings.provider_configuration)
+
+    @app.put("/api/settings/providers")
+    async def active_provider(data: ActiveProviderInput,request: Request):
+        if probe.lock.locked():
+            ctx=request.state.operation
+            return JSONResponse(failure(ctx,"MODEL_BUSY","Дождитесь окончания модельной операции."),status_code=409)
+        async with probe.lock:
+            return settings_response(request,lambda ctx:settings.set_active_provider(ctx,data.provider))
+
+    @app.put("/api/settings/yandex")
+    async def save_yandex(data: YandexInput,request: Request):
+        if probe.lock.locked():
+            ctx=request.state.operation
+            return JSONResponse(failure(ctx,"MODEL_BUSY","Дождитесь окончания модельной операции."),status_code=409)
+        async with probe.lock:
+            return settings_response(request,lambda ctx:settings.save_yandex(ctx,data))
 
     @app.get("/api/settings")
     def get_settings(request: Request):

@@ -15,6 +15,10 @@ from .schema import TTS_VOICES
 
 STT = "ai-sage/gigaam-v3"
 LLM = "deepseek/deepseek-v4.1-flash"
+YANDEX_STT = "yandex/speechkit-general"
+YANDEX_LLM = "yandex/deepseek-v4.1-flash"
+YANDEX_TTS = "yandex/speechkit-tts-v1"
+YANDEX_VOICES = ("alena", "filipp")
 TTS = {"off":None, "mai":"microsoft/mai-voice-2-flash"}
 CATALOG = {"stt":[{"id":STT,"label":"GigaAM-v3","provider":"polza"}],
            "llm":[{"id":LLM,"label":"DeepSeek V4.1 Flash","provider":"polza"}],
@@ -38,9 +42,21 @@ class KeyInput(EmptyInput):
     @field_validator("api_key")
     @classmethod
     def validate_key(cls, value):
-        if not value.isascii() or any(not 33 <= ord(c) <= 126 for c in value):
+        if value is not None and (not value.isascii() or any(not 33 <= ord(c) <= 126 for c in value)):
             raise ValueError("Invalid API key format")
         return value
+
+
+class YandexInput(KeyInput):
+    api_key: str | None = Field(default=None,min_length=8,max_length=512,repr=False)
+    folder_id: str = Field(pattern=r"^[a-z0-9]{1,50}$")
+    stt: Literal["yandex/speechkit-general"]
+    llm: Literal["yandex/deepseek-v4.1-flash"]
+    voice: Literal["alena","filipp"] | None = None
+
+
+class ActiveProviderInput(EmptyInput):
+    provider: Literal["polza","yandex"]
 
 
 class ModelInput(EmptyInput):
@@ -72,6 +88,59 @@ class SettingsService:
             return self.db.execute(conn,context,sql)[0]
         with self.db.connection(context) as c:
             return self.db.execute(c,context,sql)[0]
+
+    def _yandex_row(self,context,conn):
+        return self.db.execute(conn,context,
+            "SELECT y.*,s.instance_id || '-yandex' AS instance_id FROM yandex_settings y "
+            "CROSS JOIN settings s WHERE y.id=1 AND s.id=1")[0]
+
+    def _active_row(self,context):
+        with self.db.connection(context) as conn:
+            yandex=self._yandex_row(context,conn)
+            if yandex["active"]:
+                return {**yandex,"provider":"yandex","stt":YANDEX_STT,"llm":YANDEX_LLM,
+                        "tts":"yandex" if yandex["voice"] else "off"}
+            return {**self._row(context,conn),"provider":"polza"}
+
+    def provider_configuration(self,context):
+        with self.lock,self.db.connection(context) as conn:
+            row=self._yandex_row(context,conn)
+            return {"active":"yandex" if row["active"] else "polza",
+                    "folder_id":row["folder_id"],"key_saved":row["key_cipher"] is not None,
+                    "voice":row["voice"],
+                    "costs":{role:self.totals(context,row["key_id"],role,model)
+                             for role,model in (("stt",YANDEX_STT),("llm",YANDEX_LLM),("tts",YANDEX_TTS))}}
+
+    def save_yandex(self,context,data):
+        with self.lock:
+            with self.db.connection(context) as conn,self.db.transaction(conn,context):
+                row=self._yandex_row(context,conn)
+                identity,cipher=row["key_id"],row["key_cipher"]
+                if data.api_key is not None:
+                    if cipher is not None:
+                        self._secret(row)
+                    cipher,identity=self.vault.encrypt_and_identify(row["instance_id"],data.api_key,create=cipher is None)
+                if cipher is None:
+                    raise SettingsError("KEY_MISSING","Введите API-ключ Яндекса.")
+                self.db.execute(conn,context,
+                    "UPDATE yandex_settings SET active=1,folder_id=?,voice=?,key_id=?,key_cipher=? WHERE id=1",
+                    (data.folder_id,data.voice,identity,cipher))
+            return self.provider_configuration(context)
+
+    def set_active_provider(self,context,provider):
+        with self.lock:
+            with self.db.connection(context) as conn,self.db.transaction(conn,context):
+                if provider=="yandex":
+                    self._secret(self._yandex_row(context,conn))
+                self.db.execute(conn,context,"UPDATE yandex_settings SET active=? WHERE id=1",(int(provider=="yandex"),))
+            return self.provider_configuration(context)
+
+    def yandex_folder(self,context,identity):
+        with self.lock,self.db.connection(context) as conn:
+            row=self._yandex_row(context,conn)
+            if not row["active"] or row["key_id"]!=identity:
+                raise SettingsError("KEY_CHANGED","Настройки Яндекса изменились.",409)
+            return row["folder_id"]
 
     def _secret(self,row):
         if row["key_cipher"] is None:
@@ -179,26 +248,26 @@ class SettingsService:
     def llm_identity(self,context):
         """Return only the configured identity and model for a trusted call."""
         with self.lock:
-            row=self._row(context)
+            row=self._active_row(context)
             self._secret(row)
             return row["key_id"],row["llm"]
 
     def llm_key(self,context,identity,model):
         with self.lock:
-            row=self._row(context)
+            row=self._active_row(context)
             if row["key_id"]!=identity or row["llm"]!=model:
                 raise SettingsError("KEY_CHANGED","Ключ или модель изменились; дальнейший вызов остановлен.",409)
             return self._secret(row)
 
     def stt_identity(self,context):
         with self.lock:
-            row=self._row(context)
+            row=self._active_row(context)
             self._secret(row)
             return row["key_id"],row["stt"]
 
     def stt_key(self,context,identity,model):
         with self.lock:
-            row=self._row(context)
+            row=self._active_row(context)
             if row["key_id"]!=identity or row["stt"]!=model:
                 raise SettingsError("KEY_CHANGED","Ключ или модель изменились; распознавание остановлено.",409)
             return self._secret(row)
@@ -210,14 +279,14 @@ class SettingsService:
 
     def tts_assignment(self,context):
         with self.lock:
-            row=self._row(context)
-            if row["tts"] not in TTS:
+            row=self._active_row(context)
+            if row["tts"] not in TTS and row["tts"]!="yandex":
                 return row["key_id"],"off",None
             return row["key_id"],row["tts"],row["voice"]
 
     def tts_key(self,context,identity,selection,voice=None):
         with self.lock:
-            row=self._row(context)
+            row=self._active_row(context)
             if row["key_id"]!=identity or row["tts"]!=selection or (voice is not None and row["voice"]!=voice):
                 raise SettingsError("KEY_CHANGED","Ключ или модель изменились; синтез остановлен.",409)
             return self._secret(row)
@@ -250,7 +319,7 @@ class SettingsService:
             self.key_usage_stale=True
         return True
 
-    def record_usage(self,context,*,key_id,role,model,cost:Cost,status):
+    def record_usage(self,context,*,key_id,role,model,cost:Cost,status,provider="polza"):
         # Internal future model adapter boundary; never exposed as HTTP.
         if role not in {"stt","llm","tts"} or not key_id or not model or not context.call_id:
             raise ValueError("Missing usage identity")
@@ -259,7 +328,7 @@ class SettingsService:
         data=cost.to_json()
         if data["cost_rub"] is not None:
             money(cost.cost_rub)
-        values=(context.call_id,context.operation_id,context.dialog_id,key_id,"polza",role,model,
+        values=(context.call_id,context.operation_id,context.dialog_id,key_id,provider,role,model,
                 status,data["cost_status"],data["cost_rub"],data["source"],data["quantity"],
                 data["unit"],data["tariff_reference"])
         with self.db.connection(context) as conn:

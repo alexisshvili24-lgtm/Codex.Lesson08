@@ -5,7 +5,7 @@ import sqlite3
 import time
 
 from .journal import JournalUnavailable, error_location
-from .schema import SCHEMA, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, DEFAULT_PROMPT, BOOKING_PROMPT, CANCELLATION_PROMPT, DIALOG_PROMPT, SCHEMA_VERSION, TABLES, INSERT_RESERVATION
+from .schema import SCHEMA, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, DEFAULT_PROMPT, BOOKING_PROMPT, CANCELLATION_PROMPT, DIALOG_PROMPT, SCHEMA_VERSION, TABLES, INSERT_RESERVATION
 from .schedule import make_seed, group_day, validate_query
 
 
@@ -163,6 +163,11 @@ class Database:
                         self.execute(conn, context, sql)
                     self.execute(conn, context, "PRAGMA user_version=6")
                     version = 6
+                if version == 6:
+                    for sql in SCHEMA_V7:
+                        self.execute(conn, context, sql)
+                    self.execute(conn, context, "PRAGMA user_version=7")
+                    version = 7
                 if version != SCHEMA_VERSION:
                     raise DatabaseError("Неподдерживаемая версия схемы; данные не изменены.")
                 self.execute(conn, context,

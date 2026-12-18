@@ -22,7 +22,8 @@ from .contracts import Cost
 from .journal import JournalUnavailable, error_location, redact
 from .llm_stream import LLMError, strict_json, safe_raw
 from .polza import ProviderError, money
-from .settings import SettingsError, STT
+from . import yandex
+from .settings import SettingsError, STT, YANDEX_STT
 
 URL = "https://polza.ai/api/v1/audio/transcriptions"
 HISTORY_URL = "https://polza.ai/api/v1/history/generations"
@@ -242,6 +243,14 @@ class PolzaSTT:
             if self.exists(ctx, "SELECT call_id FROM usage_events WHERE operation_id=? LIMIT 1", (fragment_id,)):
                 raise STTError("STT_DUPLICATE", "Фрагмент уже обрабатывался. Не повторяйте его автоматически.", 409)
             identity, model = self.settings.stt_identity(ctx)
+            if model == YANDEX_STT:
+                if media != "audio/wav":
+                    raise STTError("STT_MEDIA","Для Яндекса требуется запись WAV. Начните новый фрагмент.",415)
+                try:
+                    pcm=yandex.pcm_from_wav(audio)
+                except ValueError:
+                    raise STTError("STT_AUDIO_INVALID","Нужна одноканальная запись WAV до 30 секунд.",422) from None
+                return await self.recognize_yandex(ctx,identity,model,pcm,forbidden)
             if model != STT:
                 raise STTError("STT_MODEL", "Модель распознавания не поддерживается.", 422)
             self.event(ctx, "accepted", "ok",
@@ -348,3 +357,33 @@ class PolzaSTT:
                         "cost": cost.to_json(), "dialog_cost": self.store.costs(ctx, dialog_id),
                         "totals": self.settings.totals(ctx, identity, "stt", model)}
         raise STTError("STT_INTERNAL", "Распознавание не завершено.")
+
+    async def recognize_yandex(self,ctx,identity,model,pcm,forbidden):
+        call=replace(ctx,call_id=uuid4().hex,attempt=1)
+        key=self.settings.stt_key(call,identity,model)
+        self.event(call,"request","started",request={"url":yandex.STT_URL,"size_bytes":len(pcm)})
+        self.settings.record_usage(call,key_id=identity,role="stt",model=model,provider="yandex",
+                                   cost=Cost("unknown",None,"attempt_started"),status="unknown")
+        cost=Cost("unknown",None,"yandex_stt_unconfirmed")
+        try:
+            async with asyncio.timeout(90):
+                async with yandex.request(yandex.speech_url(),key,content=pcm) as response:
+                    if response.status_code!=200:
+                        raise STTError("STT_YANDEX_HTTP",f"Яндекс отклонил распознавание (HTTP {response.status_code}).")
+                    cost=yandex.stt_cost(pcm)
+                    parsed=parse_response(await bounded_body(response))
+            transcript=parsed.get("result") if isinstance(parsed,dict) else None
+            if (not isinstance(transcript,str) or not transcript.strip() or len(transcript)>4000
+                    or redact(transcript,(*forbidden,key))!=transcript or ENCODED.search(transcript)):
+                raise STTError("STT_FORMAT","Яндекс не вернул допустимый текст распознавания.")
+        except (httpx.TransportError,TimeoutError,STTError) as exc:
+            self.settings.finish_attempt(call,cost,"error")
+            self.event(call,"response","error",cost=cost,error={"code":getattr(exc,"code","STT_TRANSPORT")})
+            if isinstance(exc,STTError):
+                raise
+            raise STTError("STT_TRANSPORT","Не удалось получить ответ от Яндекса.") from None
+        self.settings.finish_attempt(call,cost,"ok")
+        self.event(call,"response","ok",cost=cost)
+        return {"dialog_id":ctx.dialog_id,"fragment_id":ctx.operation_id,"text":transcript.strip(),
+                "cost":cost.to_json(),"dialog_cost":self.store.costs(ctx,ctx.dialog_id),
+                "totals":self.settings.totals(ctx,identity,"stt",model)}

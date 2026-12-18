@@ -459,10 +459,11 @@ class DialogTests(unittest.TestCase):
             c.execute("DROP TABLE dialog_context")
             c.execute("DROP TABLE agent_prompt")
             c.execute("DROP INDEX usage_by_dialog")
+            c.execute("DROP TABLE IF EXISTS yandex_settings")
             c.execute("PRAGMA user_version=3")
         self.app=self.new_app()
         async with self.app.router.lifespan_context(self.app):
-            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":6}])
+            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":7}])
             self.assertEqual(self.query("SELECT * FROM usage_events"),before)
             self.assertEqual(self.query("SELECT * FROM settings"),original)
             self.assertEqual(self.query("SELECT COUNT(*) AS n FROM reservations"),[{"n":20}])
@@ -543,6 +544,7 @@ class DialogTests(unittest.TestCase):
             c.execute("DROP TABLE agent_prompt")
             c.execute("DROP INDEX usage_by_dialog")
             c.execute("CREATE TABLE dialog_context (bad TEXT)")
+            c.execute("DROP TABLE IF EXISTS yandex_settings")
             c.execute("PRAGMA user_version=3")
         with self.assertRaises(sqlite3.Error):
             db.initialize(Operation.new())
@@ -738,10 +740,11 @@ class DialogTests(unittest.TestCase):
         before={t:self.query("SELECT * FROM "+t) for t in ("dialogs","dialog_turns","dialog_context","reservations","settings","usage_events")}
         with closing(sqlite3.connect(self.cfg.db_path)) as c,c:
             c.execute("DROP TABLE booking_proposals")
+            c.execute("DROP TABLE IF EXISTS yandex_settings")
             c.execute("PRAGMA user_version=4")
         self.app=self.new_app()
         async with self.app.router.lifespan_context(self.app):
-            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":6}])
+            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":7}])
             self.assertEqual((await self.good("/api/prompt"))["text"],"Мой собственный промпт")
             self.assertEqual({t:self.query("SELECT * FROM "+t) for t in before},before)
             self.assertEqual(self.query("PRAGMA foreign_key_check"),[])
@@ -908,7 +911,7 @@ class DialogTests(unittest.TestCase):
         self.app=self.new_app()
         async with self.app.router.lifespan_context(self.app):
             self.assertEqual((await self.good("/api/prompt"))["text"],"Мой собственный промпт")
-            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":6}])
+            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":7}])
 
     async def set_tts(self, selection="mai", voice="ru-RU-Masha:MAI-Voice-2-Flash"):
         from backend.settings import STT, LLM
@@ -927,6 +930,90 @@ class DialogTests(unittest.TestCase):
         data=value if value is not None else {"dialog_id":d["id"],"turn_id":d["turns"][-1]["turn_id"]}
         return await request(app or self.app,"/api/dialogs/tts","POST",
                              json.dumps(data).encode(),headers,query,timeout=27)
+
+    @bounded_async
+    async def test_yandex_cascade_reuses_dialog_tools_and_records_estimated_costs(self):
+        from io import BytesIO
+        import wave
+        import httpx
+        from backend import yandex
+
+        key="synthetic-yandex-secret"
+        audio=b"ID3"+b"synthetic speech fixture"
+        seen=[]
+
+        @asynccontextmanager
+        async def yandex_request(url,credential,**options):
+            self.assertEqual(credential,key)
+            seen.append(url)
+            if url.startswith(yandex.STT_URL):
+                self.assertEqual(len(options["content"]),32000)
+                yield httpx.Response(200,json={"result":"Какие часы работы?"})
+            elif url==yandex.LLM_URL:
+                self.assertEqual(options["headers"],{"x-session-id":ident})
+                self.assertEqual(options["json"]["model"],"gpt://examplefolder/deepseek-v4.1-flash")
+                self.assertEqual(options["json"]["stream_options"],{"include_usage":True})
+                response=self.responses.pop(0)
+                response.frames=[b'data: {"choices":[],"usage":{"prompt_tokens":1000,"completion_tokens":200}}\n\n'
+                                 if b'"usage"' in frame else frame for frame in response.frames]
+                yield response
+            else:
+                self.assertEqual(url,yandex.TTS_URL)
+                self.assertEqual(options["data"]["voice"],"alena")
+                yield httpx.Response(200,content=audio,headers={"content-type":"audio/mpeg"})
+
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            settings=await self.good("/api/settings/yandex","PUT",{
+                "api_key":key,"folder_id":"examplefolder","stt":"yandex/speechkit-general",
+                "llm":"yandex/deepseek-v4.1-flash","voice":"alena"})
+            self.assertEqual(settings["active"],"yandex")
+            self.assertNotIn(key,str(settings))
+            buf=BytesIO()
+            with wave.open(buf,"wb") as file:
+                file.setparams((1,2,16000,0,"NONE","not compressed"))
+                file.writeframes(bytes(32000))
+            with patch("backend.yandex.request",yandex_request):
+                fragment=uuid4().hex
+                status,_,raw=await request(self.app,"/api/dialogs/stt","POST",buf.getvalue(),
+                    [(b"host",b"localhost"),(b"content-type",b"audio/wav")],
+                    f"dialog_id={ident}&fragment_id={fragment}".encode())
+                self.assertEqual(status,200,raw)
+                data=json.loads(raw)["data"]
+                self.assertEqual(data["cost"]["cost_rub"],"0.1626")
+                self.queue("info",slots(),FACT_MARKER,"get_restaurant_info",{})
+                result=await self.turn(ident,data["text"])
+                self.assertTrue(result[-1].get("tts_ready"),result[-1])
+                status,_,raw=await self.speech_http(result[-1]["dialog"])
+                self.assertEqual((status,raw),(200,audio))
+            self.assertEqual(len(seen),4)
+            self.assertEqual(self.query("SELECT cost_rub FROM usage_events WHERE role='llm'"),
+                             [{"cost_rub":"0.400"},{"cost_rub":"0.400"}])
+            self.assertEqual(self.query("SELECT role,provider,cost_status FROM usage_events ORDER BY rowid"),
+                             [{"role":role,"provider":"yandex","cost_status":"estimated"}
+                              for role in ("stt","llm","llm","tts")])
+            with patch("backend.yandex.request",yandex_request):
+                args={"action":"visit","slots":slots(guests=12,weekday=4,day_offset=1),
+                      "reply_text":"Подскажите время."}
+                frames=tool_frames(LOCAL_REPLY,args)
+                self.responses.append(Response([delta({"content":"\n\n"}),*frames]))
+                result=self.result(await self.turn(ident,"Привет мне нужен столик на 12 мест на пятницу"))
+                self.assertEqual(result["turns"][-1]["reply_text"],CAPACITY_TEXT)
+                self.assertIsNone(result["reservation"])
+                calls_before_repeat=len(seen)
+                ident=result["id"]
+                repeated=self.result(await self.turn(ident,"Привет мне нужен столик на 12 мест на пятницу"))
+                self.assertEqual(repeated["turns"][-1]["reply_text"],CAPACITY_TEXT)
+                self.assertEqual(repeated["slots"]["guests"],12)
+                self.assertIsNone(repeated["reservation"])
+                self.assertEqual(len(seen),calls_before_repeat)
+                self.responses.append(Response([delta({"content":"Лишний текст"}),*frames]))
+                error=(await self.turn(ident,"А если всё-таки на 12?"))[-1]
+                self.assertEqual(error["code"],"LLM_TOOL_CONTRACT")
+            await self.good("/api/settings/providers","PUT",{"provider":"polza"})
+            self.assertEqual(self.app.state.settings_service.llm_key(
+                Operation.new(),*self.app.state.settings_service.llm_identity(Operation.new())),KEY)
 
     @bounded_async
     async def test_tts_off_or_unselected_voice_never_authorizes_call(self):

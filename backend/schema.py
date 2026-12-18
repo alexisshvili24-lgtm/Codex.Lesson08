@@ -1,6 +1,6 @@
 """Base v1 DDL and additive v2 migration, executed in one transaction."""
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 # Voices confirmed in the project's manual Polza checks.
 TTS_VOICES = {
@@ -209,4 +209,24 @@ SCHEMA_V6 = (
        SELECT id,instance_id,key_id,key_cipher,stt,llm,tts,voice,key_usage_rub,checked_at FROM settings""",
     "DROP TABLE settings",
     "ALTER TABLE settings_v6 RENAME TO settings",
+)
+
+SCHEMA_V7 = (
+    """CREATE TABLE yandex_settings (
+        id INTEGER PRIMARY KEY CHECK(id=1),
+        active INTEGER NOT NULL DEFAULT 0 CHECK(active IN (0,1)),
+        folder_id TEXT,
+        key_id TEXT,
+        key_cipher BLOB,
+        voice TEXT CHECK(voice IN ('alena','filipp')),
+        CHECK ((key_cipher IS NULL) = (key_id IS NULL))
+    ) STRICT""",
+    "INSERT INTO yandex_settings(id) VALUES(1)",
+    SCHEMA_V3[1].replace("CREATE TABLE usage_events", "CREATE TABLE usage_events_v7")
+                .replace("provider='polza'", "provider IN ('polza','yandex')"),
+    "INSERT INTO usage_events_v7 SELECT * FROM usage_events",
+    "DROP TABLE usage_events",
+    "ALTER TABLE usage_events_v7 RENAME TO usage_events",
+    "CREATE INDEX usage_by_key_model ON usage_events(key_id,role,model)",
+    "CREATE INDEX usage_by_dialog ON usage_events(dialog_id)",
 )

@@ -7,6 +7,7 @@ from dataclasses import dataclass, field, replace
 from decimal import Decimal
 import time
 from uuid import uuid4
+from urllib.parse import urlencode
 
 import httpx
 
@@ -14,7 +15,8 @@ from .contracts import Cost
 from .journal import JournalUnavailable, error_location, redact
 from .llm_stream import LLMError, strict_json, safe_raw
 from .polza import ProviderError, money
-from .settings import TTS
+from . import yandex
+from .settings import TTS, YANDEX_TTS, YANDEX_VOICES
 from .schema import TTS_VOICES
 
 URL = "https://polza.ai/api/v1/audio/speech"
@@ -23,7 +25,7 @@ MAX_REPLY = 12 * 1024 * 1024
 MAX_TEXT = 5000
 DEADLINE = 90
 
-CANDIDATE_VOICES = {k:v for k,v in TTS_VOICES.items() if k != "off"}
+CANDIDATE_VOICES = {**{k:v for k,v in TTS_VOICES.items() if k != "off"}, "yandex":YANDEX_VOICES}
 MEDIA = frozenset({"audio/mpeg", "audio/wav"})
 HTTP_ERRORS = {
     400: ("TTS_BAD_REQUEST", "Polza отклонила параметры синтеза."),
@@ -57,7 +59,7 @@ def payload_for(selection, voice, text):
     if not isinstance(text, str) or not text.strip() or len(text) > MAX_TEXT:
         raise TTSError("TTS_TEXT", "Текст для озвучивания пуст или слишком длинный.", 422)
     # No extra speed/instructions/SSML fields borrowed from another model.
-    return {"model": TTS[selection], "voice": voice, "input": text, "response_format": "mp3"}
+    return {"model": YANDEX_TTS if selection=="yandex" else TTS[selection], "voice": voice, "input": text, "response_format": "mp3"}
 
 
 @asynccontextmanager
@@ -207,16 +209,22 @@ class PolzaTTS:
                 raise TTSError("TTS_REPLAY", "Озвучивание этой реплики уже выполнялось; автоматического повтора нет.", 409)
             payload = payload_for(selection, voice, turns[-1]["reply_text"])
             model = payload["model"]
-            for attempt in (1, 2):
+            is_yandex=selection=="yandex"
+            endpoint=yandex.TTS_URL if is_yandex else URL
+            form={"text":payload["input"],"lang":"ru-RU","voice":voice,"format":"mp3"}
+            if is_yandex and len(urlencode(form))>15000:
+                raise TTSError("TTS_TEXT","Ответ превышает лимит синтеза Яндекса.",422)
+            for attempt in ((1,) if is_yandex else (1,2)):
                 call = replace(ctx, call_id=uuid4().hex, attempt=attempt)
                 key = self.settings.tts_key(call, identity, selection, voice if expected is not None else None)
                 if redact(safe_raw(payload["input"], key), self.journal.known_secrets) != payload["input"]:
                     raise TTSError("TTS_SECRET_IN_TEXT", "Ответ содержит недопустимые секретные данные.", 422)
                 self.event(call, "request", "started",
-                           request={"method": "POST", "url": URL, "payload": payload,
+                           request={"method": "POST", "url": endpoint, "payload": payload,
                                     "authorization": "[REDACTED]"}, next_action="send")
                 self.settings.record_usage(call, key_id=identity, role="tts", model=model,
-                                           cost=Cost("unknown", None, "attempt_started"), status="unknown")
+                                           cost=Cost("unknown", None, "attempt_started"), status="unknown",
+                                           provider="yandex" if is_yandex else "polza")
                 cost = Cost("unknown", None, "polza_tts_usage_missing")
                 status = None
                 problem = None
@@ -225,7 +233,8 @@ class PolzaTTS:
                 started = time.monotonic()
                 try:
                     async with asyncio.timeout(DEADLINE):
-                        async with self.io(key, payload) as response:
+                        stream=(yandex.request(endpoint,key,data=form) if is_yandex else self.io(key,payload))
+                        async with stream as response:
                             status = response.status_code
                             media = response.headers.get("content-type", "").split(";",1)[0].strip().lower()
                             self.event(call, "http_headers", "ok",
@@ -233,7 +242,14 @@ class PolzaTTS:
                                        next_action="read")
                             raw = await bounded_body(response)
                     parsed = parse_json(raw) if media == "application/json" else None
-                    cost = cost_from_usage(parsed)
+                    if is_yandex:
+                        if status != 200:
+                            raise TTSError("TTS_YANDEX_HTTP",f"Яндекс отклонил синтез (HTTP {status}).")
+                        cost=yandex.tts_cost(payload["input"])
+                        # SpeechKit sends binary audio. Validate the requested MP3 format.
+                        media="audio/mpeg"
+                    else:
+                        cost = cost_from_usage(parsed)
                     self.event(call, "raw_response", "ok",
                                response={"http_status": status, **response_metadata(raw, media, parsed, model)},
                                cost=cost, next_action="validate")
@@ -275,9 +291,10 @@ class PolzaTTS:
                                      "omitted":"audio_bytes"},
                            error={"code":problem.code,"source":"tts","last_step":"request_or_validate"} if problem else None,
                            next_action="retry" if problem and problem.retryable and attempt==1 else "stop" if problem else "complete")
-                await asyncio.to_thread(self.settings.refresh_usage,call,identity)
+                if not is_yandex:
+                    await asyncio.to_thread(self.settings.refresh_usage,call,identity)
                 if problem:
-                    if problem.retryable and attempt==1:
+                    if problem.retryable and attempt==1 and not is_yandex:
                         continue
                     raise problem
                 return SpeechResult(model, voice, mime, audio, cost, self.store.costs(ctx, ctx.dialog_id))

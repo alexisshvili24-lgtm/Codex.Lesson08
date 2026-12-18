@@ -224,6 +224,7 @@
     },cancel:async()=>{},releaseLock:()=>{}
    })}};
   }
+  if(url==="/api/settings/providers"&&method==="GET")return reply(true,{active:"polza",costs:{}});
   if(url==="/api/settings"&&method==="GET"){fakeMetadata();return reply(true,server);}
   if(url==="/api/settings/key"&&method==="PUT"){
    const supplied=JSON.parse(options.body).api_key;

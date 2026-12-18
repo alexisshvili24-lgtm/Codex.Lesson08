@@ -20,7 +20,7 @@ from .llm_stream import LLMError, PolzaLLM, strict_json
 from .schedule import ensure_future, relative_weekday, validate_interval, ScheduleInputError, OPEN_HOUR, CLOSE_HOUR, overlaps
 from .secret_store import SecretUnavailable
 from .schema import DIALOG_PROMPT
-from .settings import EmptyInput, SettingsError
+from .settings import EmptyInput, SettingsError, YANDEX_LLM
 
 READ_TOOLS=("get_restaurant_info","get_day_schedule","check_availability")
 LOCAL_REPLY="respond"
@@ -537,7 +537,7 @@ class DialogAgent:
     def protect_text(self,ctx,text):
         # Check before SQL or model requests; do not retain decrypted keys.
         with self.settings.lock:
-            row=self.settings._row(ctx)
+            row=self.settings._active_row(ctx)
             secrets=self.journal.known_secrets
             if row["key_cipher"] is not None:
                 secrets=(*secrets,self.settings._secret(row))
@@ -641,6 +641,19 @@ class DialogAgent:
                     if inp.proposal_id is not None and not eligible_offer:
                         raise LLMError("CONFIRMATION_CHANGED","Предложение изменилось или отсутствует. Запросите новое и подтвердите его.")
                     identity,model=self.settings.llm_identity(ctx)
+                    latest=prior["turns"][-1] if prior["turns"] else None
+                    if (model==YANDEX_LLM and latest and latest["state"]=="completed"
+                            and latest["user_text"]==inp.text and latest["reply_text"]==CAPACITY_TEXT
+                            and prior["slots"]["guests"] is not None and prior["slots"]["guests"]>MAX_GUESTS
+                            and datetime.fromisoformat(prior["updated_at"]).date()==now.date()
+                            and offer is None and active is None):
+                        self.ensure_turn_active(active_control)
+                        self.audit(ctx,"capacity_repeat","ok",next_action="complete")
+                        self.store.finish(ctx,CAPACITY_TEXT,prior["slots"],False,now.date().isoformat())
+                        finished=True
+                        yield encode("text",text=CAPACITY_TEXT)
+                        yield encode("result",dialog=self.store.get(ctx,inp.dialog_id),text_updates=1)
+                        return
                     history=[]
                     for turn in prior["turns"]:
                         if turn["state"]=="completed":
@@ -685,7 +698,9 @@ class DialogAgent:
                         # An ignored required-tool contract is not permission to
                         # synthesize a call or execute a write from plain content.
                         raise LLMError("LLM_JSON_CONTRACT","Модель не вернула обязательный вызов инструмента.")
-                    if chosen.finish!="tool_calls" or len(chosen.calls)!=1 or chosen.content:
+                    # Yandex can emit whitespace before a well-formed tool call.
+                    unexpected_text=chosen.content.strip() if model==YANDEX_LLM else chosen.content
+                    if chosen.finish!="tool_calls" or len(chosen.calls)!=1 or unexpected_text:
                         raise LLMError("LLM_TOOL_CONTRACT","Ожидался один вызов инструмента без текста.")
                     call=chosen.calls[0]
                     selected=call["function"]["name"]

@@ -49,7 +49,7 @@
  const navigationButtons=document.querySelectorAll(".pages button[data-view]");
  const dialogPaths={list:"/api/dialogs",create:"/api/dialogs",get:"/api/dialogs/get",prompt:"/api/prompt"};
  function notice(text){byId("notice").textContent=text;}
- function busy(){return chatBusy||settingsBusy||promptBusy;}
+ function busy(){return chatBusy||settingsBusy||promptBusy||providerBusy;}
  function chatControls(){
   const blocked=busy();
   generationControls();
@@ -77,7 +77,7 @@
   view=name;["chat","prompt","settings"].forEach(x=>byId(x).hidden=x!==name);
   byId("app-shell").dataset.view=name;byId("context-panel").hidden=name!=="chat";
   navigationButtons.forEach(b=>b.setAttribute("aria-current",String(b.dataset.view===name)));
-  if(name==="settings"){if(entering||!settingsData)loadSettings();if(entering&&byId("journal-panel").open)loadJournal(1,true);}else byId("api-key").value="";
+  if(name==="settings"){if(entering||!settingsData)loadSettings();if(entering&&byId("journal-panel").open)loadJournal(1,true);}else{byId("api-key").value="";byId("yandex-key").value="";}
   if(name==="prompt"&&(entering||!promptLoaded))loadPrompt();
   renderList();const heading=byId(name+"-title");if(heading)heading.focus();
  }
@@ -188,10 +188,11 @@
  }
  }
 
+ let selectedProvider="polza",providerBusy=false;
  function showDialog(d){
   activeDialog=d;
   byId("chat-title").textContent=d?.title||"Диалоги";
-  byId("connection").textContent="GigaAM · DeepSeek";
+  byId("connection").textContent=selectedProvider==="yandex"?"SpeechKit · DeepSeek":"GigaAM · DeepSeek";
   renderMessages();renderContext();renderList();chatControls();
  }
  async function loadDialogs(){
@@ -492,7 +493,7 @@
   }
   const mime=typeof window.MediaRecorder.isTypeSupported==="function"?recordTypes.find(type=>window.MediaRecorder.isTypeSupported(type)):null;
   if(!mime){voiceMessage("error","Ошибка STT: браузер не поддерживает допустимый аудиоформат. Введите текст.");return;}
-  const c={epoch:dictation.epoch,dialogId:activeDialog.id,phase:"permission",chunks:[],bytes:0,submit:false,stream:null,recorder:null};
+  const c={epoch:dictation.epoch,dialogId:activeDialog.id,yandex:selectedProvider==="yandex",phase:"permission",chunks:[],bytes:0,submit:false,stream:null,recorder:null};
   dictation.capture=c;dictation.permission=c;
   voiceMessage("pending","Ожидаю разрешения на микрофон…");chatControls();
   try{
@@ -522,7 +523,10 @@
    };
    recorder.start(1000);
    c.phase="recording";
-   c.timer=setTimeout(()=>discardCapture(c,"Ошибка STT: предел записи 2 минуты. Запишите более короткий фрагмент."),MAX_RECORD_MS);
+   c.timer=setTimeout(()=>{
+    if(c.yandex)stopRecording();
+    else discardCapture(c,"Ошибка STT: предел записи 2 минуты. Запишите более короткий фрагмент.");
+   },c.yandex?29000:MAX_RECORD_MS);
    voiceMessage("pending","Записываю… Остановка отправит этот фрагмент в платный STT.");
   }catch(error){
    if(dictation.capture===c)discardCapture(c,micFailure(error));
@@ -554,6 +558,29 @@
    if(isCurrent(job))byId("cost").textContent="Итог не подтверждён · откройте диалог повторно";
   }
  }
+ async function speechKitWav(blob){
+  const decoding=new window.AudioContext();
+  try{
+   const decoded=await decoding.decodeAudioData(await blob.arrayBuffer());
+   const frames=Math.min(Math.ceil(decoded.duration*16000),30*16000);
+   if(!Number.isFinite(frames)||frames===0)throw Error("Запись пуста или повреждена.");
+   const offline=new window.OfflineAudioContext(1,frames,16000);
+   const source=offline.createBufferSource();
+   source.buffer=decoded;source.connect(offline.destination);source.start();
+   const samples=(await offline.startRendering()).getChannelData(0);
+   const header=new DataView(new ArrayBuffer(44+frames*2));
+   function label(offset,value){
+    for(let i=0;i<value.length;i++)header.setUint8(offset+i,value.charCodeAt(i));
+   }
+   label(0,"RIFF");header.setUint32(4,36+frames*2,true);label(8,"WAVEfmt ");
+   header.setUint32(16,16,true);header.setUint16(20,1,true);header.setUint16(22,1,true);
+   header.setUint32(24,16000,true);header.setUint32(28,32000,true);
+   header.setUint16(32,2,true);header.setUint16(34,16,true);
+   label(36,"data");header.setUint32(40,frames*2,true);
+   for(let i=0;i<frames;i++)header.setInt16(44+i*2,Math.max(-1,Math.min(1,samples[i]))*32767,true);
+   return new Blob([header.buffer],{type:"audio/wav"});
+  }finally{await decoding.close();}
+ }
  async function recognizeFragment(c,audio){
   const job={epoch:c.epoch,dialogId:c.dialogId,submit:c.submit,fragmentId:crypto.randomUUID().replaceAll("-","")};
   dictation.pending=job;
@@ -562,6 +589,8 @@
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),250000);
   try{
+   if(c.yandex)audio=await speechKitWav(audio);
+   if(!isCurrent(job))return;
    const params=new URLSearchParams({dialog_id:job.dialogId,fragment_id:job.fragmentId});
    const response=await fetch("/api/dialogs/stt?"+params.toString(),{method:"POST",cache:"no-store",
     headers:{"Content-Type":audio.type},body:audio,signal:controller.signal});
@@ -741,7 +770,73 @@
    return false;
   }finally{settingsBusy=false;controls();}
  }
- function loadSettings(){settingsRequest("read");}
+ function showProvider(provider){
+  const yandex=provider==="yandex";
+  byId("yandex-settings").hidden=!yandex;
+  for(const id of ["polza-connection","polza-models","polza-costs","polza-probe"])byId(id).hidden=yandex;
+ }
+ function renderProvider(data){
+  selectedProvider=data.active;
+  byId("provider").value=data.active;
+  byId("connection").textContent=data.active==="yandex"?"SpeechKit · DeepSeek":"GigaAM · DeepSeek";
+  byId("yandex-folder").value=data.folder_id||"";
+  byId("yandex-voice").value=data.voice||"";
+  byId("yandex-key-state").textContent=data.key_saved?"Ключ сохранён защищённо.":"Ключ не настроен.";
+  byId("yandex-costs").textContent=["stt","llm","tts"].map(role=>role.toUpperCase()+" · "+costLabel(data.costs[role])).join(" / ");
+  showProvider(data.active);
+ }
+ async function providerRequest(path,body){
+  let response;
+  try{
+   response=await fetch(path,{method:body?"PUT":"GET",cache:"no-store",
+    ...(body?{headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})});
+  }catch{
+   throw Error("Нет связи с локальным сервером. Запустите Start-Application.ps1 и откройте http://127.0.0.1:8768/.");
+  }
+  if(response.status===404||response.status===405){
+   throw Error("Запущена другая версия приложения. Перезапустите сервер через Start-Application.ps1.");
+  }
+  const payload=await response.json();
+  if(!response.ok||!payload.ok)throw Error(payload.error?.message||"Настройки провайдера недоступны.");
+  return payload.data;
+ }
+ async function loadProvider(){
+  try{renderProvider(await providerRequest("/api/settings/providers"));}
+  catch(error){setStatus("settings-status","error",error.message);}
+ }
+ async function loadSettings(){
+  await loadProvider();
+  if(selectedProvider==="polza")settingsRequest("read");
+ }
+ async function changeProvider(save){
+  if(providerBusy||busy())return;
+  providerBusy=true;
+  const provider=byId("provider"),key=byId("yandex-key");
+  const button=byId("save-yandex");
+  provider.disabled=button.disabled=true;
+  chatControls();
+  try{
+   if(save){
+    const data={folder_id:byId("yandex-folder").value.trim(),stt:byId("yandex-stt").value,
+     llm:byId("yandex-llm").value,voice:byId("yandex-voice").value||null};
+    if(key.value)data.api_key=key.value;
+    renderProvider(await providerRequest("/api/settings/yandex",data));
+    key.value="";
+   }else{
+    renderProvider(await providerRequest("/api/settings/providers",{provider:provider.value}));
+   }
+   providerBusy=false;
+   if(selectedProvider==="polza")await settingsRequest("read");
+   setStatus("settings-status","success","Провайдер сохранён.");
+  }catch(error){setStatus("settings-status","error",error.message);}
+  finally{providerBusy=false;provider.disabled=button.disabled=false;chatControls();}
+ }
+ byId("provider").addEventListener("change",()=>{
+  const provider=byId("provider").value;
+  showProvider(provider);
+  if(provider==="polza"&&selectedProvider!=="polza")changeProvider(false);
+ });
+ byId("save-yandex").addEventListener("click",()=>changeProvider(true));
  byId("api-key").addEventListener("input",controls);
  byId("save-key").addEventListener("click",async()=>{
   const value=byId("api-key").value;
@@ -926,5 +1021,5 @@
  byId("journal-last").addEventListener("click",()=>{if(journalPages>0)loadJournal(journalPages);});
  byId("journal-go").addEventListener("click",goJournal);
  byId("journal-page").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();goJournal();}});
- chatControls();loadDialogs();
+ chatControls();loadProvider().finally(loadDialogs);
 })();
