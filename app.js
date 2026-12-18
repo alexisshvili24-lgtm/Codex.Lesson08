@@ -44,14 +44,31 @@
  const dictation={epoch:0,capture:null,permission:null,pending:null};
  const MAX_AUDIO=8*1024*1024,MAX_RECORD_MS=120000;
  const speech={pending:null,player:null};
+ const live=new window.LiveConversation(
+  message=>{voiceMessage("idle",message);chatControls();},
+  dialog=>{
+   if(activeDialog?.id===dialog.id){
+    dialogs=dialogs.map(item=>item.id===dialog.id?dialog:item);
+    showDialog(dialog);
+   }
+  });
+ byId("live-toggle").addEventListener("click",async()=>{
+  if(live.active){await live.stop();return;}
+  if(busy()||!activeDialog||dictation.capture||dictation.pending||speech.player||speech.pending)return;
+  await live.start(activeDialog.id);
+ });
+ window.addEventListener("pagehide",()=>live.stop());
  const recordTypes=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4","audio/webm","audio/ogg","audio/wav"];
  const allowedAudio=new Set(["audio/webm","audio/ogg","audio/mp4","audio/wav"]);
  const navigationButtons=document.querySelectorAll(".pages button[data-view]");
  const dialogPaths={list:"/api/dialogs",create:"/api/dialogs",get:"/api/dialogs/get",prompt:"/api/prompt"};
  function notice(text){byId("notice").textContent=text;}
- function busy(){return chatBusy||settingsBusy||promptBusy||providerBusy;}
+ function busy(){return chatBusy||settingsBusy||promptBusy||providerBusy||live.active;}
  function chatControls(){
   const blocked=busy();
+  byId("live-toggle").disabled=!live.active&&(blocked||!activeDialog||selectedProvider!=="yandex"
+   ||!!dictation.capture||!!dictation.pending||!!speech.player||!!speech.pending);
+  byId("live-toggle").textContent=live.active?"Завершить живой разговор":"Начать живой разговор · Яндекс";
   generationControls();
   input.disabled=blocked||!activeDialog;
   dictationControls(blocked);

@@ -73,7 +73,7 @@ const context=vm.createContext({document:doc,Event:SimEvent,URLSearchParams,Text
 });
 context.window=context;
 const appPath=process.argv[3]||path.join(root,"app.js");
-for(const filename of [path.join(root,"tests/settings_ui_fixture.js"),appPath]){
+for(const filename of [path.join(root,"tests/settings_ui_fixture.js"),path.join(root,"live.js"),appPath]){
  vm.runInContext(fs.readFileSync(filename,"utf8"),context,{filename});
 }
 (async()=>{

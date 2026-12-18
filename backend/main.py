@@ -6,7 +6,8 @@ import sqlite3
 import time
 from urllib.parse import parse_qs
 
-from fastapi import FastAPI, Query, Request
+from fastapi import FastAPI, Query, Request, WebSocket
+import asyncio
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -26,6 +27,7 @@ from .llm_probe import CompatibilityProbe, ProbeInput
 from .dialog_agent import DialogAgent, DialogInput, TurnInput, PromptInput
 from .stt import PolzaSTT, STTError, MAX_AUDIO, MEDIA
 from .tts import PolzaTTS, TTSError, CANDIDATE_VOICES, MEDIA as TTS_MEDIA
+from . import yandex_live
 from dataclasses import replace
 
 ROUTES = {"/api/health", "/api/diagnostics/check", "/api/schedule", "/api/settings", "/api/settings/key", "/api/settings/models", "/api/settings/providers", "/api/settings/yandex", "/api/settings/check", "/api/settings/llm-probe", "/api/dialogs", "/api/dialogs/get", "/api/dialogs/turn", "/api/dialogs/turn/stop", "/api/dialogs/stt", "/api/dialogs/tts", "/api/prompt"}
@@ -379,6 +381,11 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
     tts = PolzaTTS(settings, agent.store, probe.lock, tts_transport)
     app.state.tts = tts
     speech_grant = None  # one fresh completed turn; never durable or reusable
+    live_lock=asyncio.Lock()
+
+    @app.websocket("/api/dialogs/live/{dialog_id}")
+    async def live(socket: WebSocket,dialog_id: str):
+        await yandex_live.run(socket,dialog_id,settings,agent,journal,live_lock)
     app.add_middleware(AuditAPI, journal=journal, config=config)
 
     @app.exception_handler(RequestValidationError)
@@ -663,6 +670,10 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
     @app.get("/app.js")
     async def script():
         return asset("app.js", "application/javascript")
+
+    @app.get("/live.js")
+    async def live_script():
+        return asset("live.js","application/javascript")
 
     @app.get("/favicon.ico")
     async def favicon():

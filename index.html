@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ресторан · Голосовой агент</title>
 <link rel="stylesheet" href="styles.css">
+<script src="live.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
@@ -19,6 +20,7 @@
 <main id="main">
 <section id="chat" class="view chat" aria-labelledby="chat-title">
 <header class="header"><div><p class="overline">Диалог</p><h1 id="chat-title" tabindex="-1">Диалоги</h1></div><span class="tag" id="connection">GigaAM · DeepSeek</span></header>
+<div class="actions"><button id="live-toggle" type="button" disabled>Начать живой разговор · Яндекс</button></div>
 <div class="messages" id="messages" aria-live="polite"></div>
 <div class="composer-area">
 <p id="notice" role="status" class="muted">Загружаю сохранённые диалоги. Отправка текста вызывает платный API.</p>

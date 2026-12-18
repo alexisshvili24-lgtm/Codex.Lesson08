@@ -44,7 +44,7 @@ class Tree(HTMLParser):
 def build_document():
     html=(ROOT/"index.html").read_text(encoding="utf-8")
     css=(ROOT/"styles.css").read_text(encoding="utf-8")
-    app=(ROOT/"app.js").read_text(encoding="utf-8")
+    app=(ROOT/"live.js").read_text(encoding="utf-8")+"\n"+(ROOT/"app.js").read_text(encoding="utf-8")
     fixture=(ROOT/"tests/settings_ui_fixture.js").read_text(encoding="utf-8")
     link='<link rel="stylesheet" href="styles.css">'
     script='<script src="app.js" defer></script>'
@@ -54,7 +54,7 @@ def build_document():
         raise ValueError("Unexpected inline closing tag")
     # Inline actual assets; restrict all network/storage-dependent resources.
     policy='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; connect-src \'none\'; base-uri \'none\'; form-action \'none\'">'
-    html=html.replace("<head>","<head>\n"+policy,1).replace(link,"<style>"+css+"</style>").replace(script,"")
+    html=html.replace("<head>","<head>\n"+policy,1).replace(link,"<style>"+css+"</style>").replace(script,"").replace('<script src="live.js" defer></script>',"")
     return html.replace("</body>","<script>"+fixture+"</script>\n<script>"+app+"</script>\n<script>window.runSettingsUIRegression();</script>\n</body>")
 
 

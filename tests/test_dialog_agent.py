@@ -285,7 +285,7 @@ class DialogTests(unittest.TestCase):
             tid=uuid4().hex
             events=await self.turn(ident,"Проверка неверного ключа",tid)
             self.assertEqual(events[-1]["code"],"LLM_INVALID_KEY")
-            self.assertEqual(events[-1]["message"],"Polza отклонила API-ключ.")
+            self.assertEqual(events[-1]["message"],"Провайдер отклонил API-ключ.")
             self.assertFalse(any(e["type"] in ("text","result") for e in events))
             self.assertEqual(len([e for e in events if e["type"]=="cost"]),1)
             self.assertEqual(len(self.calls),1)

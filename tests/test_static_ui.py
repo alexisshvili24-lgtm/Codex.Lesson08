@@ -33,7 +33,7 @@ class StaticContract(unittest.TestCase):
         self.assertEqual(len(p.ids), len(set(p.ids)))
         self.assertTrue(set(p.labels) <= set(p.ids))
         self.assertTrue(set(re.findall(r'byId\("([^"]+)"\)', self.js)) <= set(p.ids))
-        self.assertEqual(set(p.assets), {"styles.css", "app.js"})
+        self.assertEqual(set(p.assets), {"styles.css", "app.js", "live.js"})
         self.assertIn("Учебный агент · этап 10",self.html)
         self.assertNotIn("Учебный агент · этап 5",self.html)
         for x in ("chat", "prompt", "settings", "new-chat", "booking", "schedule", "cost", "mic", "send", "tts", "voice", "stop-generation", "generation-controls", "generation-elapsed"):
