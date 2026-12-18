@@ -7,7 +7,6 @@ import time
 from urllib.parse import parse_qs
 
 from fastapi import FastAPI, Query, Request, WebSocket
-import asyncio
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -381,11 +380,10 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
     tts = PolzaTTS(settings, agent.store, probe.lock, tts_transport)
     app.state.tts = tts
     speech_grant = None  # one fresh completed turn; never durable or reusable
-    live_lock=asyncio.Lock()
 
     @app.websocket("/api/dialogs/live/{dialog_id}")
     async def live(socket: WebSocket,dialog_id: str):
-        await yandex_live.run(socket,dialog_id,settings,agent,journal,live_lock)
+        await yandex_live.run(socket,dialog_id,settings,app.state.restaurant_mcp,journal,probe.lock)
     app.add_middleware(AuditAPI, journal=journal, config=config)
 
     @app.exception_handler(RequestValidationError)

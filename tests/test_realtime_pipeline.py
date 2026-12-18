@@ -1,0 +1,323 @@
+import asyncio
+from contextlib import asynccontextmanager
+from dataclasses import replace
+from datetime import datetime
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import AsyncMock, Mock
+from uuid import uuid4
+from zoneinfo import ZoneInfo
+
+from backend.contracts import Operation
+from backend.realtime_session import RealtimeSession
+from backend.realtime_restaurant import RealtimeRestaurant
+from backend.config import Config
+from backend.database import Database
+from backend.journal import Journal
+from backend.restaurant_mcp import RestaurantMCP
+from backend.settings import SettingsService
+from backend.llm_stream import LLMError
+from test_backend import bounded_async
+from test_settings import MemorySource, SyntheticKeyMetadata
+
+
+class RealtimeQueueTests(unittest.TestCase):
+    def session(self):
+        self.sent=[]
+        self.browser=[]
+        self.auto_ack=True
+        async def send(event):
+            self.sent.append(event)
+            if self.auto_ack and event["type"]=="session.update":
+                await self.session_.event({"type":"session.updated","session":event["session"]})
+            elif self.auto_ack and event["type"]=="conversation.item.create":
+                await self.session_.event({"type":"conversation.item.created","item":event["item"]})
+        async def browser(event): self.browser.append(event)
+        self.service=Mock()
+        self.service.snapshot.return_value={"reservation":None,"proposal":None}
+        self.service.protect_text.side_effect=lambda ctx,text:text
+        self.session_=RealtimeSession(Operation.new(dialog_id="a"*32),self.service,
+                                      Mock(),send,browser)
+        return self.session_
+
+    async def utterance(self,s,ident,text=None):
+        await s.event({"type":"input_audio_buffer.speech_started","item_id":ident})
+        await s.event({"type":"input_audio_buffer.speech_stopped","item_id":ident})
+        await s.event({"type":"input_audio_buffer.committed","item_id":ident})
+        if text:
+            await s.event({"type":"conversation.item.input_audio_transcription.completed",
+                           "item_id":ident,"transcript":text})
+
+    async def auto_done(self,s,ident):
+        await s.event({"type":"response.created","response":{"id":ident}})
+        await s.event({"type":"response.done","response":{"id":ident,"status":"cancelled"}})
+
+    @bounded_async
+    async def test_delayed_transcripts_keep_input_order_and_cancel_automatic_responses(self):
+        s=self.session()
+        await self.utterance(s,"u1")
+        await self.utterance(s,"u2","С трёх до пяти")
+        await self.auto_done(s,"auto1")
+        await self.auto_done(s,"auto2")
+        self.assertFalse(any(e["type"]=="response.create" for e in self.sent))
+        await s.event({"type":"conversation.item.input_audio_transcription.completed",
+                       "item_id":"u1","transcript":"На четверых в пятницу"})
+        self.assertEqual(s.current.text,"На четверых в пятницу")
+        self.assertEqual(s.turns[1].text,"С трёх до пяти")
+        self.assertEqual(sum(e["type"]=="response.create" for e in self.sent),1)
+        self.assertEqual(sum(e["type"]=="response.cancel" for e in self.sent),2)
+
+    @bounded_async
+    async def test_real_vad_order_without_committed_event_waits_for_automatic_response(self):
+        s=self.session()
+        await s.event({"type":"input_audio_buffer.speech_started","item_id":"u1"})
+        await s.event({"type":"input_audio_buffer.speech_stopped","item_id":"u1"})
+        await s.event({"type":"conversation.item.input_audio_transcription.completed",
+                       "item_id":"u1","transcript":"Свободные столы завтра?"})
+        self.assertFalse(any(e["type"]=="response.create" for e in self.sent))
+        await self.auto_done(s,"auto1")
+        self.assertEqual(sum(e["type"]=="response.create" for e in self.sent),1)
+
+    @bounded_async
+    async def test_generation_waits_for_config_and_exact_input_acknowledgements(self):
+        s=self.session()
+        self.auto_ack=False
+        await self.utterance(s,"u1","Столы на завтра")
+        await self.auto_done(s,"auto1")
+        self.assertFalse(any(e["type"]=="response.create" for e in self.sent))
+        config=self.sent[-1]
+        await s.event({"type":"session.updated","session":config["session"]})
+        item=self.sent[-1]["item"]
+        self.assertFalse(any(e["type"]=="response.create" for e in self.sent))
+        await s.event({"type":"conversation.item.created","item":{"id":"unrelated"}})
+        self.assertFalse(any(e["type"]=="response.create" for e in self.sent))
+        await s.event({"type":"conversation.item.created","item":item})
+        self.assertEqual(sum(e["type"]=="response.create" for e in self.sent),1)
+
+    @bounded_async
+    async def test_tool_waits_for_response_done_and_never_uses_another_transcript(self):
+        s=self.session()
+        await self.utterance(s,"u1","Столы на пятницу")
+        await self.auto_done(s,"auto1")
+        await s.event({"type":"response.created","response":{"id":"plan1"}})
+        self.service.execute=AsyncMock(return_value={"reply":"Есть свободные столы","dialog":{}})
+        item={"type":"function_call","name":"get_day_schedule","call_id":"c1","arguments":"{}"}
+        await s.event({"type":"response.output_item.done","response_id":"plan1","item":item})
+        self.service.execute.assert_not_awaited()
+        await s.event({"type":"response.done","response":{"id":"plan1","status":"completed"}})
+        await s.tool_task
+        self.assertEqual(self.service.execute.call_args.args[1],"Столы на пятницу")
+        await s.tool_completed(s.tool_task.result())
+        self.assertEqual(sum(e["type"]=="response.create" for e in self.sent),2)
+        await s.event({"type":"response.created","response":{"id":"speak1"}})
+        await s.event({"type":"response.output_audio.delta","response_id":"speak1","item_id":"audio1","delta":"AAAA"})
+        await self.utterance(s,"u2","Лучше на субботу")
+        await s.event({"type":"response.output_audio.delta","response_id":"speak1","item_id":"audio1","delta":"BBBB"})
+        self.assertEqual([e["audio"] for e in self.browser if e["type"]=="audio"],["AAAA"])
+        self.assertEqual(sum(e["type"]=="response.create" for e in self.sent),2)
+
+    @bounded_async
+    async def test_interruption_during_write_keeps_write_running_and_suppresses_old_audio(self):
+        s=self.session()
+        await self.utterance(s,"u1","Подтверждаю")
+        await self.auto_done(s,"auto1")
+        await s.event({"type":"response.created","response":{"id":"plan1"}})
+        gate=asyncio.Event()
+        async def write(*args):
+            await gate.wait()
+            return {"reply":"Бронь создана","dialog":{"reservation":{"reservation_id":22}}}
+        self.service.execute=AsyncMock(side_effect=write)
+        await s.event({"type":"response.output_item.done","response_id":"plan1","item":{
+            "type":"function_call","name":"create_reservation","call_id":"c1","arguments":"{}"}})
+        await s.event({"type":"response.done","response":{"id":"plan1","status":"completed"}})
+        await self.utterance(s,"u2","Стоп, лучше на шестерых")
+        self.assertFalse(s.tool_task.cancelled())
+        gate.set()
+        await s.tool_task
+        await s.tool_completed(s.tool_task.result())
+        self.service.execute.assert_awaited_once()
+        self.assertEqual(sum(e["type"]=="response.create" for e in self.sent),1)
+        self.assertTrue(any(e.get("data",{}).get("reservation") for e in self.browser))
+
+    @bounded_async
+    async def test_cancelled_response_cannot_authorize_unheard_offer(self):
+        s=self.session()
+        await self.utterance(s,"u1","На четверых")
+        await self.auto_done(s,"auto1")
+        turn=s.current
+        turn.stage="ready_to_speak"
+        turn.reply="Предлагаю бронь"
+        self.service.snapshot.return_value={"proposal":{"id":"offer-1"}}
+        # Complete the synthetic planning response before speech.
+        s.requested=None
+        await s.pump()
+        await s.event({"type":"response.created","response":{"id":"speak1"}})
+        await s.event({"type":"response.output_audio.delta","response_id":"speak1","item_id":"audio1","delta":"AAAA"})
+        await s.event({"type":"input_audio_buffer.speech_started","item_id":"u2"})
+        await s.playback({"type":"playback_interrupted","item_id":"audio1",
+                          "turn_id":turn.ctx.turn_id,"audio_end_ms":9999})
+        await s.event({"type":"response.done","response":{"id":"speak1","status":"cancelled"}})
+        await s.playback({"type":"playback_completed","item_id":"audio1","turn_id":turn.ctx.turn_id})
+        self.assertNotEqual(self.service.heard_offer,"offer-1")
+        truncated=[e for e in self.sent if e["type"]=="conversation.item.truncate"]
+        self.assertEqual(len(truncated),1)
+        self.assertLessEqual(truncated[0]["audio_end_ms"],1)
+
+    @bounded_async
+    async def test_completed_playback_authorizes_only_matching_offer(self):
+        s=self.session()
+        await self.utterance(s,"u1","На четверых")
+        await self.auto_done(s,"auto1")
+        turn=s.current
+        turn.stage="ready_to_speak"
+        turn.reply="Предлагаю бронь"
+        self.service.snapshot.return_value={"proposal":{"id":"offer-1"}}
+        s.requested=None
+        await s.pump()
+        await s.event({"type":"response.created","response":{"id":"speak1"}})
+        await s.event({"type":"response.output_audio.delta","response_id":"speak1","item_id":"audio1","delta":"AAAA"})
+        await s.playback({"type":"playback_completed","item_id":"audio1","turn_id":turn.ctx.turn_id})
+        self.assertNotEqual(self.service.heard_offer,"offer-1")
+        await s.event({"type":"response.done","response":{"id":"speak1","status":"completed",
+            "output":[{"type":"message","content":[{"type":"output_audio","transcript":turn.reply}]}]}})
+        await s.playback({"type":"playback_completed","item_id":"audio1","turn_id":turn.ctx.turn_id})
+        self.assertEqual(self.service.heard_offer,"offer-1")
+
+
+class RealtimeMCPTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root=Path(self.tmp.name)
+        cfg=Config(db_path=root/"data.sqlite3",log_path=root/"events.jsonl")
+        self.journal=Journal(cfg)
+        self.db=Database(cfg,self.journal)
+        self.ctx=Operation.new()
+        self.db.initialize(self.ctx)
+        self.settings=SettingsService(self.db,MemorySource(),SyntheticKeyMetadata())
+        self.settings.save_key(self.ctx,"pza_test_realtime_dummy_key")
+        self.now=datetime(2026,12,10,10,tzinfo=ZoneInfo("Asia/Yekaterinburg"))
+        self.mcp=RestaurantMCP(self.db,lambda:self.now)
+        self.service=RealtimeRestaurant(self.settings,self.mcp)
+        self.service.store.now=lambda:self.now
+        dialog=self.service.store.create(self.ctx)
+        self.ctx=replace(self.ctx,dialog_id=dialog["id"])
+
+    async def execute(self,name,args,text="Нужен столик"):
+        turn=uuid4().hex
+        ctx=replace(self.ctx,operation_id=turn,turn_id=turn)
+        return await self.service.execute(ctx,text,name,json.dumps(args,ensure_ascii=False))
+
+    def plan(self,action,**updates):
+        return {"action":action,"slots":{"name":None,"guests":None,"date":None,
+                "start_hour":None,"end_hour":None,"duration_hours":None,**updates}}
+
+    async def offer(self):
+        return await self.execute("check_availability",self.plan("visit",name="Анна",guests=4,
+            date="2026-12-11",start_hour=21,end_hour=22),"На четверых завтра с 21 до 22, Анна")
+
+    @bounded_async
+    async def test_actual_mcp_schedule_booking_lookup_and_cancel_without_sequential_agent(self):
+        # If live accidentally calls the sequential pipeline this test fails.
+        from unittest.mock import patch
+        with patch("backend.dialog_agent.DialogAgent.run",side_effect=AssertionError("sequential pipeline called")):
+            schedule=await self.execute("get_day_schedule",self.plan("schedule",date="2026-12-11"))
+            self.assertIn("Свободные интервалы",schedule["reply"])
+            offered=await self.offer()
+            self.assertIsNone(offered["dialog"]["reservation"])
+            self.service.heard_offer=offered["dialog"]["proposal"]["id"]
+            booked=await self.execute("create_reservation",{
+                "proposal_id":self.service.heard_offer,"user_text":"Подтверждаю"},"Подтверждаю")
+            self.assertIsNotNone(booked["dialog"]["reservation"],booked)
+            found=await self.execute("get_current_booking",{},"Какая у меня бронь?")
+            reservation=found["dialog"]["reservation"]
+            self.assertIn(str(reservation["reservation_id"]),found["reply"])
+            cancelled=await self.execute("cancel_reservation",{
+                "reservation_id":reservation["reservation_id"],"user_text":"Отмени бронь",
+                "date":None,"start_hour":None,"end_hour":None},"Отмени бронь")
+            self.assertIn("отменена",cancelled["reply"])
+            self.assertIsNone(cancelled["dialog"]["reservation"])
+
+    @bounded_async
+    async def test_unheard_offer_and_changed_confirmation_cannot_write(self):
+        offered=await self.offer()
+        offer=offered["dialog"]["proposal"]
+        denied=await self.execute("create_reservation",{
+            "proposal_id":offer["id"],"user_text":"Подтверждаю"},"Подтверждаю")
+        self.assertIsNone(denied["dialog"]["reservation"])
+        self.assertEqual(denied["dialog"]["turns"][-1]["error_code"],"CONFIRMATION_CHANGED")
+        offered=await self.offer()
+        self.service.heard_offer=offered["dialog"]["proposal"]["id"]
+        denied=await self.execute("create_reservation",{
+            "proposal_id":self.service.heard_offer,"user_text":"Подтверждаю"},"Лучше на шестерых")
+        self.assertIsNone(denied["dialog"]["reservation"])
+
+    @bounded_async
+    async def test_empty_arguments_are_saved_as_error_without_guessing_or_writing(self):
+        result=await self.execute("respond",{},"Плохо распознанная речь")
+        self.assertIsNone(result["dialog"]["reservation"])
+        self.assertEqual(result["dialog"]["turns"][-1]["error_code"],"LLM_JSON_CONTRACT")
+
+    @bounded_async
+    async def test_lost_write_result_is_unknown_never_automatically_retried(self):
+        offered=await self.offer()
+        self.service.heard_offer=offered["dialog"]["proposal"]["id"]
+        original=self.mcp.connect
+        calls=[]
+        @asynccontextmanager
+        async def lost(ctx,grant):
+            async with original(ctx,grant) as session:
+                async def call(name,args):
+                    calls.append(name)
+                    await session.call_tool(name,args)
+                    raise OSError("synthetic receipt loss")
+                yield type("Session",(),{"call_tool":staticmethod(call)})()
+        self.mcp.connect=lost
+        with self.assertRaises(LLMError) as error:
+            await self.execute("create_reservation",{
+                "proposal_id":self.service.heard_offer,"user_text":"Подтверждаю"},"Подтверждаю")
+        self.assertEqual(error.exception.code,"MCP_WRITE_UNKNOWN")
+        self.assertEqual(calls,["create_reservation"])
+        self.assertIsNotNone(self.service.store.get(self.ctx,self.ctx.dialog_id)["reservation"])
+
+    def test_disconnect_saves_queued_utterance_as_unexecuted_without_replaying(self):
+        turn=uuid4().hex
+        ctx=replace(self.ctx,operation_id=turn,turn_id=turn)
+        self.service.abandon(ctx,"Ещё не обработанная реплика")
+        self.service.abandon(ctx,"Ещё не обработанная реплика")
+        dialog=self.service.store.get(ctx,ctx.dialog_id)
+        self.assertEqual(len(dialog["turns"]),1)
+        self.assertEqual(dialog["turns"][0]["user_text"],"Ещё не обработанная реплика")
+        self.assertEqual(dialog["turns"][0]["error_code"],"LIVE_SESSION_ENDED")
+        self.assertIsNone(dialog["reservation"])
+
+    @bounded_async
+    async def test_real_usage_storage_settles_on_disconnect(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from backend.yandex_live import run
+        from backend.settings import YANDEX_LLM
+        class Browser:
+            client=SimpleNamespace(host="127.0.0.1")
+            headers={"host":"localhost:8768","origin":"http://localhost:8768"}
+            async def accept(self): pass
+            async def close(self,**kwargs): pass
+            async def receive(self): return {"type":"websocket.disconnect"}
+            async def send_json(self,event): pass
+        class Upstream:
+            async def send(self,data): pass
+            def __aiter__(self): return self
+            async def __anext__(self): await asyncio.Event().wait()
+        @asynccontextmanager
+        async def connect(*args,**kwargs): yield Upstream()
+        with patch("backend.yandex_live.connect",connect), \
+             patch.object(self.settings,"llm_identity",return_value=("test-key-id",YANDEX_LLM)), \
+             patch.object(self.settings,"llm_key",return_value="dummy"), \
+             patch.object(self.settings,"yandex_folder",return_value="folder"), \
+             patch.object(self.settings,"tts_assignment",return_value=("test-key-id","yandex","filipp")):
+            await run(Browser(),self.ctx.dialog_id,self.settings,self.mcp,self.journal,asyncio.Lock())
+        with self.db.connection(self.ctx) as conn:
+            rows=self.db.execute(conn,self.ctx,"SELECT source,status FROM usage_events WHERE provider='yandex'")
+        self.assertEqual(rows,[{"source":"realtime_usage_unpriced","status":"unknown"}])

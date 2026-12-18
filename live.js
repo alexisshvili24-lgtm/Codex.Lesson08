@@ -7,13 +7,31 @@ window.LiveConversation=class{
   this.context=null;
   this.stream=null;
   this.sources=new Set();
+  this.playback=new Map();
   this.epoch=0;
   this.active=false;
  }
  clearAudio(){
+  for(const [itemId,item] of this.playback){
+   if(item.reported)continue;
+   item.reported=true;
+   if(this.socket?.readyState===WebSocket.OPEN){
+    const played=Math.max(0,Math.min((this.context?.currentTime||0)-item.start,item.duration));
+    this.socket.send(JSON.stringify({type:"playback_interrupted",item_id:itemId,
+     turn_id:item.turnId,audio_end_ms:Math.floor(played*1000)}));
+   }
+  }
   for(const source of this.sources){try{source.stop();}catch{}}
   this.sources.clear();
+  this.playback.clear();
   this.nextTime=0;
+ }
+ completePlayback(itemId,item){
+  if(!item.done||item.pending||item.reported)return;
+  item.reported=true;
+  if(this.socket?.readyState===WebSocket.OPEN){
+   this.socket.send(JSON.stringify({type:"playback_completed",item_id:itemId,turn_id:item.turnId}));
+  }
  }
  async stop(message="Разговор завершён."){
   this.epoch++;
@@ -84,13 +102,28 @@ window.LiveConversation=class{
       const source=context.createBufferSource();
       source.buffer=samples;source.connect(context.destination);
       this.nextTime=Math.max(context.currentTime,this.nextTime||0);
-      if(this.nextTime-context.currentTime>30)throw Error("Превышена очередь воспроизведения.");
-      this.sources.add(source);source.onended=()=>this.sources.delete(source);
+      if(this.nextTime-context.currentTime>120)throw Error("Превышена очередь воспроизведения.");
+      let item=this.playback.get(data.item_id);
+      if(!item){
+       item={turnId:data.turn_id,start:this.nextTime,duration:0,pending:0,done:false,reported:false};
+       this.playback.set(data.item_id,item);
+      }
+      item.duration+=samples.duration;item.pending++;
+      this.sources.add(source);source.onended=()=>{
+       this.sources.delete(source);item.pending--;
+       this.completePlayback(data.item_id,item);
+      };
       source.start(this.nextTime);this.nextTime+=samples.duration;
+     }else if(data.type==="audio_done"){
+      for(const [itemId,item] of this.playback){
+       if(item.turnId===data.turn_id){item.done=true;this.completePlayback(itemId,item);}
+      }
      }else if(data.type==="dialog"){
       this.dialog(data.data);
      }else if(data.type==="transcript"){
       this.update("Вы сказали — "+data.text);
+     }else if(data.type==="notice"){
+      this.update(data.message);
      }else if(data.type==="error"){
       this.stop(data.message);
      }
