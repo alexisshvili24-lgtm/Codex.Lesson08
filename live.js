@@ -62,7 +62,30 @@ window.LiveConversation=class{
   this.epoch=0;
   this.active=false;
  }
+ speakLocally(text,message){
+  const synth=window.speechSynthesis;
+  const voice=synth?.getVoices().find(v=>v.localService&&/^ru([-_]|$)/i.test(v.lang));
+  if(!voice||!window.SpeechSynthesisUtterance){
+   this.update(message+" Локальный русский голос недоступен.");
+   return;
+  }
+  const utterance=new window.SpeechSynthesisUtterance(text);
+  utterance.voice=voice;
+  utterance.lang=voice.lang;
+  this.localSpeech=utterance;
+  utterance.onend=utterance.onerror=event=>{
+   if(this.localSpeech!==utterance)return;
+   this.localSpeech=null;
+   this.update(event.type==="error"?message:"Говорите. Можно перебивать ответ голосом.");
+  };
+  this.update("Резервная озвучка локальным голосом.");
+  synth.speak(utterance);
+ }
  clearAudio(){
+  if(this.localSpeech){
+   this.localSpeech=null;
+   window.speechSynthesis.cancel();
+  }
   for(const [itemId,item] of this.playback){
    if(item.reported)continue;
    item.reported=true;
@@ -193,6 +216,7 @@ window.LiveConversation=class{
       this.clearAudio();
       this.update("Слушаю…");
      }else if(data.type==="audio"){
+      if(this.localSpeech)this.clearAudio();
       if(data.sample_rate!==wireRate)throw Error("Не совпадает частота ответа.");
       const bytes=Uint8Array.from(atob(data.audio),char=>char.charCodeAt(0));
       if(bytes.length%2)throw Error("Неверный формат аудио.");
@@ -223,7 +247,8 @@ window.LiveConversation=class{
      }else if(data.type==="transcript"){
       this.update("Вы сказали — "+data.text);
      }else if(data.type==="notice"){
-      this.update(data.message);
+      if(data.fallback_text)this.speakLocally(data.fallback_text,data.message);
+      else this.update(data.message);
      }else if(data.type==="error"){
       this.stop(data.message);
      }

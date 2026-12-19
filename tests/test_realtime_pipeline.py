@@ -236,6 +236,28 @@ class RealtimeQueueTests(unittest.TestCase):
         self.assertEqual(self.service.heard_offer,"offer-1")
 
     @bounded_async
+    async def test_malformed_capacity_call_and_empty_audio_recover(self):
+        s=self.session()
+        await self.utterance(s,"u1","На воскресенье на пятнадцать человек")
+        await self.auto_done(s,"auto1")
+        self.service.execute=AsyncMock(return_value={"reply":"Максимум 10 гостей.","dialog":{}})
+        await s.event({"type":"response.created","response":{"id":"plan"}})
+        slots={"guests":15,"date":"2026-12-13","name":None,"start_hour":None,"end_hour":None,"duration_hours":None}
+        markup=('<｜DSML｜ calls>\n<｜DSML｜ invoke name="respond">\n'
+                '<｜DSML｜ parameter name="slots" string="false">'+json.dumps(slots)+
+                '</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n</｜DSML｜ calls>')
+        await s.event({"type":"response.done","response":{"id":"plan","status":"completed","output":[
+            {"type":"message","id":"bad","content":[{"transcript":markup}]}]}})
+        await s.tool_task
+        self.assertEqual(json.loads(self.service.execute.call_args.args[-1]),{"capacity_slots":slots})
+        self.assertIn({"type":"conversation.item.delete","item_id":"bad"},self.sent)
+        await s.tool_completed(s.tool_task.result())
+        await s.event({"type":"response.created","response":{"id":"voice"}})
+        await s.event({"type":"response.done","response":{"id":"voice","status":"completed","output":[]}})
+        self.assertTrue(any(e.get("fallback_text")=="Максимум 10 гостей." for e in self.browser))
+        self.assertIsNone(s.current)
+
+    @bounded_async
     async def test_false_spoken_confirmation_is_never_played(self):
         s=self.session()
         await self.utterance(s,"u1","Какая у меня бронь?")
@@ -355,6 +377,23 @@ class RealtimeMCPTests(unittest.TestCase):
         self.assertEqual(live["total_rub"],saved["total_rub"])
         self.assertEqual(saved["realtime"]["missing"],1)
         self.assertEqual(saved["unknown_count"],1)
+
+    @bounded_async
+    async def test_oversized_party_with_and_without_existing_reservation(self):
+        slots=self.plan("other",guests=15,date="2026-12-13")["slots"]
+        result=await self.execute("missing_tool",{"capacity_slots":slots},"На воскресенье на пятнадцать человек")
+        self.assertIn("10 человек",result["reply"])
+        self.assertEqual(result["dialog"]["slots"]["weekday"],6)
+        self.assertEqual(result["dialog"]["slots"]["guests"],15)
+        offer=await self.offer()
+        self.service.heard_offer=offer["dialog"]["proposal"]["id"]
+        booked=await self.execute("create_reservation",{"proposal_id":self.service.heard_offer,"user_text":"Да"},"Да")
+        self.assertIsNotNone(booked["dialog"]["reservation"])
+        for name,args in [("respond",self.plan("other",guests=15)),("missing_tool",{"capacity_slots":slots})]:
+            result=await self.execute(name,args,"Ещё бронь на пятнадцать человек")
+            self.assertIn("10 человек",result["reply"])
+            self.assertEqual(result["dialog"]["reservation"],booked["dialog"]["reservation"])
+            self.assertEqual(result["dialog"]["slots"],booked["dialog"]["slots"])
 
     @bounded_async
     async def test_plain_greeting_without_tool_uses_safe_local_reply(self):

@@ -4,13 +4,15 @@ Only schemas, deterministic validation/rendering, DialogStore and MCP are shared
 with the sequential pipeline. The voice model selects one intent per input.
 """
 from datetime import datetime, timedelta
+import json
+import re
 from pydantic import Field
 from .schedule import CLOSE_HOUR
 
 from .booking_tools import NoArgs, WriteGrant, ToolFailure, parse_args
 from .dialog_store import DialogStore
 from .dialog_agent import (
-    REDIRECT_RULE, booking_redirect, missing_details, INTENT_MODELS, Plan, Slots, TurnInput, CalendarCancelIntent, CalendarPlan, IDS,
+    MAX_GUESTS, CAPACITY_TEXT, CalendarSlots, REDIRECT_RULE, booking_redirect, missing_details, INTENT_MODELS, Plan, Slots, TurnInput, CalendarCancelIntent, CalendarPlan, IDS,
     compact_schema, allowed_dates, calendar_state, normalize_calendar,
     calendar_cancel_parameters, choose_tool, grounded_fact, proposal_text,
     created_text, cancelled_text, parse_plan, unknown_write,
@@ -57,8 +59,14 @@ REALTIME_PROMPT = """Ты выбираешь действие администр
 В replacement передай новые условия с action=visit. Для новой записи потребуется подтверждение."""
 
 
+REALTIME_RULES = (
+    REDIRECT_RULE+"\nЕсли гостей больше 10, даже при активной брони вызови respond, action=other. "
+    "Передай число гостей и дату в slots, опусти reply_text. Используй нативный вызов функции без DSML."
+)
+
+
 def realtime_instructions(text):
-    return text+"\n"+REDIRECT_RULE
+    return text+"\n"+REALTIME_RULES
 
 
 INSTRUCTIONS = realtime_instructions(REALTIME_PROMPT)
@@ -89,6 +97,29 @@ def tools(snapshot=None):
                    "description":"Только вопрос гостя об УЖЕ СОЗДАННОЙ брони текущего диалога. НЕ использовать для согласия 'да, бронируй': при согласии нужен create_reservation.",
                    "parameters":NoArgs.model_json_schema()})
     return result
+
+
+def capacity_fallback(response):
+    """Recover only validated capacity data. Text output never authorizes a tool."""
+    outputs=response.get("output",[])
+    if len(outputs)!=1 or outputs[0].get("type")!="message":
+        return "{}"
+    parts=outputs[0].get("content",[])
+    if len(parts)!=1:
+        return "{}"
+    text=parts[0].get("transcript") or parts[0].get("text") or ""
+    if text.count("<｜DSML｜ invoke")!=1 or '<｜DSML｜ invoke name="respond">' not in text:
+        return "{}"
+    matches=re.findall(r'<｜DSML｜ parameter name="slots" string="false">([^<>]+)</｜DSML｜ parameter>',text)
+    if len(matches)!=1:
+        return "{}"
+    try:
+        slots=CalendarSlots.model_validate_json(matches[0])
+    except ValueError:
+        return "{}"
+    if slots.guests is None or slots.guests<=MAX_GUESTS:
+        return "{}"
+    return json.dumps({"capacity_slots":CalendarSlots(guests=slots.guests,date=slots.date).model_dump()})
 
 
 class RealtimeRestaurant:
@@ -147,7 +178,27 @@ class RealtimeRestaurant:
             replacement = None
             redirect=False
             greeting=text.casefold().strip(" .!?,") in ("привет","здравствуйте","добрый день","добрый вечер","доброе утро")
-            if greeting or name=="missing_tool":
+            capacity=json.loads(arguments).get("capacity_slots") if name=="missing_tool" else None
+            if capacity and not greeting:
+                slots=CalendarSlots.model_validate(capacity)
+                if slots.guests is None or slots.guests<=MAX_GUESTS:
+                    raise LLMError("LIVE_TOOL_REJECTED","Уточните количество гостей.")
+                reply=CAPACITY_TEXT
+                args=None
+                name="capacity_limit"
+                if active:
+                    redirect=True
+                else:
+                    plan.slots.guests=slots.guests
+                    if slots.date:
+                        try:
+                            visit=normalize_calendar(CalendarPlan(action="other",slots=slots),now)
+                        except LLMError:
+                            self.journal.write(level="WARNING",component="realtime_restaurant",operation="tool",
+                                step="invalid_capacity_date",context=ctx,result="ignored")
+                        else:
+                            plan.slots=visit.slots
+            elif greeting or name=="missing_tool":
                 args=None
                 name="greeting" if greeting else "clarification"
                 reply="Здравствуйте! Чем могу помочь?" if greeting else "Не удалось понять запрос. Уточните, пожалуйста, что вы хотите сделать."
@@ -237,7 +288,11 @@ class RealtimeRestaurant:
                         if plan.action=="other" and active is None and (changed or (not offer and complete)):
                             plan=Plan(action="visit",slots=plan.slots)
                         required,args=choose_tool(plan,now,active)
-                        if active and changed:
+                        if args.get("capacity"):
+                            reply=CAPACITY_TEXT
+                            redirect=bool(active)
+                            args=None
+                        elif active and changed:
                             reply=(created_text({**active,"status":"active"},active).replace(" создана:",":",1)+
                                    " Текущая бронь сохранена. Чтобы изменить её параметры, подтвердите отмену предыдущей брони и укажите новый интервал.")
                             args=None

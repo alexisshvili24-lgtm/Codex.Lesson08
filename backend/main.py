@@ -28,7 +28,7 @@ from .dialog_agent import (
     DialogAgent, DialogInput, TurnInput, PromptInput, FIRST_INTEGRATION_CONTRACT,
     sequential_instructions, final_system_prompt,
 )
-from .realtime_restaurant import REALTIME_PROMPT, REDIRECT_RULE, RealtimeRestaurant
+from .realtime_restaurant import REALTIME_PROMPT, REALTIME_RULES, RealtimeRestaurant
 from .realtime_session import speech_instructions
 from .stt import PolzaSTT, STTError, MAX_AUDIO, MEDIA
 from .tts import PolzaTTS, TTSError, CANDIDATE_VOICES, MEDIA as TTS_MEDIA
@@ -702,7 +702,7 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
                 "realtime":saved.get("realtime",REALTIME_PROMPT),
                 "sequential_rules":FIRST_INTEGRATION_CONTRACT+"\nДанные сервера: <контекст диалога в JSON>",
                 "sequential_final":final_system_prompt(common,"<план в JSON>","<проверенный факт в JSON>"),
-                "realtime_rules":REDIRECT_RULE+"\nЭтап выбора действия. Доверенный контекст:\n<контекст диалога в JSON>",
+                "realtime_rules":REALTIME_RULES+"\nЭтап выбора действия. Доверенный контекст:\n<контекст диалога в JSON>",
                 "realtime_speech":speech_instructions("<ID реплики>","<ответ сервера в JSON>"),
             }
         return settings_response(request,read)

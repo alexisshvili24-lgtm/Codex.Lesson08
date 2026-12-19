@@ -82,6 +82,22 @@ const pcm=Buffer.alloc(128).toString("base64");
  const completed=JSON.parse(socket.sent.at(-1));
  assert.equal(completed.type,"playback_completed");
  assert.equal(completed.item_id,"audio2");
+ let local=null;
+ context.window.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};
+ context.window.speechSynthesis={
+  getVoices:()=>[{localService:false,lang:"ru-RU"},{localService:true,lang:"ru-RU"}],
+  speak:utterance=>{local=utterance;},
+  cancel:()=>{local=null;}
+ };
+ emit({type:"notice",fallback_text:"Максимум 10 гостей.",message:"Нет звука"});
+ assert.equal(local.text,"Максимум 10 гостей.");
+ assert.equal(local.voice.localService,true);
+ emit({type:"interrupted"});
+ assert.equal(local,null);
+ context.window.speechSynthesis.getVoices=()=>[];
+ emit({type:"notice",fallback_text:"Максимум 10 гостей.",message:"Нет звука"});
+ assert.match(updates.at(-1),/голос недоступен/);
+ assert.equal(live.active,true);
  await live.stop();
  assert.ok(trackStopped&&contextClosed);
  assert.equal(live.active,false);

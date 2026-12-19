@@ -12,7 +12,7 @@ import json
 import time
 from uuid import uuid4
 
-from .realtime_restaurant import INSTRUCTIONS, tools
+from .realtime_restaurant import INSTRUCTIONS, tools, capacity_fallback
 from .llm_stream import LLMError
 
 
@@ -174,7 +174,7 @@ class RealtimeSession:
             config = {"type":"session.update","session":{
                 "tools":[],"tool_choice":"none","output_modalities":["audio"],
                 "instructions":speech_instructions(turn.ctx.turn_id,json.dumps(turn.reply,ensure_ascii=False))}}
-            await self.prepare("speech",config,turn.reply)
+            await self.prepare("speech",config,"Произнеси дословно ответ администратора: "+json.dumps(turn.reply,ensure_ascii=False))
 
     async def prepare(self,mode,config,text):
         # Sending commands in socket order is insufficient: Yandex may process
@@ -220,7 +220,7 @@ class RealtimeSession:
         elif kind=="session.updated":
             if (self.preparing and self.preparing["ack"]=="session" and
                     event.get("session",{}).get("instructions")==self.preparing["instructions"]):
-                if self.preparing["mode"]=="speech":
+                if self.preparing["mode"]=="speech" and self.current.call:
                     # This endpoint doesn't ACK function_call_output (verified
                     # with and without an explicit item id). The complete reply
                     # is in the acknowledged system instructions, so speech has
@@ -341,14 +341,18 @@ class RealtimeSession:
                     # unsupported facts when the provider ignores the tool protocol.
                     self.current.stage = "executing"
                     self.tool_task = asyncio.create_task(self.service.execute(
-                        self.current.ctx,self.current.text,"missing_tool","{}"))
+                        self.current.ctx,self.current.text,"missing_tool",capacity_fallback(response)))
+                    for output in response.get("output",[]):
+                        if output.get("type")=="message" and isinstance(output.get("id"),str):
+                            await self.send({"type":"conversation.item.delete","item_id":output["id"]})
                     self.log("missing_tool",response,level="WARNING")
             elif previous["mode"]=="speech":
                 spoken = " ".join(part.get("transcript",part.get("text",""))
                     for output in response.get("output",[]) for part in output.get("content",[]))
                 exact = " ".join(spoken.split())==" ".join(self.current.reply.split())
-                if not cancelled and not exact:
-                    self.log("speech_text_mismatch",{"expected":self.current.reply,"spoken":spoken},level="WARNING")
+                playable=exact and previous["audio_bytes"]>0 and response.get("status")=="completed"
+                if not cancelled and not playable:
+                    self.log("speech_text_mismatch" if not exact else "speech_audio_missing",{"expected":self.current.reply,"spoken":spoken},level="WARNING")
                     # The guest never heard this rejected answer. Remove it from
                     # native history too, so a false confirmation cannot become
                     # context for the next booking decision.
@@ -356,11 +360,12 @@ class RealtimeSession:
                         if output.get("type")=="message" and isinstance(output.get("id"),str):
                             await self.send({"type":"conversation.item.delete","item_id":output["id"]})
                     await self.browser({"type":"notice","message":
-                        "Яндекс изменил текст ответа. Озвучивание не воспроизводится; правильный ответ сохранён в чате."})
+                        "Яндекс не вернул точную озвучку. Ответ сохранён в чате.",
+                        "fallback_text":self.current.reply})
                 for item in self.audio_items.values():
                     if item["turn"] is self.current:
-                        item["complete"] = not cancelled and exact and response.get("status")=="completed"
-                if not cancelled and exact and response.get("status")=="completed":
+                        item["complete"] = not cancelled and playable
+                if not cancelled and playable:
                     for chunk in previous.get("audio",[]):
                         await self.browser(chunk)
                 await self.browser({"type":"audio_done","turn_id":self.current.ctx.turn_id})
