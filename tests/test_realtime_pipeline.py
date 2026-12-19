@@ -57,6 +57,41 @@ class RealtimeQueueTests(unittest.TestCase):
         await s.event({"type":"response.done","response":{"id":ident,"status":"cancelled"}})
 
     @bounded_async
+    async def test_vad_silence_already_elapsed_and_later_answer_is_separate(self):
+        from unittest.mock import patch
+        s=self.session()
+        s.pause=2
+        with patch("backend.realtime_session.time",Mock()) as clock:
+            clock.monotonic.return_value=1
+            await s.event({"type":"input_audio_buffer.speech_started","item_id":"a"})
+            s.last_voice=2
+            clock.monotonic.return_value=4.05
+            await s.event({"type":"input_audio_buffer.speech_stopped","item_id":"a"})
+            await s.event({"type":"conversation.item.input_audio_transcription.completed","item_id":"a","transcript":"На завтра"})
+            await self.auto_done(s,"auto")
+            self.assertEqual(s.current.text,"На завтра")
+            await self.utterance(s,"b","На троих")
+            self.assertEqual(len(s.turns),2)
+
+    @bounded_async
+    async def test_short_fragments_wait_and_merge_before_one_plan(self):
+        from unittest.mock import patch
+        s=self.session()
+        s.pause=2
+        with patch("backend.realtime_session.time",Mock()) as clock:
+            clock.monotonic.return_value=10
+            for i,text in enumerate(["привет","мне нужен столик на двенадцать человек на","вторник на","вечера","пять вечера до конца рабочего дня"]):
+                clock.monotonic.return_value+=1
+                await self.utterance(s,str(i),text)
+                await self.auto_done(s,"auto"+str(i))
+            self.assertFalse(any(e["type"]=="response.create" for e in self.sent))
+            clock.monotonic.return_value+=2.1
+            await s.pump()
+            self.assertEqual(len(s.turns),1)
+            self.assertEqual(s.current.text,"привет мне нужен столик на двенадцать человек на вторник на пять вечера до конца рабочего дня")
+            self.assertEqual(sum(e["type"]=="response.create" for e in self.sent),1)
+
+    @bounded_async
     async def test_delayed_transcripts_keep_input_order_and_cancel_automatic_responses(self):
         s=self.session()
         await self.utterance(s,"u1")
@@ -296,6 +331,50 @@ class RealtimeQueueTests(unittest.TestCase):
 
 
 class RealtimeMCPTests(unittest.TestCase):
+    def test_realtime_costs_survive_reload_and_do_not_double_count(self):
+        from backend.realtime_cost import RealtimeMeter, MODEL
+        from backend.contracts import Cost
+        from decimal import Decimal
+        call=replace(self.ctx,call_id=uuid4().hex)
+        key=self.settings.llm_identity(call)[0]
+        self.settings.record_usage(call,key_id=key,role="llm",model="yandex/"+MODEL,provider="yandex",
+            cost=Cost("unknown",None,"attempt_started"),status="unknown")
+        meter=RealtimeMeter(self.settings,call,key,24000)
+        meter.sent=48000
+        meter.received=96000
+        response={"id":"one","usage":{"input_tokens":1000,"output_tokens":500,
+            "input_token_details":{"cached_tokens":400,"tool_tokens":100},
+            "output_token_details":{"text_tokens":200,"audio_tokens":300}}}
+        self.assertTrue(meter.finish_response(response))
+        self.assertFalse(meter.finish_response(response))
+        meter.finish_response({"id":"two","status":"cancelled","usage":None})
+        live=self.service.store.costs(call,call.dialog_id,meter.audio_cost())
+        meter.close()
+        saved=self.service.store.get(call,call.dialog_id)["costs"]
+        self.assertEqual(Decimal(saved["total_rub"]),Decimal("0.3545"))
+        self.assertEqual(live["total_rub"],saved["total_rub"])
+        self.assertEqual(saved["realtime"]["missing"],1)
+        self.assertEqual(saved["unknown_count"],1)
+
+    @bounded_async
+    async def test_plain_greeting_without_tool_uses_safe_local_reply(self):
+        result=await self.execute("missing_tool",{},"Привет!")
+        self.assertIn("Здравствуйте",result["reply"])
+        self.assertEqual(result["dialog"]["turns"][-1]["state"],"completed")
+        self.assertIsNone(result["dialog"]["reservation"])
+        follow=await self.execute("respond",self.plan("other",date="2026-12-11"),"На пятницу")
+        self.assertIn("Сколько будет гостей",follow["reply"])
+
+    @bounded_async
+    async def test_partial_slots_preserve_guests_day_and_closing_time(self):
+        await self.execute("respond",{**self.plan("other",guests=12),"reply_text":"Уточните день"},"На двенадцать")
+        await self.execute("respond",{**self.plan("other",date="2026-12-11"),"reply_text":"Уточните время"},"На пятницу")
+        result=await self.execute("respond",{**self.plan("other",start_hour=17),"reply_text":"Хорошо"},"С пяти до закрытия")
+        slots=result["dialog"]["slots"]
+        self.assertEqual((slots["guests"],slots["weekday"],slots["start_hour"],slots["end_hour"]),(12,4,17,24))
+        self.assertIn("10",result["reply"])
+        self.assertIsNone(result["dialog"]["reservation"])
+
     @bounded_async
     async def test_declining_proposal_finishes_normally_and_invalidates_old_confirmation(self):
         offered=await self.offer()

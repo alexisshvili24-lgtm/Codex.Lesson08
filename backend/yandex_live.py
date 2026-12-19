@@ -4,6 +4,7 @@ import base64
 from dataclasses import replace
 import json
 import re
+import time
 from uuid import uuid4
 
 from fastapi import WebSocketDisconnect
@@ -14,8 +15,9 @@ from .settings import YANDEX_LLM, SettingsError
 from .journal import error_location, redact
 from .realtime_restaurant import RealtimeRestaurant, INSTRUCTIONS
 from .realtime_session import RealtimeSession
+from .realtime_cost import MODEL, RealtimeMeter
 
-MODEL = "speech-realtime-deepseek-v4-flash"
+PAUSE_MS = 2000
 SAMPLE_RATES = (24000,44100)
 
 
@@ -61,7 +63,7 @@ def session_config(voice,sample_rate=24000):
         "type":"realtime","output_modalities":["audio"],"instructions":INSTRUCTIONS,
         "audio":{"input":{"format":{"type":"audio/pcm","rate":sample_rate},"languages":["ru"],
                           "turn_detection":{"type":"server_vad","threshold":0.6,
-                                            "silence_duration_ms":800}},
+                                            "silence_duration_ms":PAUSE_MS}},
                  "output":{"format":{"type":"audio/pcm","rate":sample_rate},"voice":voice}},
         "tools":[]}}
 
@@ -89,6 +91,7 @@ async def run(socket, dialog_id, settings, mcp, journal, session_lock):
     async with session_lock:
         call = replace(ctx, call_id=uuid4().hex)
         recorded = False
+        graceful = False
         service = RealtimeRestaurant(settings,mcp)
         dispatcher = None
         tasks = set()
@@ -113,6 +116,7 @@ async def run(socket, dialog_id, settings, mcp, journal, session_lock):
                 settings.record_usage(call,key_id=identity,role="llm",model="yandex/"+MODEL,
                                       provider="yandex",cost=Cost("unknown",None,"attempt_started"),
                                       status="unknown")
+                meter=RealtimeMeter(settings,call,identity,sample_rate)
                 recorded = True
 
                 async def send(event):
@@ -121,7 +125,13 @@ async def run(socket, dialog_id, settings, mcp, journal, session_lock):
                                       context=ctx,result="prepared",request=redact(event,(key,)))
                     await upstream.send(json.dumps(event,ensure_ascii=False))
 
-                dispatcher = RealtimeSession(ctx,service,journal,send,socket.send_json,sample_rate=sample_rate)
+                async def browser(event):
+                    if event["type"]=="dialog":
+                        event["data"]["costs"]=service.store.costs(ctx,dialog_id,meter.audio_cost())
+                    await socket.send_json(event)
+
+                dispatcher = RealtimeSession(ctx,service,journal,send,browser,sample_rate=sample_rate)
+                dispatcher.pause=PAUSE_MS/1000
                 await send(session_config(voice,sample_rate))
                 events = asyncio.Queue(maxsize=64)
 
@@ -136,13 +146,19 @@ async def run(socket, dialog_id, settings, mcp, journal, session_lock):
                                 if not 0<len(chunk)<=24000 or len(chunk)%2:
                                     raise ValueError("Invalid PCM chunk")
                                 settings.llm_key(ctx,identity,model)
+                                if max(map(abs,memoryview(chunk).cast("h")))>=450:
+                                    dispatcher.last_voice=time.monotonic()
                                 await send({"type":"input_audio_buffer.append",
                                             "audio":base64.b64encode(chunk).decode("ascii")})
+                                meter.sent+=len(chunk)
                             else:
                                 text = message.get("text","")
                                 if len(text)>2000:
                                     raise ValueError("Playback control limit")
                                 event = json.loads(text)
+                                if event=={"type":"finish"}:
+                                    await events.put(("finish",None))
+                                    return
                                 if not isinstance(event,dict) or event.get("type") not in (
                                         "playback_interrupted","playback_completed","proposal_presented"):
                                     raise ValueError("Invalid playback control")
@@ -155,6 +171,13 @@ async def run(socket, dialog_id, settings, mcp, journal, session_lock):
                         configured=False
                         async for raw in upstream:
                             event = json.loads(raw)
+                            kind=event.get("type")
+                            if kind=="response.created":
+                                meter.pending.add(event["response"]["id"])
+                            elif kind=="response.output_audio.delta":
+                                meter.received+=len(base64.b64decode(event["delta"],validate=True))
+                            elif kind=="response.done":
+                                meter.finish_response(event["response"])
                             if event.get("type")=="session.updated":
                                 validate_audio_clock(event,sample_rate)
                                 if not configured:
@@ -187,6 +210,9 @@ async def run(socket, dialog_id, settings, mcp, journal, session_lock):
                             tasks.add(next_event)
                             if source=="closed":
                                 raise event
+                            if source=="finish":
+                                graceful = True
+                                break
                             if source=="browser":
                                 await dispatcher.playback(event)
                             else:
@@ -194,8 +220,13 @@ async def run(socket, dialog_id, settings, mcp, journal, session_lock):
                                     ready = True
                                     await socket.send_json({"type":"ready","sample_rate":sample_rate})
                                 await dispatcher.event(event)
+                                if event.get("type")=="response.done":
+                                    await browser({"type":"cost","dialog_id":dialog_id,
+                                        "costs":service.store.costs(ctx,dialog_id,meter.audio_cost())})
                         if dispatcher.tool_task and dispatcher.tool_task in done:
                             await dispatcher.tool_completed(dispatcher.tool_task.result())
+                        if not done and dispatcher.current is None and dispatcher.turns:
+                            await dispatcher.pump()
                         dispatcher.check_deadline()
         except WebSocketDisconnect:
             journal.write(level="INFO",component="yandex_live",operation="session",step="disconnected",
@@ -234,8 +265,11 @@ async def run(socket, dialog_id, settings, mcp, journal, session_lock):
                                 context=turn.ctx,result="error",error={"code":getattr(exc,"code",type(exc).__name__),
                                                                        "location":error_location(exc)})
             if recorded:
-                settings.finish_attempt(call,Cost("unknown",None,"realtime_usage_unpriced"),"unknown")
+                meter.close()
             try:
+                if recorded and graceful:
+                    await socket.send_json({"type":"cost","dialog_id":dialog_id,
+                                            "costs":service.store.costs(ctx,dialog_id)})
                 await socket.close()
             except (RuntimeError,WebSocketDisconnect):
                 pass

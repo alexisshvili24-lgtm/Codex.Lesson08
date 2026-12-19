@@ -25,6 +25,20 @@ class VoiceTurn:
     call: dict | None = None
     reply: str | None = None
     committed_at: float | None = None
+    started_at: float | None = None
+    ready_at: float = 0
+    transcript: str | None = None
+
+
+def combine(left,right):
+    a,b=left.split(),right.split()
+    if a[-1].casefold() in {"вечера","утра","дня","ночи"} and len(b)>1 and a[-1].casefold()==b[1].casefold():
+        return " ".join(a[:-1]+b)
+    for n in range(min(len(a),len(b)),0,-1):
+        prefix=" ".join(b[:n]).casefold()
+        if " ".join(a[-n:]).casefold()==prefix:
+            return " ".join(a+b[n:])
+    return " ".join(a+b)
 
 
 class RealtimeSession:
@@ -46,6 +60,8 @@ class RealtimeSession:
         self.audio_items = {}
         self.display_offer = None
         self.input_deletions = {}
+        self.pause=0
+        self.last_voice=None
         self.cancelled = set()
         self.deadline = None
 
@@ -61,7 +77,7 @@ class RealtimeSession:
             if len(self.inputs)>=200 or len(self.turns)>=12:
                 raise ValueError("Voice queue limit")
             ident_turn = uuid4().hex
-            turn = VoiceTurn(ident,replace(self.ctx,operation_id=ident_turn,turn_id=ident_turn))
+            turn = VoiceTurn(ident,replace(self.ctx,operation_id=ident_turn,turn_id=ident_turn),started_at=time.monotonic())
             self.inputs[ident] = turn
             self.turns.append(turn)
         return self.inputs[ident]
@@ -78,6 +94,10 @@ class RealtimeSession:
         if ident not in self.committed:
             self.committed.add(ident)
             self.inputs[ident].committed_at = time.monotonic()
+            start=self.inputs[ident].started_at
+            voiced=self.last_voice if self.last_voice and self.last_voice>=start else time.monotonic()
+            self.inputs[ident].ready_at=voiced+self.pause
+            self.last_voice=None
             self.auto.append(ident)
 
     async def pump(self):
@@ -92,6 +112,22 @@ class RealtimeSession:
             return
         if self.current is None:
             if not self.turns or self.turns[0].text is None:
+                return
+            first=self.turns[0]
+            while self.pause and len(self.turns)>1 and self.turns[1].started_at<=first.ready_at:
+                following=self.turns[1]
+                if following.text is None:
+                    return
+                merged=combine(first.text,following.text)
+                if len(merged)>4000:
+                    raise ValueError("Voice turn too long")
+                first.text=merged
+                first.ready_at=following.ready_at
+                del self.turns[1]
+                self.log("merged_input",{"turn_id":first.ctx.turn_id,"item_id":following.item_id})
+            if time.monotonic()<first.ready_at:
+                return
+            if self.pause and any(t.committed_at and t.text is None for t in self.turns):
                 return
             self.current = self.turns[0]
         turn = self.current
@@ -115,8 +151,7 @@ class RealtimeSession:
             # a repeated guest question as a continuation of its earlier speech.
             # tool_choice is not consistently enforced by all Yandex backends.
             text = ("Служебный шаг приложения: вызови ровно одну функцию для текущей реплики гостя. "
-                    "Не отвечай обычным текстом и не повторяй прошлый ответ. Для расписания или доступности "
-                    "обязательно получи свежие данные инструментом. Текущая реплика гостя как JSON-строка: "+
+                    "Для приветствия используй respond. Текущая реплика гостя как JSON-строка: "+
                     json.dumps(turn.text,ensure_ascii=False))
             await self.prepare("planning",config,text)
         elif turn.stage=="ready_to_speak":
@@ -209,10 +244,11 @@ class RealtimeSession:
             text = self.service.protect_text(turn.ctx,event.get("transcript",""))
             if not isinstance(text,str) or not text.strip() or len(text)>4000:
                 raise ValueError("Invalid voice transcript")
-            if turn.text is not None and turn.text!=text:
+            if turn.transcript is not None and turn.transcript!=text:
                 raise ValueError("Transcript changed after final event")
-            if turn.text is not None:
+            if turn.transcript is not None:
                 return  # Duplicate final event: the provider item was already deleted.
+            turn.transcript=text
             turn.text = text
             # Keep immutable transcripts in our queue, not provider audio history:
             # future guest inputs otherwise override the current planning request.
@@ -298,7 +334,7 @@ class RealtimeSession:
                     # unsupported facts when the provider ignores the tool protocol.
                     self.current.stage = "executing"
                     self.tool_task = asyncio.create_task(self.service.execute(
-                        self.current.ctx,self.current.text,"invalid","{}"))
+                        self.current.ctx,self.current.text,"missing_tool","{}"))
                     self.log("missing_tool",response,level="WARNING")
             elif previous["mode"]=="speech":
                 spoken = " ".join(part.get("transcript",part.get("text",""))
@@ -361,8 +397,7 @@ class RealtimeSession:
     def check_deadline(self):
         if self.input_deletions and time.monotonic()-min(self.input_deletions.values())>15:
             raise TimeoutError("Provider did not acknowledge input history isolation")
-        first = self.turns[0] if self.turns else None
-        if first and first.text is None and first.committed_at and time.monotonic()-first.committed_at>20:
+        if any(t.text is None and t.committed_at and time.monotonic()-t.committed_at>20 for t in self.turns):
             raise TimeoutError("Final transcript not received")
         if self.auto and time.monotonic()-self.inputs[self.auto[0]].committed_at>30:
             raise TimeoutError("Automatic VAD response not received")

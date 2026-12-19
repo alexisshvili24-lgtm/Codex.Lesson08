@@ -50,7 +50,8 @@ window.LivePcmClock=class{
  }
 };
 window.LiveConversation=class{
- constructor(update,dialog){
+ constructor(update,dialog,cost){
+  this.cost=cost;
   this.update=update;
   this.dialog=dialog;
   this.socket=null;
@@ -104,7 +105,20 @@ window.LiveConversation=class{
   this.active=false;
   const socket=this.socket;
   this.socket=null;
-  if(socket){socket.onopen=socket.onclose=socket.onmessage=socket.onerror=null;socket.close();}
+  if(socket){
+   socket.onopen=socket.onclose=socket.onmessage=socket.onerror=null;
+   if(socket.readyState===WebSocket.OPEN&&this.cost){
+    const stopped=this.epoch;
+    socket.onmessage=event=>{
+     if(this.epoch!==stopped)return;
+     const data=JSON.parse(event.data);
+     if(data.type==="cost")this.cost(data.dialog_id,data.costs);
+    };
+    socket.send(JSON.stringify({type:"finish"}));
+    const timeout=setTimeout(()=>socket.close(),5000);
+    socket.onclose=()=>clearTimeout(timeout);
+   }else socket.close();
+  }
   this.processor?.disconnect();
   this.input?.disconnect();
   this.processor=null;
@@ -199,6 +213,8 @@ window.LiveConversation=class{
         item.done=true;this.completePlayback(itemId,item);
        }
       }
+     }else if(data.type==="cost"){
+      this.cost?.(data.dialog_id,data.costs);
      }else if(data.type==="dialog"){
       const displayed=this.dialog(data.data);
       if(displayed===true&&data.data.proposal){

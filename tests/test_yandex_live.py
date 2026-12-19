@@ -82,6 +82,7 @@ class LiveTest(unittest.TestCase):
     def test_native_clock_configuration_and_provider_ack_must_match(self):
         for rate in (24000,44100):
             config=session_config("filipp",rate)
+            self.assertEqual(config["session"]["audio"]["input"]["turn_detection"]["silence_duration_ms"],2000)
             validate_audio_clock(config,rate)
             parsed=audio_configuration({"text":json.dumps({"type":"audio_config","sample_rate":rate,"echo_cancellation":True})})
             self.assertEqual(parsed["sample_rate"],rate)

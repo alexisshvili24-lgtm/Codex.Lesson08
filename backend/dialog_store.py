@@ -43,14 +43,25 @@ class DialogStore:
                                 (ident,"Новый диалог",stamp,stamp))
         return self.get(ctx,ident)
 
-    def costs(self,ctx,ident):
+    def costs(self,ctx,ident,live_audio=None):
         with self.db.connection(ctx) as conn:
-            rows=self.db.execute(conn,ctx,"SELECT cost_status,cost_rub FROM usage_events WHERE dialog_id=?",(ident,))
+            rows=self.db.execute(conn,ctx,"SELECT cost_status,cost_rub,source,quantity FROM usage_events WHERE dialog_id=?",(ident,))
         with localcontext() as dc:
             dc.prec=128
             actual=sum((Decimal(r["cost_rub"]) for r in rows if r["cost_status"]=="actual"),Decimal(0))
             estimate=sum((Decimal(r["cost_rub"]) for r in rows if r["cost_status"]=="estimated"),Decimal(0))
-            return {"actual_rub":format(actual,"f"),"estimated_rub":format(estimate,"f"),
+            details={}
+            for source in ("realtime_text","realtime_audio"):
+                amounts=[Decimal(r["cost_rub"]) for r in rows if r["source"]==source and r["cost_rub"] is not None]
+                if amounts:
+                    details[source]=format(sum(amounts),"f")
+            if live_audio is not None:
+                estimate+=live_audio
+                details["realtime_audio"]=format(Decimal(details.get("realtime_audio","0"))+live_audio,"f")
+            if details:
+                details["missing"]=sum(int(r["quantity"]) for r in rows if r["source"]=="realtime_missing")
+            return {**({"realtime":details} if details else {}),
+                    "actual_rub":format(actual,"f"),"estimated_rub":format(estimate,"f"),
                     "total_rub":format(actual+estimate,"f"),
                     "unknown_count":sum(r["cost_status"]=="unknown" for r in rows),"count":len(rows)}
 

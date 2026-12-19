@@ -53,7 +53,7 @@
     return true;
    }
    return false;
-  });
+  },(id,cost)=>{if(activeDialog?.id===id)updateVoiceCost(cost);});
  byId("live-toggle").addEventListener("click",async()=>{
   if(live.active){await live.stop();input.focus();return;}
   if(busy()||!activeDialog||dictation.capture||dictation.pending||speech.player||speech.pending)return;
@@ -172,6 +172,7 @@
  async function renderContext(){
  const c=chatView(),requestId=++scheduleRequest;
  byId("booking-status").textContent=c.status;byId("cost").textContent=c.cost;
+ renderLiveCost(activeDialog?.costs);
  renderFacts(c);
  byId("schedule-day").textContent=c.day||"День не указан";
  const s=byId("schedule"),caption=byId("schedule-caption");s.replaceChildren();
@@ -570,6 +571,7 @@
   try{c.recorder.stop();}catch{discardCapture(c,"Ошибка STT: не удалось завершить запись.");}
  }
  function updateVoiceCost(cost){
+  renderLiveCost(cost);
   if(cost&&typeof cost==="object"){activeDialog.costs=cost;byId("cost").textContent=costLabel(cost);}
  }
  async function refreshVoiceCost(job){
@@ -704,10 +706,16 @@
   if((fraction+"000")[2]>="5")cents+=1n;
   return (cents/100n).toString()+","+(cents%100n).toString().padStart(2,"0")+" ₽";
  }
+ function renderLiveCost(cost){
+  const details=byId("live-cost"),r=cost?.realtime;
+  details.hidden=!r;
+  details.textContent=r?"Оценка Realtime · текст "+rub(r.realtime_text||"0")+" · звук "+rub(r.realtime_audio||"0")+
+   (r.missing?" · без статистики ответов "+r.missing:""):"";
+ }
  function costLabel(cost){
   if(!cost)return "—";
   const amount=rub(cost.total_rub);
-  if(cost.unknown_count)return (amount==="—"?"":amount+" · ")+"неполный итог";
+  if(cost.unknown_count)return (amount==="—"||!/[1-9]/.test(cost.total_rub)?"":(Number(cost.estimated_rub)>0?"≈ ":"")+amount+" · ")+"неполный итог";
   if(cost.estimated_rub&&/[1-9]/.test(cost.estimated_rub))return "≈ "+amount;
   return amount;
  }
