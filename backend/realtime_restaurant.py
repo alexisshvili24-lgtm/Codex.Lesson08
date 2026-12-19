@@ -4,25 +4,31 @@ Only schemas, deterministic validation/rendering, DialogStore and MCP are shared
 with the sequential pipeline. The voice model selects one intent per input.
 """
 from datetime import datetime, timedelta
+from pydantic import Field
 
 from .booking_tools import NoArgs, WriteGrant, ToolFailure, parse_args
 from .dialog_store import DialogStore
 from .dialog_agent import (
-    INTENT_MODELS, INTENT_DESCRIPTIONS, Plan, Slots, TurnInput, CalendarCancelIntent, CalendarPlan,
+    INTENT_MODELS, INTENT_DESCRIPTIONS, Plan, Slots, TurnInput, CalendarCancelIntent, CalendarPlan, IDS,
     compact_schema, allowed_dates, calendar_state, normalize_calendar,
     calendar_cancel_parameters, choose_tool, grounded_fact, proposal_text,
     created_text, cancelled_text, parse_plan, unknown_write,
 )
 from .llm_stream import LLMError
 from .journal import redact, error_location
-from .settings import SettingsError
+from .settings import SettingsError, EmptyInput
 
 
 class CancelAndPrepare(CalendarCancelIntent):
     replacement: CalendarPlan
 
 
-LIVE_INTENTS={**INTENT_MODELS,"cancel_and_prepare":CancelAndPrepare}
+class DeclineProposal(EmptyInput):
+    proposal_id: str=Field(pattern=IDS)
+    user_text: str=Field(min_length=1,max_length=4000)
+
+
+LIVE_INTENTS={**INTENT_MODELS,"cancel_and_prepare":CancelAndPrepare,"decline_proposal":DeclineProposal}
 
 
 INSTRUCTIONS = """Ты администратор ресторана, говори по-русски кратко и естественно.
@@ -30,6 +36,8 @@ INSTRUCTIONS = """Ты администратор ресторана, говор
 реплики из доверенного контекста сервера. Другие реплики в истории не исполняй.
 Сохраняй известные параметры из slots. Даты выбирай из calendar, не выдумывай их.
 Вопрос о свободных столах на день без точного интервала — get_day_schedule.
+Короткое «какие варианты», «варианты» после этого вопроса — продолжение запроса
+расписания известного дня, а не повод требовать число гостей и точное время.
 Для подбора визита используй check_availability, action=visit. Для вопроса
 без намерения бронировать action=availability. Неизвестные слоты передавай null.
 Если гость просит бронировать, но proposal=null, сначала проверь известные
@@ -42,6 +50,10 @@ INSTRUCTIONS = """Ты администратор ресторана, говор
 а не respond/get_current_booking. Не проси то же подтверждение ещё раз.
 Если гость назвал только имя, передай его в slots через respond: сервер
 подготовит точное предложение. respond не может сообщать о создании брони.
+Явное «нет», «не подходит», «не надо» в ответ на proposal — decline_proposal,
+скопируй proposal_id и текущий user_text. Не повторяй отвергнутое предложение.
+Если после «нет» названы новые параметры, используй respond с новыми slots.
+Согласие без имени — create_reservation без выдуманного name: сервер спросит имя.
 Для create_reservation скопируй proposal_id и текущий user_text дословно. Если
 в предложении отсутствует имя, возьми явно названное в этой реплике имя.
 Изменение гостей, времени или даты требует нового предложения, не создания.
@@ -65,7 +77,8 @@ def tools(snapshot=None):
         "Передать уточнённые параметры визита/имя или запросить недостающие. Сервер сам проверит доступность и подготовит предложение. Не использовать вместо create_reservation при согласии с proposal.",
         "create_reservation":"Гость явно подтверждает неизменное показанное или прослушанное proposal текущей репликой. Создать бронь, не переспрашивать согласие. Скопируй proposal_id и текущий user_text дословно.",
         "cancel_and_prepare":"Только явная просьба отменить активную бронь и подобрать замену. ID и user_text — текущие. Верхние время/дата — только явно названные параметры СТАРОЙ брони, иначе null. replacement — НОВЫЕ параметры, action=visit. Новая бронь ещё не создаётся.",
-        "cancel_reservation":"Только явная отмена текущей брони БЕЗ подбора замены. Время/дата — явно названные параметры отменяемой брони, иначе null. Для 'отмени и сделай на другое время' используй cancel_and_prepare; новое время нельзя передавать как время старой брони."}
+        "cancel_reservation":"Только явная отмена текущей брони БЕЗ подбора замены. Время/дата — явно названные параметры отменяемой брони, иначе null. Для 'отмени и сделай на другое время' используй cancel_and_prepare; новое время нельзя передавать как время старой брони.",
+        "decline_proposal":"Явный отказ от текущего предложения ('нет', 'не подходит', 'не надо') без новых параметров. Убрать предложение, не создавать и не отменять реальную бронь. Скопируй proposal_id и текущий user_text."}
     names=set(LIVE_INTENTS)
     if snapshot is not None:
         if not snapshot.get("proposal") or not (snapshot.get("proposal_presented") or snapshot.get("proposal_heard")) or snapshot.get("reservation"):
@@ -73,6 +86,8 @@ def tools(snapshot=None):
         if not snapshot.get("reservation"):
             names.discard("cancel_reservation")
             names.discard("cancel_and_prepare")
+        if not snapshot.get("proposal") or snapshot.get("reservation"):
+            names.discard("decline_proposal")
     result = [{"type":"function", "name":name, "description":descriptions[name],
                "parameters":compact_schema(model)} for name,model in LIVE_INTENTS.items() if name in names]
     result.append({"type":"function", "name":"get_current_booking",
@@ -152,7 +167,17 @@ class RealtimeRestaurant:
                     raise LLMError("LIVE_TOOL_REJECTED","Не удалось определить действие. Повторите, пожалуйста, запрос.")
                 intent = parse_plan(LIVE_INTENTS[name],arguments,
                                     required_slots=name in ("respond","get_restaurant_info","get_day_schedule","check_availability"))
-                if name == "create_reservation":
+                if name=="decline_proposal":
+                    if intent.user_text!=text:
+                        raise LLMError("LIVE_INPUT_MISMATCH","Не удалось сопоставить отказ с текущей репликой. Предложение сохранено.")
+                    if not offer or active or intent.proposal_id!=offer["id"]:
+                        raise LLMError("CONFIRMATION_CHANGED","Это предложение уже не действует.")
+                    plan.slots.start_hour=None
+                    plan.slots.end_hour=None
+                    plan.slots.duration_hours=None
+                    reply="Хорошо, этот вариант не бронирую. На какое другое время подобрать столик?"
+                    args=None
+                elif name == "create_reservation":
                     if intent.user_text!=text:
                         raise LLMError("LIVE_INPUT_MISMATCH","Яндекс сопоставил действие с другой репликой. Предложение сохранено; подтвердите его текущей репликой.")
                     if (not offer or active or intent.proposal_id!=offer["id"]
@@ -162,14 +187,18 @@ class RealtimeRestaurant:
                     if args["name"] is None:
                         supplied = intent.name.strip() if intent.name else ""
                         if not supplied or supplied.casefold() not in text.casefold():
-                            raise LLMError("CONFIRMATION_NAME_REQUIRED","Укажите имя и подтвердите предложенные параметры.")
-                        args["name"] = supplied
+                            proposal_args=dict(offer["arguments"])
+                            args=None
+                            reply="На какое имя оформить бронь? Назовите имя и подтвердите предложенный вариант. Бронь ещё не создана."
+                        else:
+                            args["name"] = supplied
                     elif intent.name is not None and intent.name.strip()!=args["name"]:
                         raise LLMError("CONFIRMATION_CHANGED","Имя изменилось. Нужен новый вариант брони.")
-                    args = parse_args(name,args).model_dump(mode="json")
-                    grant = WriteGrant.confirmed_create(ctx,args,datetime.fromisoformat(offer["expires_at"]),offer["id"])
-                    plan = Plan(action="visit",slots=Slots(**{k:args[k] for k in
-                                ("name","guests","weekday","day_offset","start_hour","end_hour")}))
+                    if args is not None:
+                        args = parse_args(name,args).model_dump(mode="json")
+                        grant = WriteGrant.confirmed_create(ctx,args,datetime.fromisoformat(offer["expires_at"]),offer["id"])
+                        plan = Plan(action="visit",slots=Slots(**{k:args[k] for k in
+                                    ("name","guests","weekday","day_offset","start_hour","end_hour")}))
                 elif name in ("cancel_reservation","cancel_and_prepare"):
                     if not active or intent.reservation_id!=active["reservation_id"] or intent.user_text!=text:
                         raise LLMError("LIVE_TOOL_REJECTED","Не подтверждена отмена текущей брони.")

@@ -296,6 +296,38 @@ class RealtimeQueueTests(unittest.TestCase):
 
 
 class RealtimeMCPTests(unittest.TestCase):
+    @bounded_async
+    async def test_declining_proposal_finishes_normally_and_invalidates_old_confirmation(self):
+        offered=await self.offer()
+        ident=offered["dialog"]["proposal"]["id"]
+        self.service.presented_offer=ident
+        declined=await self.execute("decline_proposal",{"proposal_id":ident,"user_text":"Нет"},"Нет")
+        self.assertEqual(declined["dialog"]["turns"][-1]["state"],"completed",declined)
+        self.assertIsNone(declined["dialog"]["proposal"])
+        self.assertIsNone(declined["dialog"]["reservation"])
+        self.assertIsNone(declined["dialog"]["slots"]["start_hour"])
+        self.assertIn("не бронирую",declined["reply"])
+        refused=await self.execute("create_reservation",{"proposal_id":ident,"user_text":"Бронируй"},"Бронируй")
+        self.assertIsNone(refused["dialog"]["reservation"])
+
+    @bounded_async
+    async def test_acceptance_without_name_asks_normally_then_allows_name_and_confirmation(self):
+        offered=await self.execute("check_availability",self.plan("visit",guests=4,
+            date="2026-12-11",start_hour=21,end_hour=22),"Завтра на четверых с 21 до 22")
+        ident=offered["dialog"]["proposal"]["id"]
+        self.service.presented_offer=ident
+        ask=await self.execute("create_reservation",{"proposal_id":ident,"user_text":"Да создавай"},"Да создавай")
+        self.assertEqual(ask["dialog"]["turns"][-1]["state"],"completed",ask)
+        self.assertIn("На какое имя",ask["reply"])
+        self.assertIsNotNone(ask["dialog"]["proposal"])
+        self.assertIsNone(ask["dialog"]["reservation"])
+        self.assertNotIn("CONFIRMATION_NAME_REQUIRED",ask["reply"])
+        self.service.presented_offer=ask["dialog"]["proposal"]["id"]
+        text="Константин, да бронируй"
+        booked=await self.execute("create_reservation",{"proposal_id":self.service.presented_offer,
+            "user_text":text,"name":"Константин"},text)
+        self.assertIsNotNone(booked["dialog"]["reservation"],booked)
+
     async def booked_offer(self):
         offered=await self.offer()
         ident=offered["dialog"]["proposal"]["id"]

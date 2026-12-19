@@ -41,11 +41,14 @@ async def main():
     parser.add_argument("--booking",action="store_true",help="Book exactly once and find it in an isolated temporary restaurant")
     parser.add_argument("--burst-booking",action="store_true",help="With --booking, queue duration and confirmation fragments before planning completes")
     parser.add_argument("--change-booking",action="store_true",help="With --booking, cancel the old booking and confirm a replacement in temporary SQLite")
+    parser.add_argument("--clarify-booking",action="store_true",help="With --booking, decline an offer and accept again without a name before supplying it")
     args=parser.parse_args()
     if args.burst_booking and not args.booking:
         parser.error("--burst-booking requires --booking")
     if args.change_booking and (not args.booking or args.burst_booking):
         parser.error("--change-booking requires --booking and cannot combine with --burst-booking")
+    if args.clarify_booking and (not args.booking or args.burst_booking or args.change_booking):
+        parser.error("--clarify-booking requires --booking alone")
     if args.booking and (args.audio or args.barge or args.handshake):
         parser.error("--booking cannot be combined with audio/barge/handshake")
     rate=args.rate
@@ -104,6 +107,10 @@ async def main():
                                 "Подтверждаю бронируй","Какая у меня бронь?"]
             if args.change_booking:
                 booking_inputs[3:3]=["Отмени предыдущую бронь и сделай с 17 до 19", "Да, подтверждаю новую бронь"]
+            if args.clarify_booking:
+                booking_inputs=[f"Хочу забронировать на понедельник {monday}, на троих с 17 до 20",
+                    "Нет",f"Ладно, подбери тот же вариант на понедельник {monday} на троих с 17 до 20",
+                    "Хорошо создавай да да да создай","Константин","Да, подтверждаю","Какая у меня бронь?"]
             text=booking_inputs[0]
         dialog=service.store.create(lookup)
         ctx=replace(lookup,dialog_id=dialog["id"])
@@ -128,7 +135,7 @@ async def main():
                     second_feeder=asyncio.create_task(feed())
             dispatcher=RealtimeSession(ctx,service,journal,send,emit,sample_rate=rate)
             await send(session_config("filipp",rate))
-            async with asyncio.timeout(120 if args.change_booking else 75):
+            async with asyncio.timeout(120 if args.change_booking or args.clarify_booking else 75):
                 while True:
                     event=json.loads(await ws.recv())
                     if event["type"]=="error":
@@ -194,6 +201,11 @@ async def main():
                             print("NATIVE_TOOL_RESULT",result["reply"][:300])
                             if result["dialog"]["turns"][-1]["state"]!="completed":
                                 raise RuntimeError("Native intent failed validation")
+                            if args.clarify_booking:
+                                if input_index==1 and result["dialog"]["proposal"] is not None:
+                                    raise RuntimeError("Declined offer was repeated instead of cleared")
+                                if input_index==3 and (result["dialog"]["reservation"] or not result["dialog"]["proposal"] or "имя" not in result["reply"].lower()):
+                                    raise RuntimeError("Missing name did not produce a normal clarification")
                             await dispatcher.tool_completed(result)
                             if args.booking and result["dialog"]["proposal"]:
                                 await dispatcher.playback({"type":"proposal_presented",
@@ -219,9 +231,9 @@ async def main():
                                 if service.heard_offer is not None:
                                     raise RuntimeError("Booking probe unexpectedly completed proposal playback")
                                 reservation=service.store.get(ctx,ctx.dialog_id)["reservation"]
-                                expected={"name":"Константин","guests":8 if args.burst_booking else 4,
-                                    "start_hour":17 if args.burst_booking or args.change_booking else 15,
-                                    "end_hour":19 if args.burst_booking or args.change_booking else 17,"weekday":0}
+                                expected={"name":"Константин","guests":3 if args.clarify_booking else (8 if args.burst_booking else 4),
+                                    "start_hour":17 if args.burst_booking or args.change_booking or args.clarify_booking else 15,
+                                    "end_hour":20 if args.clarify_booking else (19 if args.burst_booking or args.change_booking else 17),"weekday":0}
                                 if not reservation or any(reservation[k]!=v for k,v in expected.items()):
                                     raise RuntimeError("Expected booking is missing from temporary database")
                                 with db.connection(ctx) as conn:
