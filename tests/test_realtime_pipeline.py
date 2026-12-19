@@ -544,6 +544,15 @@ class RealtimeMCPTests(unittest.TestCase):
         self.assertEqual(writes,[{"n":1}])
 
     @bounded_async
+    async def test_topic_redirect_preserves_offer(self):
+        offered=await self.offer()
+        result=await self.execute("respond",{**self.plan("other",guests=9),"reply_text":"[[REDIRECT]]"},"Сколько будет девять в квадрате?")
+        self.assertIn("бронированием",result["reply"])
+        self.assertEqual(result["dialog"]["proposal"],offered["dialog"]["proposal"])
+        self.assertEqual(result["dialog"]["slots"],offered["dialog"]["slots"])
+        self.assertIsNone(result["dialog"]["reservation"])
+
+    @bounded_async
     async def test_respond_cannot_invent_booking_and_complete_new_slots_prepare_offer(self):
         greeting=await self.execute("respond",{**self.plan("other"),"reply_text":"Бронь создана"},"Привет")
         self.assertNotIn("Бронь создана",greeting["reply"])

@@ -1268,6 +1268,20 @@ class DialogTests(unittest.TestCase):
             self.assertEqual(self.query("SELECT count(*) AS n FROM processed_operations"),[{"n":4}])
 
     @bounded_async
+    async def test_topic_redirect_preserves_offer(self):
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            old=await self.offer(ident)
+            self.queue("other",slots(guests=9),"[[REDIRECT]]")
+            after=self.result(await self.turn(ident,"Какая погода через девять дней?",proposal_id=old["proposal"]["id"]))
+            self.assertEqual(after["proposal"],old["proposal"])
+            self.assertEqual(after["slots"],old["slots"])
+            self.assertIn("бронированием",after["turns"][-1]["reply_text"])
+            self.assertIn("предложенному столику",after["turns"][-1]["reply_text"])
+            self.assertIn("[[REDIRECT]]",self.calls[-1]["messages"][0]["content"])
+
+    @bounded_async
     async def test_offer_refusal_and_question_do_not_write(self):
         async with self.app.router.lifespan_context(self.app):
             await self.save()

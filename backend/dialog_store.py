@@ -124,7 +124,7 @@ class DialogStore:
                 self.db.execute(conn,ctx,"UPDATE dialogs SET title=CASE WHEN title='Новый диалог' THEN ? ELSE title END,updated_at=? WHERE id=?",
                                 (text[:80],stamp,ctx.dialog_id))
 
-    def finish(self,ctx,reply,slots,checked,reference,proposal_args=None):
+    def finish(self,ctx,reply,slots,checked,reference,proposal_args=None,*,keep_context=False):
         with self.db.connection(ctx) as conn:
             with self.db.transaction(conn,ctx):
                 if self.db.execute(conn,ctx,"SELECT state FROM dialog_turns WHERE turn_id=? AND dialog_id=?",(ctx.turn_id,ctx.dialog_id))!=[{"state":"pending"}]:
@@ -133,6 +133,9 @@ class DialogStore:
                                 (reply,ctx.turn_id,ctx.dialog_id))
                 if self.db.execute(conn,ctx,"SELECT state FROM dialog_turns WHERE turn_id=? AND dialog_id=?",(ctx.turn_id,ctx.dialog_id))!=[{"state":"completed"}]:
                     raise SettingsError("TURN_CONFLICT","Состояние реплики изменилось.",409)
+                self.db.execute(conn,ctx,"UPDATE dialogs SET updated_at=? WHERE id=?",(self.stamp(),ctx.dialog_id))
+                if keep_context:
+                    return
                 self.db.execute(conn,ctx,"""INSERT INTO dialog_context(dialog_id,slots_json,day_reference,availability_checked)
                     VALUES(?,?,?,?) ON CONFLICT(dialog_id) DO UPDATE SET slots_json=excluded.slots_json,
                     day_reference=excluded.day_reference,availability_checked=excluded.availability_checked""",
@@ -152,7 +155,6 @@ class DialogStore:
                         raise SettingsError("ACTIVE_RESERVATION_EXISTS","В диалоге уже есть активная бронь.",409)
                     self.db.execute(conn,ctx,"INSERT INTO booking_proposals(dialog_id,proposal_id,arguments_json,day_reference,expires_at) VALUES(?,?,?,?,?)",
                                     (ctx.dialog_id,uuid4().hex,canonical(args),reference,(now+timedelta(minutes=15)).isoformat()))
-                self.db.execute(conn,ctx,"UPDATE dialogs SET updated_at=? WHERE id=?",(self.stamp(),ctx.dialog_id))
 
     def fail(self,ctx,code,*,keep_proposal=False):
         with self.db.connection(ctx) as conn:

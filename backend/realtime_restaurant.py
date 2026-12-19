@@ -10,7 +10,7 @@ from .schedule import CLOSE_HOUR
 from .booking_tools import NoArgs, WriteGrant, ToolFailure, parse_args
 from .dialog_store import DialogStore
 from .dialog_agent import (
-    INTENT_MODELS, Plan, Slots, TurnInput, CalendarCancelIntent, CalendarPlan, IDS,
+    REDIRECT_RULE, booking_redirect, missing_details, INTENT_MODELS, Plan, Slots, TurnInput, CalendarCancelIntent, CalendarPlan, IDS,
     compact_schema, allowed_dates, calendar_state, normalize_calendar,
     calendar_cancel_parameters, choose_tool, grounded_fact, proposal_text,
     created_text, cancelled_text, parse_plan, unknown_write,
@@ -54,7 +54,7 @@ INSTRUCTIONS = """Ты выбираешь действие администра�
 Вопрос об оформленной брони → get_current_booking. При изменении без явной отмены → respond.
 Только явная отмена → cancel_reservation. Отмена и замена → cancel_and_prepare.
 Верхние дата и время отмены относятся только к явно названным СТАРЫМ условиям, иначе null.
-В replacement передай новые условия с action=visit. Для новой записи потребуется подтверждение."""
+В replacement передай новые условия с action=visit. Для новой записи потребуется подтверждение.""" + "\n" + REDIRECT_RULE
 
 
 def tools(snapshot=None):
@@ -82,18 +82,6 @@ def tools(snapshot=None):
                    "description":"Только вопрос гостя об УЖЕ СОЗДАННОЙ брони текущего диалога. НЕ использовать для согласия 'да, бронируй': при согласии нужен create_reservation.",
                    "parameters":NoArgs.model_json_schema()})
     return result
-
-
-def missing_details(slots):
-    if slots.weekday is None:
-        return "На какой день подобрать столик?"
-    if slots.guests is None:
-        return "Сколько будет гостей?"
-    if slots.start_hour is None:
-        return "Во сколько вы хотите прийти?" if slots.end_hour or slots.duration_hours else "С какого и до какого времени нужен столик?"
-    if slots.end_hour is None:
-        return "До какого часа оставить за вами столик?"
-    return "Хотите проверить, свободен ли столик на это время?"
 
 
 class RealtimeRestaurant:
@@ -150,6 +138,7 @@ class RealtimeRestaurant:
             proposal_args = None
             checked = False
             replacement = None
+            redirect=False
             greeting=text.casefold().strip(" .!?,") in ("привет","здравствуйте","добрый день","добрый вечер","доброе утро")
             if greeting or name=="missing_tool":
                 args=None
@@ -168,7 +157,11 @@ class RealtimeRestaurant:
                     raise LLMError("LIVE_TOOL_REJECTED","Не удалось определить действие. Повторите, пожалуйста, запрос.")
                 intent = parse_plan(LIVE_INTENTS[name],arguments,
                                     required_slots=name in ("respond","get_restaurant_info","get_day_schedule","check_availability"))
-                if name=="decline_proposal":
+                if name=="respond" and intent.action=="other" and (intent.reply_text or "").strip()=="[[REDIRECT]]":
+                    redirect=True
+                    reply=booking_redirect(prior)
+                    args=None
+                elif name=="decline_proposal":
                     if intent.user_text!=text:
                         raise LLMError("LIVE_INPUT_MISMATCH","Не удалось сопоставить отказ с текущей репликой. Предложение сохранено.")
                     if not offer or active or intent.proposal_id!=offer["id"]:
@@ -299,7 +292,7 @@ class RealtimeRestaurant:
                         reply = proposal_text(proposal_args)
             reply = self.protect_text(ctx,reply)
             self.store.finish(ctx,reply,plan.slots.model_dump(mode="json"),checked,
-                              now.date().isoformat(),proposal_args)
+                              now.date().isoformat(),proposal_args,keep_context=redirect)
             dialog=self.store.get(ctx,ctx.dialog_id)
             self.journal.write(level="INFO",component="realtime_restaurant",operation="tool",step="result",
                 context=ctx,result="completed",request={"requested_tool":requested_tool},response={
