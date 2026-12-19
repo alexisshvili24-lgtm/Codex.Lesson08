@@ -63,7 +63,7 @@
  const recordTypes=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4","audio/webm","audio/ogg","audio/wav"];
  const allowedAudio=new Set(["audio/webm","audio/ogg","audio/mp4","audio/wav"]);
  const navigationButtons=document.querySelectorAll(".pages button[data-view]");
- const dialogPaths={list:"/api/dialogs",create:"/api/dialogs",get:"/api/dialogs/get",rename:"/api/dialogs/rename",delete:"/api/dialogs/delete",prompt:"/api/prompt"};
+ const dialogPaths={list:"/api/dialogs",create:"/api/dialogs",get:"/api/dialogs/get",rename:"/api/dialogs/rename",delete:"/api/dialogs/delete",prompt:"/api/prompt/editor"};
  function notice(text){byId("notice").textContent=text;}
  function busy(){return chatBusy||settingsBusy||promptBusy||providerBusy||live.active;}
  function chatControls(){
@@ -84,8 +84,10 @@
   for(const row of byId("chat-list").children){
    for(const button of row.children)button.disabled=blocked||(button.dataset.action==="delete"&&audioInUse());
   }
-  byId("prompt-text").disabled=blocked||!promptLoaded;
-  byId("save-prompt").disabled=blocked||!promptLoaded||!byId("prompt-text").value.trim();
+  for(const field of promptFields){
+   byId(field.input).disabled=blocked||!promptLoaded;
+   byId(field.save).disabled=blocked||!promptLoaded||!byId(field.input).value.trim();
+  }
  }
  async function dialogRequest(action,method="GET",body){
   const options={method,cache:"no-store"};
@@ -343,26 +345,39 @@
   }catch(error){notice(error.message);}
   finally{chatBusy=false;openView("chat");chatControls();input.focus();}
  }
+ const promptFields=[
+  {mode:"sequential",input:"prompt-text",save:"save-prompt"},
+  {mode:"realtime",input:"prompt-realtime",save:"save-prompt-realtime"}
+ ];
  async function loadPrompt(){
   if(busy())return;
   promptBusy=true;promptLoaded=false;chatControls();
   setStatus("prompt-status","pending","Загружаю промпт…");
   try{
-   const data=await dialogRequest("prompt");byId("prompt-text").value=data.text;promptLoaded=true;
+   const data=await dialogRequest("prompt");
+   for(const field of promptFields)byId(field.input).value=data[field.mode];
+   byId("prompt-sequential-rules").textContent=data.sequential_rules;
+   byId("prompt-sequential-final").textContent=data.sequential_final;
+   byId("prompt-realtime-rules").textContent=data.realtime_rules;
+   byId("prompt-realtime-speech").textContent=data.realtime_speech;
+   promptLoaded=true;
    setStatus("prompt-status","idle","Промпт загружен.");
   }catch(error){setStatus("prompt-status","error",error.message);}
   finally{promptBusy=false;chatControls();}
  }
- byId("save-prompt").addEventListener("click",async()=>{
+ async function savePrompt(field){
   if(busy()||!promptLoaded)return;
   promptBusy=true;chatControls();setStatus("prompt-status","pending","Сохраняю промпт…");
   try{
-   const data=await dialogRequest("prompt","PUT",{text:byId("prompt-text").value});
-   byId("prompt-text").value=data.text;setStatus("prompt-status","success","Промпт сохранён для всех диалогов.");
+   const data=await dialogRequest("prompt","PUT",{mode:field.mode,text:byId(field.input).value});
+   byId(field.input).value=data.text;setStatus("prompt-status","success",field.mode==="realtime"?"Промпт Realtime сохранён.":"Промпт последовательного режима сохранён.");
   }catch(error){setStatus("prompt-status","error",error.message);}
   finally{promptBusy=false;chatControls();}
- });
- byId("prompt-text").addEventListener("input",chatControls);
+ }
+ for(const field of promptFields){
+  byId(field.save).addEventListener("click",()=>savePrompt(field));
+  byId(field.input).addEventListener("input",chatControls);
+ }
  async function submitTurn(){
   if(busy()||!activeDialog||dictation.capture||dictation.pending||speech.pending||speech.player||!input.value.trim()||input.value.length>4000)return;
   const text=input.value.trim(),ident=activeDialog.id,turn_id=crypto.randomUUID().replaceAll("-","");

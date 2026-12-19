@@ -20,7 +20,7 @@
  const emptySlots=()=>({name:null,guests:null,weekday:null,day_offset:null,start_hour:null,end_hour:null,duration_hours:null});
  const dialogs=[{id:"a".repeat(32),title:"Столик на среду",slots:{...emptySlots(),weekday:2,day_offset:1,guests:4,start_hour:18,end_hour:20,duration_hours:2},
   availability_checked:true,reservation:null,costs:zero(),turns:[{turn_id:"b".repeat(32),user_text:"Столик на среду",reply_text:"Учебная синтетическая реплика",state:"completed",error_code:null}]}];
- let prompt="Первоначальный учебный промпт",releaseTurn=null,failTurn=false,turnKeyError=null,bookingFlow=false;
+ let livePrompt="Инструкция голосового режима",prompt="Первоначальный учебный промпт",releaseTurn=null,failTurn=false,turnKeyError=null,bookingFlow=false;
  let stoppedTurn=null,stopTarget=null;
  let cancelReplyFailure=false,nextReservationId=21,lastTurnDialogId=null;
  let failCheck=false, failTransport=false, pending=null, holdCheck=false, failModels=false, probeConsent=true, releaseProbe=null;
@@ -117,9 +117,11 @@
    const d=dialogs.find(x=>x.id===JSON.parse(options.body).dialog_id);
    return d?reply(true,d):reply(false,"Диалог не найден.");
   }
-  if(url==="/api/prompt"&&method==="GET")return reply(true,{text:prompt});
-  if(url==="/api/prompt"&&method==="PUT"){
-   prompt=JSON.parse(options.body).text;return reply(true,{text:prompt});
+  if(url==="/api/prompt/editor"&&method==="GET")return reply(true,{sequential:prompt,realtime:livePrompt,sequential_rules:"Контракт",sequential_final:"После MCP",realtime_rules:"Уточнение",realtime_speech:"Озвучивание"});
+  if(url==="/api/prompt/editor"&&method==="PUT"){
+   const {mode,text}=JSON.parse(options.body);
+   if(mode==="sequential")prompt=text;else if(mode==="realtime")livePrompt=text;else throw Error("wrong prompt mode");
+   return reply(true,{text});
   }
   if(url.startsWith("/api/dialogs/stt?")&&method==="POST"){
    const params=new URLSearchParams(url.split("?")[1]),dialogId=params.get("dialog_id"),fragmentId=params.get("fragment_id");
@@ -458,6 +460,14 @@
    el("save-prompt").click();await idle();status("prompt-status","success");
    nav("settings").click();await idle();nav("prompt").click();await idle();
    assert(el("prompt-text").value==="Изменённый учебный промпт","saved prompt not restored");
+   assert(el("prompt-realtime").value==="Инструкция голосового режима","saving sequential changed live prompt");
+   assert(el("prompt-realtime-speech").textContent==="Озвучивание","missing speech instructions");
+   el("prompt-realtime").value="Изменённый голосовой промпт";
+   el("prompt-realtime").dispatchEvent(new Event("input",{bubbles:true}));
+   el("save-prompt-realtime").click();await idle();status("prompt-status","success");
+   nav("settings").click();await idle();nav("prompt").click();await idle();
+   assert(el("prompt-realtime").value==="Изменённый голосовой промпт","live edit not restored");
+   assert(el("prompt-text").value==="Изменённый учебный промпт","saving live changed sequential prompt");
    assert(count("/api/dialogs/turn","POST")===0,"prompt caused paid call");
   });
   await step("real dialog submit stream cost and isolation",async()=>{

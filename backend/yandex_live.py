@@ -13,7 +13,7 @@ from websockets.asyncio.client import connect
 from .contracts import Cost, Operation
 from .settings import SettingsError
 from .journal import error_location, redact
-from .realtime_restaurant import RealtimeRestaurant, INSTRUCTIONS
+from .realtime_restaurant import RealtimeRestaurant, INSTRUCTIONS, realtime_instructions
 from .realtime_session import RealtimeSession
 from .realtime_cost import MODEL, RealtimeMeter
 
@@ -56,11 +56,11 @@ def audio_configuration(message):
     return event
 
 
-def session_config(voice,sample_rate=24000):
+def session_config(voice,sample_rate=24000,instructions=INSTRUCTIONS):
     if type(sample_rate) is not int or sample_rate not in SAMPLE_RATES:
         raise ValueError("Unsupported audio clock")
     return {"type":"session.update","session":{
-        "type":"realtime","output_modalities":["audio"],"instructions":INSTRUCTIONS,
+        "type":"realtime","output_modalities":["audio"],"instructions":instructions,
         "audio":{"input":{"format":{"type":"audio/pcm","rate":sample_rate},"languages":["ru"],
                           "turn_detection":{"type":"server_vad","threshold":0.6,
                                             "silence_duration_ms":PAUSE_MS}},
@@ -104,6 +104,8 @@ async def run(socket, dialog_id, settings, mcp, journal, session_lock):
             identity,key,folder,voice=settings.live_credentials(ctx)
             service.live_identity=identity
             service.store.get(ctx,dialog_id)
+            override = service.store.prompt_overrides(ctx).get("realtime")
+            instructions = service.protect_text(ctx,realtime_instructions(override) if override is not None else INSTRUCTIONS)
             endpoint = f"wss://ai.api.cloud.yandex.net/v1/realtime/openai?model=gpt://{folder}/{MODEL}"
             async with connect(endpoint,additional_headers={"Authorization":"Api-Key "+key},
                                max_size=2*1024*1024,open_timeout=15,proxy=None) as upstream:
@@ -124,9 +126,9 @@ async def run(socket, dialog_id, settings, mcp, journal, session_lock):
                         event["data"]["costs"]=service.store.costs(ctx,dialog_id,meter.audio_cost())
                     await socket.send_json(event)
 
-                dispatcher = RealtimeSession(ctx,service,journal,send,browser,sample_rate=sample_rate)
+                dispatcher = RealtimeSession(ctx,service,journal,send,browser,sample_rate=sample_rate,instructions=instructions)
                 dispatcher.pause=PAUSE_MS/1000
-                await send(session_config(voice,sample_rate))
+                await send(session_config(voice,sample_rate,instructions))
                 events = asyncio.Queue(maxsize=64)
 
                 async def read_browser():

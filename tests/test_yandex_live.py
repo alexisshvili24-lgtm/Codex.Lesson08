@@ -48,11 +48,17 @@ class LiveTest(unittest.TestCase):
         settings.live_credentials.return_value=("key-id","test-key","folder","filipp")
         await incoming.put({"type":"websocket.receive","text":json.dumps({"type":"audio_config","sample_rate":24000,"native_rate":48000})})
         await incoming.put({"type":"websocket.receive","bytes":bytes(8192)})
-        with patch("backend.yandex_live.connect",connect), patch("backend.yandex_live.RealtimeRestaurant"):
+        with patch("backend.yandex_live.connect",connect), patch("backend.yandex_live.RealtimeRestaurant") as restaurant:
+            service=restaurant.return_value
+            service.store.prompt_overrides.return_value={"realtime":"Изменённая инструкция"}
+            service.protect_text.side_effect=lambda ctx,text:text
             await run(Browser(),"a"*32,settings,Mock(),Mock(),asyncio.Lock())
         self.assertEqual(sum(e["type"]=="ready" for e in messages),1)
         self.assertEqual(next(e for e in messages if e["type"]=="ready")["sample_rate"],24000)
         self.assertTrue(any(e["type"]=="input_audio_buffer.append" for e in sent))
+        initial=next(e["session"]["instructions"] for e in sent if e["type"]=="session.update")
+        self.assertTrue(initial.startswith("Изменённая инструкция\n"))
+        self.assertIn("[[REDIRECT]]",initial)
         self.assertEqual(session_config("filipp")["session"]["audio"]["input"]["format"]["rate"],24000)
 
     @bounded_async

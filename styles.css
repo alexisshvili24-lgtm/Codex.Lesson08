@@ -106,3 +106,5 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--subtle);padding
 .pipeline-row>div,#voice-polza,#voice-yandex,#yandex-settings{display:grid;gap:var(--s2);min-width:0}
 .pipeline-row select{min-width:0;width:100%}
 @media(max-width:760px){.pipeline-row{grid-template-columns:minmax(0,1fr)}}
+
+.prompt-preview{white-space:pre-wrap;overflow-wrap:anywhere;font-size:var(--small)}

@@ -5,6 +5,7 @@ import re
 import sqlite3
 import time
 from urllib.parse import parse_qs
+from typing import Literal
 
 from fastapi import FastAPI, Query, Request, WebSocket
 from fastapi.exceptions import RequestValidationError
@@ -23,13 +24,18 @@ from .settings import SettingsService, SettingsError, KeyInput, ModelInput, Empt
 from .secret_store import SecretUnavailable
 from .polza import ProviderError
 from .llm_probe import CompatibilityProbe, ProbeInput
-from .dialog_agent import DialogAgent, DialogInput, TurnInput, PromptInput
+from .dialog_agent import (
+    DialogAgent, DialogInput, TurnInput, PromptInput, FIRST_INTEGRATION_CONTRACT,
+    sequential_instructions, final_system_prompt,
+)
+from .realtime_restaurant import REALTIME_PROMPT, REDIRECT_RULE, RealtimeRestaurant
+from .realtime_session import speech_instructions
 from .stt import PolzaSTT, STTError, MAX_AUDIO, MEDIA
 from .tts import PolzaTTS, TTSError, CANDIDATE_VOICES, MEDIA as TTS_MEDIA
 from . import yandex_live
 from dataclasses import replace
 
-ROUTES = {"/api/health", "/api/diagnostics/check", "/api/schedule", "/api/settings", "/api/settings/key", "/api/settings/models", "/api/settings/providers", "/api/settings/yandex", "/api/settings/check", "/api/settings/llm-probe", "/api/dialogs", "/api/dialogs/get", "/api/dialogs/rename", "/api/dialogs/delete", "/api/dialogs/turn", "/api/dialogs/turn/stop", "/api/dialogs/stt", "/api/dialogs/tts", "/api/prompt"}
+ROUTES = {"/api/health", "/api/diagnostics/check", "/api/schedule", "/api/settings", "/api/settings/key", "/api/settings/models", "/api/settings/providers", "/api/settings/yandex", "/api/settings/check", "/api/settings/llm-probe", "/api/dialogs", "/api/dialogs/get", "/api/dialogs/rename", "/api/dialogs/delete", "/api/dialogs/turn", "/api/dialogs/turn/stop", "/api/dialogs/stt", "/api/dialogs/tts", "/api/prompt", "/api/prompt/editor"}
 
 
 def failure(context, code, message, source="backend"):
@@ -327,6 +333,10 @@ class ProbeResponse(StreamingResponse):
             await super().stream_response(send)
         finally:
             await self.body_iterator.aclose()
+
+
+class PromptEdit(PromptInput):
+    mode: Literal["sequential","realtime"]
 
 
 class RenameDialog(DialogInput):
@@ -681,6 +691,30 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
     @app.put("/api/prompt")
     def set_prompt(data: PromptInput,request: Request):
         return settings_response(request,lambda ctx:agent.save_prompt(ctx,data.text))
+
+    @app.get("/api/prompt/editor")
+    def prompt_editor(request: Request):
+        def read(ctx):
+            saved=agent.store.prompt_overrides(ctx)
+            common=agent.store.get_prompt(ctx)
+            return {
+                "sequential":saved.get("sequential",sequential_instructions(common)),
+                "realtime":saved.get("realtime",REALTIME_PROMPT),
+                "sequential_rules":FIRST_INTEGRATION_CONTRACT+"\nДанные сервера: <контекст диалога в JSON>",
+                "sequential_final":final_system_prompt(common,"<план в JSON>","<проверенный факт в JSON>"),
+                "realtime_rules":REDIRECT_RULE+"\nЭтап выбора действия. Доверенный контекст:\n<контекст диалога в JSON>",
+                "realtime_speech":speech_instructions("<ID реплики>","<ответ сервера в JSON>"),
+            }
+        return settings_response(request,read)
+
+    @app.put("/api/prompt/editor")
+    def save_prompt_editor(data: PromptEdit,request: Request):
+        def save(ctx):
+            text=agent.protect_text(ctx,data.text)
+            RealtimeRestaurant(settings,app.state.restaurant_mcp).protect_text(ctx,text)
+            agent.store.set_prompt_override(ctx,data.mode,text)
+            return {"text":text}
+        return settings_response(request,save)
 
     # Serve exactly the allowed UI, not the repository, database or log directory.
     def asset(name, media):

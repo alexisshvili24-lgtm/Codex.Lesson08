@@ -199,7 +199,7 @@ class SettingsTests(unittest.TestCase):
             self.bad(await self.api("/api/settings/check","POST",{}),409,"KEY_MISSING")
         self.assertEqual(self.calls,[])
         self.assertEqual(self.vault.keys,{})
-        self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":9}])
+        self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":10}])
 
     @bounded_async
     async def test_encrypted_save_restart_and_no_secret_echo(self):
@@ -361,7 +361,7 @@ class SettingsTests(unittest.TestCase):
         app=self.create()
         async with app.router.lifespan_context(app):
             self.assertEqual(self.good(await self.api(app=app))["models"]["voice"],TTS_VOICES["mai"][1])
-            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":9}])
+            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":10}])
             self.assertEqual(self.query("PRAGMA foreign_key_check"),[])
             self.assertEqual(self.query("PRAGMA quick_check"),[{"quick_check":"ok"}])
         self.assertEqual(self.calls,[KEY_A,KEY_A,KEY_A])
@@ -524,7 +524,7 @@ class MigrationTests(unittest.TestCase):
 
     def test_v2_migration_preserves_existing_bookings_and_stable_instance(self):
         self.db.initialize(Operation.new())
-        self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":9}])
+        self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":10}])
         self.assertEqual(self.query("SELECT * FROM reservations ORDER BY id"),self.before)
         self.assertEqual(len(self.before),21)
         instance=self.query("SELECT instance_id FROM settings")

@@ -43,9 +43,31 @@
 </div>
 </section>
 <section id="prompt" class="view" aria-labelledby="prompt-title" hidden>
-<header class="header"><div><p class="overline">Настройки агента</p><h1 id="prompt-title" tabindex="-1">Системный промпт</h1></div><span class="tag">Общий для всех диалогов</span></header>
-<div class="form-page"><p class="muted">Один глобальный промпт для всех диалогов. Следующие сообщения используют сохранённую версию. Не вводите секреты. Правила безопасности и подтверждённые факты MCP не изменяются промптом.</p>
-<label for="prompt-text">Инструкция DeepSeek</label><textarea id="prompt-text" rows="15" maxlength="12000" disabled></textarea><button id="save-prompt" type="button" class="primary" disabled>Сохранить промпт</button><p id="prompt-status" class="operation-status" data-state="idle" role="status" aria-live="polite"></p></div>
+<header class="header"><div><p class="overline">Настройки агента</p><h1 id="prompt-title" tabindex="-1">Системные промпты</h1></div></header>
+<div class="form-page">
+<p class="muted">Настройки общие для всех диалогов. Изменения применяются к следующему сообщению или новому звонку. Не вводите секреты.</p>
+<section class="card">
+<h2><label for="prompt-text">Последовательный режим</label></h2>
+<p class="muted">Инструкция DeepSeek для выбора действия и извлечения параметров визита.</p>
+<textarea id="prompt-text" rows="15" maxlength="12000" disabled></textarea>
+<div class="actions"><button id="save-prompt" type="button" class="primary" disabled>Сохранить последовательный промпт</button></div>
+<details><summary>Что сервер добавляет к запросам</summary>
+<h3>Правила выбора действия и данные диалога</h3><pre class="prompt-preview" id="prompt-sequential-rules"></pre>
+<h3>Инструкция финального ответа после MCP</h3><pre class="prompt-preview" id="prompt-sequential-final"></pre>
+</details>
+</section>
+<section class="card">
+<h2><label for="prompt-realtime">Живой разговор · Realtime</label></h2>
+<p class="muted">Инструкция Яндекса для выбора действия по голосовой реплике.</p>
+<textarea id="prompt-realtime" rows="15" maxlength="12000" disabled></textarea>
+<div class="actions"><button id="save-prompt-realtime" type="button" class="primary" disabled>Сохранить промпт Realtime</button></div>
+<details><summary>Что сервер добавляет к запросам</summary>
+<h3>Правила выбора действия и данные диалога</h3><pre class="prompt-preview" id="prompt-realtime-rules"></pre>
+<h3>Инструкция озвучивания</h3><pre class="prompt-preview" id="prompt-realtime-speech"></pre>
+</details>
+</section>
+<p id="prompt-status" class="operation-status" data-state="idle" role="status" aria-live="polite"></p>
+</div>
 </section>
 <section id="settings" class="view" aria-labelledby="settings-title" hidden>
 <header class="header"><div><p class="overline">Провайдер и модели</p><h1 id="settings-title" tabindex="-1">Настройки</h1></div><span class="tag">STT · LLM · TTS / Realtime</span></header>

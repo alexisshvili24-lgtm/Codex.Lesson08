@@ -157,6 +157,31 @@ class DialogTests(unittest.TestCase):
         return events[-1]["dialog"]
 
     @bounded_async
+    async def test_prompt_editor_shows_actual_default_and_saved_override(self):
+        path="/api/prompt/editor"
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            defaults=await self.good(path)
+            self.assertEqual(defaults["sequential"],FIRST_CONTRACT)
+            self.assertIn(FIRST_INTEGRATION_CONTRACT,defaults["sequential_rules"])
+            self.assertIn("[[REDIRECT]]",defaults["realtime_rules"])
+            self.assertIn("[[FACTS]]",defaults["sequential_final"])
+            await self.good(path,"PUT",{"mode":"realtime","text":"Голосовая инструкция"})
+            await self.good(path,"PUT",{"mode":"sequential","text":"Текстовая инструкция"})
+        self.app=self.new_app()
+        async with self.app.router.lifespan_context(self.app):
+            saved=await self.good(path)
+            self.assertEqual(saved["realtime"],"Голосовая инструкция")
+            self.assertEqual(saved["sequential"],"Текстовая инструкция")
+            ident=(await self.create())["id"]
+            self.queue("other",slots(),"На какой день нужен столик?")
+            self.result(await self.turn(ident,"Хочу забронировать столик"))
+            system=self.calls[-1]["messages"][0]["content"]
+            self.assertTrue(system.startswith(saved["sequential"]+"\n"))
+            self.assertIn(FIRST_INTEGRATION_CONTRACT,system)
+            self.assertNotIn(saved["realtime"],system)
+
+    @bounded_async
     async def test_info_native_tool_mcp_streaming_cost_and_history(self):
         async with self.app.router.lifespan_context(self.app):
             await self.save()
@@ -463,7 +488,7 @@ class DialogTests(unittest.TestCase):
             c.execute("PRAGMA user_version=3")
         self.app=self.new_app()
         async with self.app.router.lifespan_context(self.app):
-            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":9}])
+            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":10}])
             self.assertEqual(self.query("SELECT * FROM usage_events"),before)
             self.assertEqual(self.query("SELECT * FROM settings"),original)
             self.assertEqual(self.query("SELECT COUNT(*) AS n FROM reservations"),[{"n":20}])
@@ -774,7 +799,7 @@ class DialogTests(unittest.TestCase):
             c.execute("PRAGMA user_version=4")
         self.app=self.new_app()
         async with self.app.router.lifespan_context(self.app):
-            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":9}])
+            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":10}])
             self.assertEqual((await self.good("/api/prompt"))["text"],"Мой собственный промпт")
             self.assertEqual({t:self.query("SELECT * FROM "+t) for t in before},before)
             self.assertEqual(self.query("PRAGMA foreign_key_check"),[])
@@ -941,7 +966,7 @@ class DialogTests(unittest.TestCase):
         self.app=self.new_app()
         async with self.app.router.lifespan_context(self.app):
             self.assertEqual((await self.good("/api/prompt"))["text"],"Мой собственный промпт")
-            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":9}])
+            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":10}])
 
     async def set_tts(self, selection="mai", voice="ru-RU-Masha:MAI-Voice-2-Flash"):
         from backend.settings import STT, LLM

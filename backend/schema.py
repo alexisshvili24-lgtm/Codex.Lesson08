@@ -1,6 +1,13 @@
 """Base v1 DDL and additive v2 migration, executed in one transaction."""
 
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
+
+SCHEMA_V10 = (
+    """CREATE TABLE IF NOT EXISTS prompt_overrides (
+        mode TEXT PRIMARY KEY NOT NULL CHECK(mode IN ('sequential','realtime')),
+        text TEXT NOT NULL CHECK(length(text) BETWEEN 1 AND 12000)
+    ) STRICT""",
+)
 
 SCHEMA_V9 = (
     """CREATE TABLE IF NOT EXISTS deleted_dialogs (

@@ -30,6 +30,16 @@ class DialogStore:
                 self.db.execute(conn,ctx,"UPDATE agent_prompt SET text=? WHERE id=1",(text,))
         return {"text":text}
 
+    def prompt_overrides(self,ctx):
+        with self.db.connection(ctx) as conn:
+            return {row["mode"]:row["text"] for row in self.db.execute(
+                conn,ctx,"SELECT mode,text FROM prompt_overrides")}
+
+    def set_prompt_override(self,ctx,mode,text):
+        with self.db.connection(ctx) as conn,self.db.transaction(conn,ctx):
+            self.db.execute(conn,ctx,"""INSERT INTO prompt_overrides(mode,text) VALUES(?,?)
+                ON CONFLICT(mode) DO UPDATE SET text=excluded.text""",(mode,text))
+
     def list(self,ctx):
         with self.db.connection(ctx) as conn:
             return self.db.execute(conn,ctx,"SELECT id,title,created_at,updated_at FROM visible_dialogs ORDER BY updated_at DESC,id")

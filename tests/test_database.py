@@ -81,7 +81,7 @@ class DatabaseTests(unittest.TestCase):
         before = self.query("SELECT * FROM reservations ORDER BY id")
         self.assertEqual(len(before), 20)
         self.assertEqual(sum(r["end_hour"]-r["start_hour"] for r in before),76)
-        self.assertEqual(self.query("PRAGMA user_version"), [{"user_version":9}])
+        self.assertEqual(self.query("PRAGMA user_version"), [{"user_version":10}])
         self.assertEqual(self.query("PRAGMA foreign_keys"), [{"foreign_keys":1}])
         self.assertEqual(self.query("PRAGMA busy_timeout"), [{"timeout":3000}])
         self.assertEqual(self.query("PRAGMA journal_mode"), [{"journal_mode":"delete"}])
@@ -184,7 +184,7 @@ class DatabaseTests(unittest.TestCase):
         before = self.query("SELECT * FROM reservations ORDER BY id")
         with self.assertRaises(DatabaseError):
             self.db.initialize(Operation.new())
-        self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":99}])
+        self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":109}])
         self.assertEqual(self.query("SELECT * FROM reservations ORDER BY id"),before)
 
     def test_sql_log_correlation_and_parameterization(self):
