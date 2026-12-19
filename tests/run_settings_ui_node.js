@@ -62,7 +62,7 @@ doc={
  getElementById:id=>[...walk(top)].find(x=>x.id===id)||null,
  querySelectorAll:selector=>[...walk(top)].filter(x=>matches(x,selector)),
  querySelector:selector=>doc.querySelectorAll(selector)[0]||null,
- createElement:tag=>new Element(tag),activeElement:null,
+ createElement:tag=>new Element(tag),createElementNS:(_,tag)=>new Element(tag),activeElement:null,
  body:[...walk(top)].find(x=>x.tagName==="BODY")
 };
 const windowListeners={};

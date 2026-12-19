@@ -32,6 +32,15 @@ button:disabled,input:disabled,textarea:disabled,select:disabled{cursor:not-allo
 .brand small{display:block}.mark{background:var(--accent);color:var(--on-accent);width:var(--control);height:var(--control);border-radius:var(--radius);display:grid;place-items:center;font-size:1.3rem;font-weight:800;flex-shrink:0}
 .overline{font-size:var(--label);text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:700}
 .chat-list,.pages{display:grid;gap:var(--s2)}
+#history-status:empty{display:none}
+.chat-list{grid-template-columns:minmax(0,1fr)}
+.chat-row{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,2rem);align-items:center;gap:var(--line)}
+.chat-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;padding:0 var(--s2);font-size:var(--small);line-height:1.45}
+.chat-action{display:grid;place-items:center;padding:0;color:var(--muted);border-color:transparent}
+.chat-action svg{width:1.05rem;height:1.05rem;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.chat-action:hover:not(:disabled){background:var(--accent-soft);color:var(--accent)}
+.delete-chat:hover:not(:disabled){background:var(--error-bg);color:var(--error)}
+@media(max-width:760px){.chat-row{grid-template-columns:minmax(0,1fr) repeat(2,var(--control))}}
 .chat-list button,.pages button{text-align:left}
 .chat-list button[aria-current="true"],.pages button[aria-current="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .pages{margin-top:auto;border-top:var(--line) solid var(--border);padding-top:var(--s4)}

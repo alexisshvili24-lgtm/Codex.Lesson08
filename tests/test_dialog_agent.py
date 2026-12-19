@@ -463,7 +463,7 @@ class DialogTests(unittest.TestCase):
             c.execute("PRAGMA user_version=3")
         self.app=self.new_app()
         async with self.app.router.lifespan_context(self.app):
-            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":8}])
+            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":9}])
             self.assertEqual(self.query("SELECT * FROM usage_events"),before)
             self.assertEqual(self.query("SELECT * FROM settings"),original)
             self.assertEqual(self.query("SELECT COUNT(*) AS n FROM reservations"),[{"n":20}])
@@ -569,6 +569,36 @@ class DialogTests(unittest.TestCase):
         if reply is not False:
             self.responses.append(Response(json_frames({"reply_text":FACT_MARKER if reply is None else reply,
                                                        "action":"visit","slots":d["slots"]})))
+
+    @bounded_async
+    async def test_rename_and_delete_history_preserve_reservation_and_costs(self):
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            target={"dialog_id":ident}
+            other=await self.create()
+            rename="/api/dialogs/rename"
+            delete="/api/dialogs/delete"
+            self.assertEqual((await self.api(rename,"POST",{**target,"title":"  "}))[0],422)
+            await self.good(rename,"POST",{**target,"title":"  Пятница  "})
+            offer=await self.offer(ident)
+            self.assertEqual(offer["title"],"Пятница")
+            self.queue_confirmation(offer,user_text="Подтверждаю!")
+            booked=self.result(await self.turn(ident,"Подтверждаю!",proposal_id=offer["proposal"]["id"]))
+            self.assertIsNotNone(booked["reservation"])
+            self.assertEqual((await self.api(delete,"POST",target))[0],422)
+            self.assertEqual((await self.api(delete,"POST",{**target,"confirmed":False}))[0],422)
+            before=self.query("SELECT * FROM usage_events")
+            await self.good(delete,"POST",{**target,"confirmed":True})
+        self.app=self.new_app()
+        async with self.app.router.lifespan_context(self.app):
+            self.assertEqual([d["id"] for d in await self.good("/api/dialogs")],[other["id"]])
+            self.assertEqual((await self.api("/api/dialogs/get","POST",target))[0],404)
+            self.assertEqual((await self.api(rename,"POST",{**target,"title":"Снова"}))[0],404)
+            self.assertEqual(self.query("SELECT * FROM dialog_turns"),[])
+            self.assertEqual(self.query("SELECT * FROM usage_events"),before)
+            self.assertEqual(self.query("SELECT status FROM reservations WHERE origin='dialog'"),[{"status":"active"}])
+            self.assertEqual(self.query("PRAGMA foreign_key_check"),[])
 
     @bounded_async
     async def test_booking_confirm_exact_persisted_offer_after_restart(self):
@@ -744,7 +774,7 @@ class DialogTests(unittest.TestCase):
             c.execute("PRAGMA user_version=4")
         self.app=self.new_app()
         async with self.app.router.lifespan_context(self.app):
-            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":8}])
+            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":9}])
             self.assertEqual((await self.good("/api/prompt"))["text"],"Мой собственный промпт")
             self.assertEqual({t:self.query("SELECT * FROM "+t) for t in before},before)
             self.assertEqual(self.query("PRAGMA foreign_key_check"),[])
@@ -911,7 +941,7 @@ class DialogTests(unittest.TestCase):
         self.app=self.new_app()
         async with self.app.router.lifespan_context(self.app):
             self.assertEqual((await self.good("/api/prompt"))["text"],"Мой собственный промпт")
-            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":8}])
+            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":9}])
 
     async def set_tts(self, selection="mai", voice="ru-RU-Masha:MAI-Voice-2-Flash"):
         from backend.settings import STT, LLM

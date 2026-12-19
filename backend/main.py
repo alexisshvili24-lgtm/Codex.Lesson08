@@ -29,7 +29,7 @@ from .tts import PolzaTTS, TTSError, CANDIDATE_VOICES, MEDIA as TTS_MEDIA
 from . import yandex_live
 from dataclasses import replace
 
-ROUTES = {"/api/health", "/api/diagnostics/check", "/api/schedule", "/api/settings", "/api/settings/key", "/api/settings/models", "/api/settings/providers", "/api/settings/yandex", "/api/settings/check", "/api/settings/llm-probe", "/api/dialogs", "/api/dialogs/get", "/api/dialogs/turn", "/api/dialogs/turn/stop", "/api/dialogs/stt", "/api/dialogs/tts", "/api/prompt"}
+ROUTES = {"/api/health", "/api/diagnostics/check", "/api/schedule", "/api/settings", "/api/settings/key", "/api/settings/models", "/api/settings/providers", "/api/settings/yandex", "/api/settings/check", "/api/settings/llm-probe", "/api/dialogs", "/api/dialogs/get", "/api/dialogs/rename", "/api/dialogs/delete", "/api/dialogs/turn", "/api/dialogs/turn/stop", "/api/dialogs/stt", "/api/dialogs/tts", "/api/prompt"}
 
 
 def failure(context, code, message, source="backend"):
@@ -329,6 +329,14 @@ class ProbeResponse(StreamingResponse):
             await self.body_iterator.aclose()
 
 
+class RenameDialog(DialogInput):
+    title: str = Field(min_length=1,max_length=200,pattern=r"^[^\r\n\x00]*\S[^\r\n\x00]*$")
+
+
+class DeleteDialog(DialogInput):
+    confirmed: bool
+
+
 class SpeechInput(EmptyInput):
     dialog_id: str = Field(pattern=r"^[a-f0-9]{32}$")
     turn_id: str = Field(pattern=r"^[a-f0-9]{32}$")
@@ -558,6 +566,22 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
     @app.post("/api/dialogs/get")
     def get_dialog(data: DialogInput,request: Request):
         return settings_response(request,lambda ctx:agent.store.get(ctx,agent.protect_text(ctx,data.dialog_id)))
+
+    @app.post("/api/dialogs/rename")
+    def rename_dialog(data: RenameDialog,request: Request):
+        return settings_response(request,lambda ctx:agent.store.change_dialog(
+            ctx,agent.protect_text(ctx,data.dialog_id),title=agent.protect_text(ctx,data.title.strip())))
+
+    @app.post("/api/dialogs/delete")
+    async def delete_dialog(data: DeleteDialog,request: Request):
+        ctx=request.state.operation
+        if not data.confirmed:
+            return JSONResponse(failure(ctx,"CONFIRM_REQUIRED","Подтвердите удаление диалога."),status_code=422)
+        if probe.lock.locked():
+            return JSONResponse(failure(ctx,"MODEL_BUSY","Дождитесь окончания разговора или обработки."),status_code=409)
+        async with probe.lock:
+            return settings_response(request,lambda ctx:agent.store.change_dialog(
+                ctx,agent.protect_text(ctx,data.dialog_id),delete=True))
 
     @app.post("/api/dialogs/stt")
     async def transcribe(request: Request, dialog_id: str = Query(pattern=r"^[a-f0-9]{32}$"),

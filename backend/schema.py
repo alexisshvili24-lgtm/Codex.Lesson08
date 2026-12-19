@@ -1,6 +1,15 @@
 """Base v1 DDL and additive v2 migration, executed in one transaction."""
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
+
+SCHEMA_V9 = (
+    """CREATE TABLE IF NOT EXISTS deleted_dialogs (
+        dialog_id TEXT PRIMARY KEY NOT NULL REFERENCES dialogs(id) ON DELETE RESTRICT
+    ) STRICT""",
+    """CREATE VIEW IF NOT EXISTS visible_dialogs AS
+        SELECT id,title,created_at,updated_at FROM dialogs
+        WHERE NOT EXISTS (SELECT 1 FROM deleted_dialogs WHERE dialog_id=dialogs.id)""",
+)
 
 # Voices confirmed in the project's manual Polza checks.
 TTS_VOICES = {

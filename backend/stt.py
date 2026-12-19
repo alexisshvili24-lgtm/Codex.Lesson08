@@ -236,7 +236,7 @@ class PolzaSTT:
         if self.lock.locked():
             raise STTError("STT_BUSY", "Дождитесь окончания другой модельной операции.", 409)
         async with self.lock:
-            if not self.exists(ctx, "SELECT id FROM dialogs WHERE id=?", (dialog_id,)):
+            if not self.exists(ctx, "SELECT id FROM visible_dialogs WHERE id=?", (dialog_id,)):
                 raise STTError("DIALOG_NOT_FOUND", "Диалог не найден.", 404)
             # Durable pending usage rows prevent a repeated HTTP fragment
             # from initiating another paid call, including after restart.

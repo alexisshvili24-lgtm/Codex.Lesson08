@@ -32,7 +32,24 @@ class DialogStore:
 
     def list(self,ctx):
         with self.db.connection(ctx) as conn:
-            return self.db.execute(conn,ctx,"SELECT id,title,created_at,updated_at FROM dialogs ORDER BY updated_at DESC,id")
+            return self.db.execute(conn,ctx,"SELECT id,title,created_at,updated_at FROM visible_dialogs ORDER BY updated_at DESC,id")
+
+    def change_dialog(self,ctx,ident,*,title=None,delete=False):
+        with self.db.connection(ctx) as conn,self.db.transaction(conn,ctx):
+            if not self.db.execute(conn,ctx,"SELECT id FROM visible_dialogs WHERE id=?",(ident,)):
+                raise SettingsError("DIALOG_NOT_FOUND","Диалог не найден.",404)
+            if self.db.execute(conn,ctx,"SELECT 1 FROM dialog_turns WHERE dialog_id=? AND state='pending'",(ident,)):
+                raise SettingsError("TURN_BUSY","Дождитесь окончания обработки сообщения.",409)
+            if delete:
+                # Reservations and usage records still require the parent ID.
+                self.db.execute(conn,ctx,"DELETE FROM booking_proposals WHERE dialog_id=?",(ident,))
+                self.db.execute(conn,ctx,"DELETE FROM dialog_context WHERE dialog_id=?",(ident,))
+                self.db.execute(conn,ctx,"DELETE FROM dialog_turns WHERE dialog_id=?",(ident,))
+                self.db.execute(conn,ctx,"UPDATE dialogs SET title='Удалённый диалог' WHERE id=?",(ident,))
+                self.db.execute(conn,ctx,"INSERT INTO deleted_dialogs(dialog_id) VALUES(?)",(ident,))
+                return {"id":ident}
+            self.db.execute(conn,ctx,"UPDATE dialogs SET title=? WHERE id=?",(title,ident))
+            return {"id":ident,"title":title}
 
     def create(self,ctx):
         ident=uuid4().hex
@@ -67,7 +84,7 @@ class DialogStore:
 
     def get(self,ctx,ident):
         with self.db.connection(ctx) as conn:
-            dialog=self.db.execute(conn,ctx,"SELECT id,title,created_at,updated_at FROM dialogs WHERE id=?",(ident,))
+            dialog=self.db.execute(conn,ctx,"SELECT id,title,created_at,updated_at FROM visible_dialogs WHERE id=?",(ident,))
             if not dialog:
                 raise SettingsError("DIALOG_NOT_FOUND","Диалог не найден.",404)
             rows=self.db.execute(conn,ctx,"SELECT slots_json,day_reference,availability_checked FROM dialog_context WHERE dialog_id=?",(ident,))
@@ -111,7 +128,7 @@ class DialogStore:
         stamp=self.stamp()
         with self.db.connection(ctx) as conn:
             with self.db.transaction(conn,ctx):
-                if not self.db.execute(conn,ctx,"SELECT id FROM dialogs WHERE id=?",(ctx.dialog_id,)):
+                if not self.db.execute(conn,ctx,"SELECT id FROM visible_dialogs WHERE id=?",(ctx.dialog_id,)):
                     raise SettingsError("DIALOG_NOT_FOUND","Диалог не найден.",404)
                 if self.db.execute(conn,ctx,"SELECT turn_id FROM dialog_turns WHERE turn_id=?",(ctx.turn_id,)) or self.db.execute(conn,ctx,"SELECT call_id FROM usage_events WHERE operation_id=? LIMIT 1",(ctx.operation_id,)):
                     raise SettingsError("TURN_REPLAY","Эта реплика уже принята. Откройте сохранённый диалог.",409)

@@ -63,7 +63,7 @@
  const recordTypes=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4","audio/webm","audio/ogg","audio/wav"];
  const allowedAudio=new Set(["audio/webm","audio/ogg","audio/mp4","audio/wav"]);
  const navigationButtons=document.querySelectorAll(".pages button[data-view]");
- const dialogPaths={list:"/api/dialogs",create:"/api/dialogs",get:"/api/dialogs/get",prompt:"/api/prompt"};
+ const dialogPaths={list:"/api/dialogs",create:"/api/dialogs",get:"/api/dialogs/get",rename:"/api/dialogs/rename",delete:"/api/dialogs/delete",prompt:"/api/prompt"};
  function notice(text){byId("notice").textContent=text;}
  function busy(){return chatBusy||settingsBusy||promptBusy||providerBusy||live.active;}
  function chatControls(){
@@ -81,7 +81,9 @@
   dictationControls(blocked);
   byId("new-chat").disabled=blocked;
   navigationButtons.forEach(b=>b.disabled=blocked);
-  for(const b of byId("chat-list").children)b.disabled=blocked;
+  for(const row of byId("chat-list").children){
+   for(const button of row.children)button.disabled=blocked||(button.dataset.action==="delete"&&audioInUse());
+  }
   byId("prompt-text").disabled=blocked||!promptLoaded;
   byId("save-prompt").disabled=blocked||!promptLoaded||!byId("prompt-text").value.trim();
  }
@@ -105,15 +107,103 @@
   if(name==="prompt"&&(entering||!promptLoaded))loadPrompt();
   renderList();const heading=byId(name+"-title");if(heading)heading.focus();
  }
+ function audioInUse(){
+  return !!(dictation.capture||dictation.pending||dictation.permission||speech.player||speech.pending);
+ }
+ function chatAction(d,action){
+  const deleting=action==="delete";
+  const label=deleting?"Удалить диалог":"Переименовать диалог";
+  const button=node("button",undefined,"chat-action "+action+"-chat");
+  button.type="button";
+  button.dataset.action=action;
+  button.title=label;
+  button.setAttribute("aria-label",label+" «"+d.title+"»");
+  button.disabled=busy()||(deleting&&audioInUse());
+  const ns="http://www.w3.org/2000/svg";
+  const icon=document.createElementNS(ns,"svg"),path=document.createElementNS(ns,"path");
+  icon.setAttribute("viewBox","0 0 24 24");
+  icon.setAttribute("aria-hidden","true");
+  path.setAttribute("d",deleting
+   ?"M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"
+   :"M4 16L16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4");
+  icon.append(path);
+  button.append(icon);
+  button.addEventListener("click",()=>manageDialog(d,action));
+  return button;
+ }
  function renderList(){
-  const list=byId("chat-list"),history=list.closest(".history"),scrollTop=history.scrollTop;list.replaceChildren();
+  const list=byId("chat-list"),history=list.closest(".history"),scrollTop=history.scrollTop;
+  list.replaceChildren();
   for(const d of dialogs){
-   const b=node("button",d.title);b.type="button";b.setAttribute("aria-current",String(view==="chat"&&d.id===activeDialog?.id));
-   b.disabled=busy();b.addEventListener("click",()=>selectChat(d.id));list.append(b);
+   const row=node("div",undefined,"chat-row");
+   const b=node("button",d.title,"chat-name");
+   b.type="button";
+   b.title=d.title;
+   b.setAttribute("aria-current",String(view==="chat"&&d.id===activeDialog?.id));
+   b.disabled=busy();
+   b.addEventListener("click",()=>selectChat(d.id));
+   row.append(b,chatAction(d,"rename"),chatAction(d,"delete"));
+   list.append(row);
   }
   history.scrollTop=scrollTop;
  }
- // Use the actual backend error code, not the old demonstration state.
+ async function manageDialog(d,action){
+  if(busy()||(action==="delete"&&audioInUse()))return;
+  const body={dialog_id:d.id};
+  const index=dialogs.findIndex(item=>item.id===d.id);
+  if(index<0)return;
+  const status=byId("history-status");
+  status.textContent="";
+  if(action==="rename"){
+   const value=window.prompt("Название диалога (до 200 символов)",d.title);
+   if(value===null||value.trim()===d.title)return;
+   body.title=value.trim();
+   if(!body.title||Array.from(body.title).length>200){
+    status.textContent="Введите название от 1 до 200 символов.";
+    return;
+   }
+  }else{
+   const question="Удалить диалог «"+d.title+"» вместе со всеми сообщениями? Восстановить переписку нельзя."
+    +"\n\nЕсли есть активная бронь, она останется в расписании. Управлять ею из удалённого чата будет невозможно.";
+   if(!window.confirm(question))return;
+   body.confirmed=true;
+  }
+  chatBusy=true;
+  chatControls();
+  try{
+   const saved=await dialogRequest(action,"POST",body);
+   if(action==="rename"){
+    d.title=saved.title;
+    if(activeDialog?.id===d.id){
+     activeDialog.title=saved.title;
+     byId("chat-title").textContent=saved.title;
+    }
+    renderList();
+    status.textContent="Название сохранено.";
+   }else{
+    dialogs.splice(index,1);
+    status.textContent="Диалог удалён.";
+    if(activeDialog?.id===d.id){
+     invalidateDictation();
+     input.value="";
+     showDialog(null);
+     notice("Выберите диалог или создайте новый.");
+     const next=dialogs[index]||dialogs[index-1];
+     if(next){
+      showDialog(await dialogRequest("get","POST",{dialog_id:next.id}));
+      notice("Готов к вводу.");
+     }
+    }else renderList();
+   }
+  }catch(error){status.textContent=error.message||"Не удалось обновить список диалогов.";}
+  finally{
+   chatBusy=false;
+   chatControls();
+   const rows=byId("chat-list").children;
+   const focused=rows[Math.min(index,rows.length-1)];
+   (focused?focused.children[0]:byId("new-chat")).focus();
+  }
+ }
  // The same formatter is used for the current error and restored history.
  function turnErrorText(code,message){
   const detail=typeof message==="string"&&message.trim()?message:"";

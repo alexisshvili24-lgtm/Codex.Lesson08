@@ -198,7 +198,7 @@ class BookingTools:
                 now = self.clock()
                 if grant.expires_at <= now:
                     raise ToolFailure("CONFIRMATION_EXPIRED", "Подтверждение устарело.")
-                if not self.db.execute(conn, context, "SELECT id FROM dialogs WHERE id=?", (context.dialog_id,)):
+                if not self.db.execute(conn, context, "SELECT id FROM visible_dialogs WHERE id=?", (context.dialog_id,)):
                     raise ToolFailure("DIALOG_NOT_FOUND", "Текущий диалог не найден.")
                 stamp = now.astimezone(self.db.config.zone).isoformat(timespec="seconds")
                 if tool == "create_reservation":

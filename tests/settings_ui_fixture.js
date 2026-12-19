@@ -102,6 +102,17 @@
    const d={id:crypto.randomUUID().replaceAll("-",""),title:"Новый диалог",slots:emptySlots(),availability_checked:false,reservation:null,costs:zero(),turns:[]};
    dialogs.unshift(d);return reply(true,d);
   }
+  if(url==="/api/dialogs/rename"||url==="/api/dialogs/delete"){
+   const data=JSON.parse(options.body),index=dialogs.findIndex(d=>d.id===data.dialog_id);
+   if(index<0)return reply(false,"Диалог не найден.");
+   if(url.endsWith("/rename")){
+    dialogs[index].title=data.title;
+    return reply(true,{id:data.dialog_id,title:data.title});
+   }
+   assert(data.confirmed===true,"missing confirmation");
+   dialogs.splice(index,1);
+   return reply(true,{id:data.dialog_id});
+  }
   if(url==="/api/dialogs/get"&&method==="POST"){
    const d=dialogs.find(x=>x.id===JSON.parse(options.body).dialog_id);
    return d?reply(true,d):reply(false,"Диалог не найден.");
@@ -412,7 +423,7 @@
    nav("settings").click();await idle();assert(el("api-key").value==="","stored secret returned to browser");
   });
   await step("chat and schedule regressions",async()=>{
-   el("chat-list").children[0].click();await idle();
+   el("chat-list").children[0].children[0].click();await idle();
    assert(!el("chat").hidden&&!el("context-panel").hidden,"chat navigation broken");
    assert(calls.some(x=>x.url.startsWith("/api/schedule?")),"schedule not requested");
    el("new-chat").click();await idle();
@@ -450,7 +461,7 @@
    assert(count("/api/dialogs/turn","POST")===0,"prompt caused paid call");
   });
   await step("real dialog submit stream cost and isolation",async()=>{
-   el("chat-list").children[0].click();await idle();
+   el("chat-list").children[0].children[0].click();await idle();
    const before=count("/api/dialogs/turn","POST");
    el("message").value="Завтра на четверых";
    el("message").dispatchEvent(new Event("input",{bubbles:true}));
@@ -468,7 +479,7 @@
    el("new-chat").click();await idle();
    assert(el("chat-title").textContent==="Новый диалог"&&!el("messages").textContent.includes("Уточните время"),"new dialog reused state");
    assert(el("cost").textContent==="0,00 ₽","new dialog reused cost");
-   el("chat-list").children[1].click();await idle();
+   el("chat-list").children[1].children[0].click();await idle();
    assert(el("chat-title").textContent===title,"old dialog not restored");
    visibleText("messages","Уточните время визита.");
    visibleText("cost","0,01 ₽");
@@ -507,7 +518,7 @@
     assert(count("/api/dialogs/turn","POST")===before+1&&checks()===checksBefore,"unexpected replay or automatic provider check");
     nav("settings").click();await idle();
     assert(!el("settings").hidden,"settings inaccessible after key error");
-    el("chat-list").children[0].click();await idle();
+    el("chat-list").children[0].children[0].click();await idle();
     visibleText("messages",code);visibleText("messages",reason);visibleText("messages",guidance);
     assert(count("/api/dialogs/turn","POST")===before+1&&checks()===checksBefore,"opening saved history repeated a paid request");
     turnKeyError=null;
@@ -527,7 +538,7 @@
    await submit("Анна, завтра на четверых с 21 до 22");
    visibleText("booking-status","Ожидает подтверждения");visibleText("messages","Бронь ещё не создана");
    visibleText("booking","№ 2");visibleText("booking","Анна");
-   nav("settings").click();await idle();el("chat-list").children[0].click();await idle();
+   nav("settings").click();await idle();el("chat-list").children[0].children[0].click();await idle();
    visibleText("booking-status","Ожидает подтверждения");
    await submit("Подтверждаю");
    visibleText("booking-status","Активная бронь №21");visibleText("booking","№ 2");
@@ -536,14 +547,14 @@
    assert(count("/api/dialogs/turn","POST")===before+2,"duplicate or missing confirmation POST");
    el("new-chat").click();await idle();
    assert(!el("booking-status").textContent.includes("Активная бронь"),"new dialog reused confirmed reservation");
-   el("chat-list").children[1].click();await idle();
+   el("chat-list").children[1].children[0].click();await idle();
    visibleText("booking-status","Активная бронь №21");visibleText("booking","№ 2");
    bookingFlow=false;
   });
   function selectFixtureDialog(id){
    const index=dialogs.findIndex(d=>d.id===id);
    assert(index>=0,"target dialog missing from fixture list");
-   el("chat-list").children[index].click();
+   el("chat-list").children[index].children[0].click();
   }
   async function submitBookingText(text,dialogId,pendingStatus){
    el("message").value=text;
@@ -651,7 +662,7 @@
    status("journal-status","pending");
    const release=journalRelease;
    const target=dialogs[0];
-   assert(target&&el("chat-list").children[0]&&!el("chat-list").children[0].disabled,"existing dialog navigation unavailable");
+   assert(target&&el("chat-list").children[0]&&!el("chat-list").children[0].children[0].disabled,"existing dialog navigation unavailable");
    // Chat is opened by selecting an existing dialog, not by a nonexistent
    // .pages button[data-view="chat"]. Use the same real control as the user.
    selectFixtureDialog(target.id);await idle();
@@ -915,11 +926,11 @@
    assert(server.models.llm_provider==="polza"&&server.models.stt_provider==="polza","changed Polza selections");
    assert(server.models.tts_provider==="yandex"&&server.models.yandex_voice==="alena","wrong TTS settings");
    assert(liveConfig.voice==="filipp"&&liveConfig.provider==="yandex","cascade overwrote realtime");
-   el("chat-list").children[0].click();await idle();
+   el("chat-list").children[0].children[0].click();await idle();
   });
   await step("phone in composer switches live mode, locks text and preserves draft",async()=>{
    nav("settings").click();await idle();
-   el("chat-list").children[0].click();await idle();
+   el("chat-list").children[0].children[0].click();await idle();
    typeDraft("Сохранённый черновик");
    const phone=el("live-toggle"),proto=window.LiveConversation.prototype;
    const start=proto.start,stop=proto.stop;
@@ -942,6 +953,26 @@
     assert(phone.getAttribute("aria-pressed")==="false","phone did not return to idle");
     assert(phone.children.length>0,"state updates removed phone SVG");
    }finally{proto.start=start;proto.stop=stop;activeProvider="polza";}
+  });
+  await step("rename, cancel deletion, delete current and last dialog",async()=>{
+   const actions=()=>el("chat-list").children[0].children;
+   const oldConfirm=window.confirm,oldPrompt=window.prompt;
+   try{
+    window.prompt=()=>"  Столик в пятницу  ";
+    actions()[1].click();await idle();
+    assert(el("chat-title").textContent==="Столик в пятницу","title not updated");
+    const before=dialogs.length;
+    window.confirm=()=>false;
+    actions()[2].click();await idle();
+    assert(dialogs.length===before&&count("/api/dialogs/delete","POST")===0,"decline ignored");
+    window.confirm=()=>true;
+    for(let i=before;i>0;i--){
+     actions()[2].click();await idle();
+     assert(dialogs.length===i-1,"wrong dialog count");
+     if(dialogs.length)assert(el("chat-title").textContent===dialogs[0].title,"wrong next dialog");
+    }
+    assert(el("message").disabled&&!el("new-chat").disabled,"empty state failed");
+   }finally{window.confirm=oldConfirm;window.prompt=oldPrompt;}
   });
   return named;
  }
