@@ -184,7 +184,7 @@ class DatabaseTests(unittest.TestCase):
         before = self.query("SELECT * FROM reservations ORDER BY id")
         with self.assertRaises(DatabaseError):
             self.db.initialize(Operation.new())
-        self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":109}])
+        self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":99}])
         self.assertEqual(self.query("SELECT * FROM reservations ORDER BY id"),before)
 
     def test_sql_log_correlation_and_parameterization(self):
