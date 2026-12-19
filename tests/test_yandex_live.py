@@ -45,10 +45,7 @@ class LiveTest(unittest.TestCase):
             self.assertEqual(kwargs["additional_headers"]["Authorization"],"Api-Key test-key")
             yield Upstream()
         settings=Mock()
-        settings.llm_identity.return_value=("key-id",YANDEX_LLM)
-        settings.llm_key.return_value="test-key"
-        settings.yandex_folder.return_value="folder"
-        settings.tts_assignment.return_value=("key-id","yandex","filipp")
+        settings.live_credentials.return_value=("key-id","test-key","folder","filipp")
         await incoming.put({"type":"websocket.receive","text":json.dumps({"type":"audio_config","sample_rate":24000,"native_rate":48000})})
         await incoming.put({"type":"websocket.receive","bytes":bytes(8192)})
         with patch("backend.yandex_live.connect",connect), patch("backend.yandex_live.RealtimeRestaurant"):

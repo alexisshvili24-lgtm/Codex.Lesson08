@@ -1,6 +1,6 @@
 """Base v1 DDL and additive v2 migration, executed in one transaction."""
 
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 
 # Voices confirmed in the project's manual Polza checks.
 TTS_VOICES = {
@@ -229,4 +229,12 @@ SCHEMA_V7 = (
     "ALTER TABLE usage_events_v7 RENAME TO usage_events",
     "CREATE INDEX usage_by_key_model ON usage_events(key_id,role,model)",
     "CREATE INDEX usage_by_dialog ON usage_events(dialog_id)",
+)
+
+# The old active flag remains the sequential LLM selector.
+SCHEMA_V8 = (
+    "ALTER TABLE yandex_settings ADD COLUMN stt_active INTEGER NOT NULL DEFAULT 0 CHECK(stt_active IN (0,1))",
+    "ALTER TABLE yandex_settings ADD COLUMN tts_active INTEGER NOT NULL DEFAULT 0 CHECK(tts_active IN (0,1))",
+    "ALTER TABLE yandex_settings ADD COLUMN live_voice TEXT CHECK(live_voice IN ('alena','filipp'))",
+    "UPDATE yandex_settings SET stt_active=active,tts_active=active,live_voice=CASE WHEN active=1 THEN voice END",
 )

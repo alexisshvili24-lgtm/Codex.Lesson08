@@ -15,7 +15,7 @@
   model_calls_enabled:true
  });
  const server=initial(), calls=[];
- let activeProvider="polza";
+ let activeProvider="polza",liveConfig={provider:"off",model:"speech-realtime-deepseek-v4-flash",voice:"filipp"};
  const zero=()=>({actual_rub:"0",estimated_rub:"0",total_rub:"0",unknown_count:0,count:0});
  const emptySlots=()=>({name:null,guests:null,weekday:null,day_offset:null,start_hour:null,end_hour:null,duration_hours:null});
  const dialogs=[{id:"a".repeat(32),title:"Столик на среду",slots:{...emptySlots(),weekday:2,day_offset:1,guests:4,start_hour:18,end_hour:20,duration_hours:2},
@@ -225,7 +225,12 @@
     },cancel:async()=>{},releaseLock:()=>{}
    })}};
   }
-  if(url==="/api/settings/providers"&&method==="GET")return reply(true,{active:activeProvider,costs:{}});
+  if(url==="/api/settings/providers"){
+   if(method==="PUT")liveConfig=JSON.parse(options.body);
+   return reply(true,{active:activeProvider,realtime:liveConfig,costs:{},routes:{
+    stt:server.models.stt_provider||"polza",llm:server.models.llm_provider||"polza",tts:server.models.tts_provider||"polza"},
+    voice:server.models.yandex_voice});
+  }
   if(url==="/api/settings"&&method==="GET"){fakeMetadata();return reply(true,server);}
   if(url==="/api/settings/key"&&method==="PUT"){
    const supplied=JSON.parse(options.body).api_key;
@@ -898,8 +903,21 @@
    visibleText("messages","Генерация остановлена пользователем");
    visibleText("notice","Генерация остановлена пользователем");
   });
+  await step("independent cascade and realtime selections survive navigation",async()=>{
+   nav("settings").click();await idle();
+   el("tts-provider").value="yandex";el("tts-provider").dispatchEvent(new Event("change"));
+   el("yandex-voice").value="alena";
+   el("live-provider").value="yandex";el("live-provider").dispatchEvent(new Event("change"));
+   el("live-voice").value="filipp";
+   el("save-live").click();await idle();
+   assert(el("yandex-voice").value==="alena"&&el("tts-provider").value==="yandex","lost cascade draft");
+   el("save-models").click();await idle();
+   assert(server.models.llm_provider==="polza"&&server.models.stt_provider==="polza","changed Polza selections");
+   assert(server.models.tts_provider==="yandex"&&server.models.yandex_voice==="alena","wrong TTS settings");
+   assert(liveConfig.voice==="filipp"&&liveConfig.provider==="yandex","cascade overwrote realtime");
+   el("chat-list").children[0].click();await idle();
+  });
   await step("phone in composer switches live mode, locks text and preserves draft",async()=>{
-   activeProvider="yandex";
    nav("settings").click();await idle();
    el("chat-list").children[0].click();await idle();
    typeDraft("Сохранённый черновик");

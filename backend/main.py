@@ -19,7 +19,7 @@ from .database import Database, DatabaseError
 from .schedule import ScheduleInputError
 from .restaurant_mcp import RestaurantMCP
 from .journal import Journal, JournalUnavailable, JournalCursorInvalid, JournalBusy, error_location
-from .settings import SettingsService, SettingsError, KeyInput, ModelInput, EmptyInput, ActiveProviderInput, YandexInput
+from .settings import SettingsService, SettingsError, KeyInput, ModelInput, EmptyInput, ActiveProviderInput, YandexInput, LiveInput
 from .secret_store import SecretUnavailable
 from .polza import ProviderError
 from .llm_probe import CompatibilityProbe, ProbeInput
@@ -500,11 +500,13 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
         return settings_response(request,settings.provider_configuration)
 
     @app.put("/api/settings/providers")
-    async def active_provider(data: ActiveProviderInput,request: Request):
+    async def active_provider(data: LiveInput | ActiveProviderInput,request: Request):
         if probe.lock.locked():
             ctx=request.state.operation
             return JSONResponse(failure(ctx,"MODEL_BUSY","Дождитесь окончания модельной операции."),status_code=409)
         async with probe.lock:
+            if isinstance(data,LiveInput):
+                return settings_response(request,lambda ctx:settings.set_live(ctx,data))
             return settings_response(request,lambda ctx:settings.set_active_provider(ctx,data.provider))
 
     @app.put("/api/settings/yandex")
@@ -528,8 +530,13 @@ def create_app(config=None, known_secrets=(), *, secret_source=None, provider_tr
         return settings_response(request,settings.delete_key)
 
     @app.put("/api/settings/models")
-    def save_models(data: ModelInput,request: Request):
-        return settings_response(request,lambda ctx:settings.save_models(ctx,data))
+    async def save_models(data: ModelInput,request: Request):
+        if "stt_provider" not in data.model_fields_set:
+            return settings_response(request,lambda ctx:settings.save_models(ctx,data))
+        if probe.lock.locked():
+            return JSONResponse(failure(request.state.operation,"MODEL_BUSY","Дождитесь окончания модельной операции."),status_code=409)
+        async with probe.lock:
+            return settings_response(request,lambda ctx:settings.save_models(ctx,data))
 
     @app.post("/api/settings/check")
     def check_key(data: EmptyInput,request: Request):

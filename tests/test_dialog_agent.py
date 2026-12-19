@@ -463,7 +463,7 @@ class DialogTests(unittest.TestCase):
             c.execute("PRAGMA user_version=3")
         self.app=self.new_app()
         async with self.app.router.lifespan_context(self.app):
-            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":7}])
+            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":8}])
             self.assertEqual(self.query("SELECT * FROM usage_events"),before)
             self.assertEqual(self.query("SELECT * FROM settings"),original)
             self.assertEqual(self.query("SELECT COUNT(*) AS n FROM reservations"),[{"n":20}])
@@ -744,7 +744,7 @@ class DialogTests(unittest.TestCase):
             c.execute("PRAGMA user_version=4")
         self.app=self.new_app()
         async with self.app.router.lifespan_context(self.app):
-            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":7}])
+            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":8}])
             self.assertEqual((await self.good("/api/prompt"))["text"],"Мой собственный промпт")
             self.assertEqual({t:self.query("SELECT * FROM "+t) for t in before},before)
             self.assertEqual(self.query("PRAGMA foreign_key_check"),[])
@@ -911,7 +911,7 @@ class DialogTests(unittest.TestCase):
         self.app=self.new_app()
         async with self.app.router.lifespan_context(self.app):
             self.assertEqual((await self.good("/api/prompt"))["text"],"Мой собственный промпт")
-            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":7}])
+            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":8}])
 
     async def set_tts(self, selection="mai", voice="ru-RU-Masha:MAI-Voice-2-Flash"):
         from backend.settings import STT, LLM

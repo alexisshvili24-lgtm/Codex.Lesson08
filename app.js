@@ -68,11 +68,11 @@
  function busy(){return chatBusy||settingsBusy||promptBusy||providerBusy||live.active;}
  function chatControls(){
   const blocked=busy();
-  byId("live-toggle").disabled=!live.active&&(blocked||!activeDialog||selectedProvider!=="yandex"
+  byId("live-toggle").disabled=!live.active&&(blocked||!activeDialog||liveProvider!=="yandex"
    ||!!dictation.capture||!!dictation.pending||!!speech.player||!!speech.pending);
   const callLabel=live.active?"Завершить живой разговор":"Начать живой разговор с Яндексом";
   byId("live-toggle").setAttribute("aria-label",callLabel);
-  byId("live-toggle").setAttribute("title",selectedProvider!=="yandex"&&!live.active?
+  byId("live-toggle").setAttribute("title",liveProvider!=="yandex"&&!live.active?
    "Выберите Яндекс в настройках для живого разговора":callLabel);
   byId("live-toggle").setAttribute("aria-pressed",String(live.active));
   generationControls();
@@ -213,7 +213,7 @@
  }
  }
 
- let selectedProvider="polza",providerBusy=false;
+ let sttProvider="polza",liveProvider="off",llmProvider="polza",providerBusy=false,routesLoaded=false;
  function showDialog(d){
   activeDialog=d;
   byId("chat-title").textContent=d?.title||"Диалоги";
@@ -517,7 +517,7 @@
   }
   const mime=typeof window.MediaRecorder.isTypeSupported==="function"?recordTypes.find(type=>window.MediaRecorder.isTypeSupported(type)):null;
   if(!mime){voiceMessage("error","Ошибка STT: браузер не поддерживает допустимый аудиоформат. Введите текст.");return;}
-  const c={epoch:dictation.epoch,dialogId:activeDialog.id,yandex:selectedProvider==="yandex",phase:"permission",chunks:[],bytes:0,submit:false,stream:null,recorder:null};
+  const c={epoch:dictation.epoch,dialogId:activeDialog.id,yandex:sttProvider==="yandex",phase:"permission",chunks:[],bytes:0,submit:false,stream:null,recorder:null};
   dictation.capture=c;dictation.permission=c;
   voiceMessage("pending","Ожидаю разрешения на микрофон…");chatControls();
   try{
@@ -676,14 +676,15 @@
  const settingsPaths={read:"/api/settings",key:"/api/settings/key",models:"/api/settings/models",check:"/api/settings/check"};
  const statusText={"absent":"Ключ не настроен.","configured":"Ключ сохранён защищённо: ••••••••","unavailable":"Сохранённый ключ недоступен. Проверьте защищённое хранилище."};
  function controls(){
-  const blocked=settingsBusy||chatBusy||settingsData===null;
+  const blocked=settingsBusy||providerBusy||chatBusy||live.active||settingsData===null;
   byId("api-key").disabled=blocked;
   byId("save-key").disabled=blocked||!byId("api-key").value.trim();
   byId("delete-key").disabled=blocked||settingsData.key_state==="absent";
   byId("check-key").disabled=blocked||settingsData.key_state!=="configured";
-  byId("llm-probe").disabled=blocked||!!dictation.pending||!!speech.pending||settingsData.key_state!=="configured";
+  byId("llm-probe").disabled=blocked||llmProvider!=="polza"||!!dictation.pending||!!speech.pending||settingsData.key_state!=="configured";
   for(const id of ["stt","llm","tts","save-models"])byId(id).disabled=blocked;
   byId("voice").disabled=blocked||byId("tts").value==="off"||!voiceCandidates().length;
+  pipelineControls(blocked||!routesLoaded);
   chatControls();
  }
  function voiceCandidates(){
@@ -781,6 +782,11 @@
     return false;
    }
    renderSettings(payload.data,action);
+   if(action==="models"){
+    sttProvider=byId("stt-provider").value;
+    llmProvider=byId("llm-provider").value;
+    showProvider(byId("provider").value);
+   }
    if(action==="check"){
     if(payload.data.key_state!=="configured"||!payload.data.checked_at||payload.data.key_usage_stale){
      checkFailed("Сервер не подтвердил действительность ключа.");return false;
@@ -802,18 +808,51 @@
   }finally{settingsBusy=false;controls();}
  }
  function showProvider(provider){
-  const yandex=provider==="yandex";
-  byId("yandex-settings").hidden=!yandex;
-  for(const id of ["polza-connection","polza-models","polza-costs","polza-probe"])byId(id).hidden=yandex;
+  byId("yandex-settings").hidden=provider!=="yandex";
+  byId("polza-connection").hidden=provider!=="polza";
+  byId("polza-costs").hidden=provider!=="polza";
+  byId("polza-probe").hidden=provider!=="polza"||llmProvider!=="polza";
  }
- function renderProvider(data){
-  selectedProvider=data.active;
-  byId("provider").value=data.active;
-  byId("yandex-folder").value=data.folder_id||"";
-  byId("yandex-voice").value=data.voice||"";
-  byId("yandex-key-state").textContent=data.key_saved?"Ключ сохранён защищённо.":"Ключ не настроен.";
-  byId("yandex-costs").textContent=["stt","llm","tts"].map(role=>role.toUpperCase()+" · "+costLabel(data.costs[role])).join(" / ");
-  showProvider(data.active);
+ const stages=["stt","llm","tts"];
+ function pipelineControls(blocked){
+  for(const role of stages){
+   const menu=byId(role+"-provider"),yandex=menu.value==="yandex";
+   menu.disabled=blocked;
+   byId(role+"-polza").hidden=yandex;
+   byId(role+"-yandex").hidden=!yandex;
+   byId("yandex-"+role).disabled=blocked||!yandex;
+   byId(role).disabled=blocked||yandex;
+  }
+  const speechKit=byId("tts-provider").value==="yandex";
+  byId("voice-polza").hidden=speechKit;
+  byId("voice-yandex").hidden=!speechKit;
+  byId("yandex-voice").disabled=blocked||!speechKit;
+  byId("save-models").disabled=blocked;
+  byId("live-provider").disabled=byId("save-live").disabled=blocked;
+  byId("live-model").disabled=byId("live-voice").disabled=blocked||byId("live-provider").value!=="yandex";
+  byId("save-yandex").disabled=byId("provider").disabled=blocked;
+ }
+ function renderProvider(data,section="all"){
+  if(section==="all"||section==="cascade"){
+   for(const role of stages)byId(role+"-provider").value=data.routes?.[role]||data.active;
+   sttProvider=byId("stt-provider").value;
+   llmProvider=byId("llm-provider").value;
+   byId("yandex-voice").value=data.voice||"";
+   routesLoaded=true;
+  }
+  if(section==="all"||section==="live"){
+   liveProvider=data.realtime?.provider||data.active;
+   byId("live-provider").value=liveProvider;
+   byId("live-model").value=data.realtime?.model||"speech-realtime-deepseek-v4-flash";
+   byId("live-voice").value=data.realtime?.voice||"filipp";
+  }
+  if(section==="all"||section==="key"){
+   byId("yandex-folder").value=data.folder_id||"";
+   byId("yandex-key-state").textContent=data.key_saved?"Ключ сохранён защищённо.":"Ключ не настроен.";
+  }
+  byId("yandex-costs").textContent=[...stages,"realtime"].map(role=>role.toUpperCase()+" · "+costLabel(data.costs[role])).join(" / ");
+  showProvider(byId("provider").value||"polza");
+  chatControls();
  }
  async function providerRequest(path,body){
   let response;
@@ -835,38 +874,40 @@
   catch(error){setStatus("settings-status","error",error.message);}
  }
  async function loadSettings(){
+  routesLoaded=false;
   await loadProvider();
-  if(selectedProvider==="polza")settingsRequest("read");
+  await settingsRequest("read");
  }
- async function changeProvider(save){
-  if(providerBusy||busy())return;
+ async function saveProvider(section){
+  if(busy())return;
   providerBusy=true;
-  const provider=byId("provider"),key=byId("yandex-key");
-  const button=byId("save-yandex");
-  provider.disabled=button.disabled=true;
-  chatControls();
+  controls();
+  const status=section==="live"?"live-settings-status":"settings-status";
   try{
-   if(save){
-    const data={folder_id:byId("yandex-folder").value.trim(),stt:byId("yandex-stt").value,
-     llm:byId("yandex-llm").value,voice:byId("yandex-voice").value||null};
-    if(key.value)data.api_key=key.value;
-    renderProvider(await providerRequest("/api/settings/yandex",data));
-    key.value="";
+   if(section==="live"){
+    const data={provider:byId("live-provider").value,model:byId("live-model").value,voice:byId("live-voice").value};
+    renderProvider(await providerRequest("/api/settings/providers",data),"live");
+    setStatus(status,"success","Настройки Realtime сохранены.");
    }else{
-    renderProvider(await providerRequest("/api/settings/providers",{provider:provider.value}));
+    const key=byId("yandex-key"),data={folder_id:byId("yandex-folder").value.trim()};
+    if(key.value)data.api_key=key.value;
+    renderProvider(await providerRequest("/api/settings/yandex",data),"key");
+    key.value="";
+    setStatus(status,"success","Подключение Яндекса сохранено.");
    }
-   providerBusy=false;
-   if(selectedProvider==="polza")await settingsRequest("read");
-   setStatus("settings-status","success","Провайдер сохранён.");
-  }catch(error){setStatus("settings-status","error",error.message);}
-  finally{providerBusy=false;provider.disabled=button.disabled=false;chatControls();}
+  }catch(error){setStatus(status,"error",error.message);}
+  finally{providerBusy=false;controls();}
  }
- byId("provider").addEventListener("change",()=>{
-  const provider=byId("provider").value;
-  showProvider(provider);
-  if(provider==="polza"&&selectedProvider!=="polza")changeProvider(false);
- });
- byId("save-yandex").addEventListener("click",()=>changeProvider(true));
+ byId("provider").addEventListener("change",()=>showProvider(byId("provider").value));
+ byId("save-yandex").addEventListener("click",()=>saveProvider("key"));
+ byId("save-live").addEventListener("click",()=>saveProvider("live"));
+ for(const id of ["live-provider","live-voice","live-model",...stages.map(r=>r+"-provider"),"yandex-voice"]){
+  byId(id).addEventListener("change",()=>{
+   controls();
+   const realtime=id.startsWith("live-");
+   setStatus(realtime?"live-settings-status":"models-status","idle",realtime?"Сохраните изменения Realtime.":"Нажмите «Сохранить назначения».");
+  });
+ }
  byId("api-key").addEventListener("input",controls);
  byId("save-key").addEventListener("click",async()=>{
   const value=byId("api-key").value;
@@ -881,6 +922,9 @@
  });
  byId("check-key").addEventListener("click",()=>settingsRequest("check","POST",{}));
  byId("save-models").addEventListener("click",()=>settingsRequest("models","PUT",{
+  yandex_stt:byId("yandex-stt").value,yandex_llm:byId("yandex-llm").value,yandex_tts:byId("yandex-tts").value,
+  stt_provider:byId("stt-provider").value,llm_provider:byId("llm-provider").value,
+  tts_provider:byId("tts-provider").value,yandex_voice:byId("yandex-voice").value||null,
   stt:byId("stt").value,llm:byId("llm").value,tts:byId("tts").value,voice:byId("voice").value||null
  }));
  async function runLLMProbe(){

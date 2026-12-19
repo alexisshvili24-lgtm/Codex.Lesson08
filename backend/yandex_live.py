@@ -11,7 +11,7 @@ from fastapi import WebSocketDisconnect
 from websockets.asyncio.client import connect
 
 from .contracts import Cost, Operation
-from .settings import YANDEX_LLM, SettingsError
+from .settings import SettingsError
 from .journal import error_location, redact
 from .realtime_restaurant import RealtimeRestaurant, INSTRUCTIONS
 from .realtime_session import RealtimeSession
@@ -101,14 +101,8 @@ async def run(socket, dialog_id, settings, mcp, journal, session_lock):
             sample_rate=capture["sample_rate"]
             journal.write(level="INFO",component="yandex_live",operation="session",step="audio_config",
                           context=ctx,result="received",request=capture)
-            identity, model = settings.llm_identity(ctx)
-            if model != YANDEX_LLM:
-                raise SettingsError("PROVIDER","Выберите Яндекс в настройках.",409)
-            key = settings.llm_key(ctx,identity,model)
-            folder = settings.yandex_folder(ctx,identity)
-            _, _, voice = settings.tts_assignment(ctx)
-            if voice not in ("alena","filipp"):
-                raise SettingsError("VOICE","Выберите Алёну или Филиппа в настройках.",409)
+            identity,key,folder,voice=settings.live_credentials(ctx)
+            service.live_identity=identity
             service.store.get(ctx,dialog_id)
             endpoint = f"wss://ai.api.cloud.yandex.net/v1/realtime/openai?model=gpt://{folder}/{MODEL}"
             async with connect(endpoint,additional_headers={"Authorization":"Api-Key "+key},
@@ -145,7 +139,7 @@ async def run(socket, dialog_id, settings, mcp, journal, session_lock):
                             if chunk is not None:
                                 if not 0<len(chunk)<=24000 or len(chunk)%2:
                                     raise ValueError("Invalid PCM chunk")
-                                settings.llm_key(ctx,identity,model)
+                                settings.live_credentials(ctx,identity)
                                 if max(map(abs,memoryview(chunk).cast("h")))>=450:
                                     dispatcher.last_voice=time.monotonic()
                                 await send({"type":"input_audio_buffer.append",

@@ -19,7 +19,7 @@ from backend.journal import Journal
 from backend.main import create_app
 from backend.polza import KEY_URL, MAX_RESPONSE, NoRedirect, key_transport
 from backend.secret_store import SecretUnavailable
-from backend.settings import LLM, STT, TTS
+from backend.settings import LLM, STT, TTS, ModelInput
 from test_backend import bounded_async, request
 
 # Synthetic values, never real provider credentials.
@@ -131,6 +131,58 @@ class SettingsTests(unittest.TestCase):
         self.assertNotIn(b"private-account",log)
 
     @bounded_async
+    async def test_v7_upgrade_preserves_provider_keys_and_voices(self):
+        from backend.schema import SCHEMA_V7
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            self.good(await self.api("/api/settings/yandex","PUT",{"api_key":KEY_B,"folder_id":"folder"}))
+        with closing(sqlite3.connect(self.cfg.db_path)) as conn:
+            conn.execute("ALTER TABLE yandex_settings RENAME TO new_config")
+            conn.execute(SCHEMA_V7[0])
+            conn.execute("INSERT INTO yandex_settings SELECT id,1,folder_id,key_id,key_cipher,'alena' FROM new_config")
+            conn.execute("DROP TABLE new_config")
+            conn.execute("PRAGMA user_version=7")
+            conn.commit()
+        app=self.create()
+        async with app.router.lifespan_context(app):
+            service=app.state.settings_service
+            ctx=Operation.new()
+            self.assertEqual(service.provider_configuration(ctx)["routes"],dict.fromkeys(("stt","llm","tts"),"yandex"))
+            self.assertEqual(service.live_credentials(ctx)[1:],(KEY_B,"folder","alena"))
+            self.assertEqual(service.tts_assignment(ctx)[1:],("yandex","alena"))
+            service.set_active_provider(ctx,"polza")
+            self.assertEqual(service.llm_key(ctx,*service.llm_identity(ctx)),KEY_A)
+            self.assertEqual(service.live_credentials(ctx)[1],KEY_B)
+
+    @bounded_async
+    async def test_independent_pipeline_credentials_and_restart(self):
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ctx=Operation.new()
+            service=self.app.state.settings_service
+            config=self.good(await self.api("/api/settings/yandex","PUT",{"api_key":KEY_B,"folder_id":"folder"}))
+            self.assertEqual(config["active"],"polza")
+            live={"provider":"yandex","model":"speech-realtime-deepseek-v4-flash","voice":"filipp"}
+            self.good(await self.api("/api/settings/providers","PUT",live))
+            models={"stt":STT,"llm":LLM,"tts":"off","voice":None,"stt_provider":"polza",
+                    "llm_provider":"polza","tts_provider":"yandex","yandex_voice":"alena"}
+            self.good(await self.api("/api/settings/models","PUT",models))
+            self.assertEqual(service.stt_key(ctx,*service.stt_identity(ctx)),KEY_A)
+            self.assertEqual(service.llm_key(ctx,*service.llm_identity(ctx)),KEY_A)
+            self.assertEqual(service.tts_assignment(ctx)[1:],("yandex","alena"))
+            self.assertEqual(service.tts_key(ctx,*service.tts_assignment(ctx)),KEY_B)
+            self.assertEqual(service.live_credentials(ctx)[1:],(KEY_B,"folder","filipp"))
+        app=self.create()
+        async with app.router.lifespan_context(app):
+            service=app.state.settings_service
+            self.assertEqual(service.provider_configuration(ctx)["realtime"],live)
+            service.save_models(ctx,ModelInput(**{**models,"stt_provider":"yandex","tts_provider":"polza"}))
+            self.assertEqual(service.stt_key(ctx,*service.stt_identity(ctx)),KEY_B)
+            self.assertEqual(service.tts_assignment(ctx)[1],"off")
+            self.assertEqual(service.live_credentials(ctx)[1:],(KEY_B,"folder","filipp"))
+        self.assert_no_secrets()
+
+    @bounded_async
     async def test_defaults_catalog_and_no_external_calls(self):
         async with self.app.router.lifespan_context(self.app):
             data=self.good(await self.api())
@@ -147,7 +199,7 @@ class SettingsTests(unittest.TestCase):
             self.bad(await self.api("/api/settings/check","POST",{}),409,"KEY_MISSING")
         self.assertEqual(self.calls,[])
         self.assertEqual(self.vault.keys,{})
-        self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":7}])
+        self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":8}])
 
     @bounded_async
     async def test_encrypted_save_restart_and_no_secret_echo(self):
@@ -309,7 +361,7 @@ class SettingsTests(unittest.TestCase):
         app=self.create()
         async with app.router.lifespan_context(app):
             self.assertEqual(self.good(await self.api(app=app))["models"]["voice"],TTS_VOICES["mai"][1])
-            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":7}])
+            self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":8}])
             self.assertEqual(self.query("PRAGMA foreign_key_check"),[])
             self.assertEqual(self.query("PRAGMA quick_check"),[{"quick_check":"ok"}])
         self.assertEqual(self.calls,[KEY_A,KEY_A,KEY_A])
@@ -472,7 +524,7 @@ class MigrationTests(unittest.TestCase):
 
     def test_v2_migration_preserves_existing_bookings_and_stable_instance(self):
         self.db.initialize(Operation.new())
-        self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":7}])
+        self.assertEqual(self.query("PRAGMA user_version"),[{"user_version":8}])
         self.assertEqual(self.query("SELECT * FROM reservations ORDER BY id"),self.before)
         self.assertEqual(len(self.before),21)
         instance=self.query("SELECT instance_id FROM settings")

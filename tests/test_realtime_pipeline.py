@@ -502,6 +502,7 @@ class RealtimeMCPTests(unittest.TestCase):
         self.settings.save_key(self.ctx,"pza_test_realtime_dummy_key")
         self.now=datetime(2026,12,10,10,tzinfo=ZoneInfo("Asia/Yekaterinburg"))
         self.mcp=RestaurantMCP(self.db,lambda:self.now)
+        self.settings.live_credentials=Mock(return_value=("test-key-id","dummy","folder","filipp"))
         self.service=RealtimeRestaurant(self.settings,self.mcp)
         self.service.store.now=lambda:self.now
         dialog=self.service.store.create(self.ctx)
@@ -691,10 +692,7 @@ class RealtimeMCPTests(unittest.TestCase):
         @asynccontextmanager
         async def connect(*args,**kwargs): yield Upstream()
         with patch("backend.yandex_live.connect",connect), \
-             patch.object(self.settings,"llm_identity",return_value=("test-key-id",YANDEX_LLM)), \
-             patch.object(self.settings,"llm_key",return_value="dummy"), \
-             patch.object(self.settings,"yandex_folder",return_value="folder"), \
-             patch.object(self.settings,"tts_assignment",return_value=("test-key-id","yandex","filipp")):
+             patch.object(self.settings,"live_credentials",return_value=("test-key-id","dummy","folder","filipp")):
             await run(Browser(),self.ctx.dialog_id,self.settings,self.mcp,self.journal,asyncio.Lock())
         with self.db.connection(self.ctx) as conn:
             rows=self.db.execute(conn,self.ctx,"SELECT source,status FROM usage_events WHERE provider='yandex'")

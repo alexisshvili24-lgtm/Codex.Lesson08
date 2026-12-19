@@ -101,13 +101,15 @@ class RealtimeRestaurant:
         self.settings, self.mcp = settings, mcp
         self.store = DialogStore(settings.db)
         self.journal = settings.db.journal
+        self.live_identity = None
         self.heard_offer = None
         self.presented_offer = None
 
     def protect_text(self, ctx, text):
         # Same credential boundary, without acquiring a sequential agent.
         with self.settings.lock:
-            row = self.settings._active_row(ctx)
+            with self.settings.db.connection(ctx) as conn:
+                row=self.settings._yandex_row(ctx,conn)
             secrets = self.journal.known_secrets
             if row["key_cipher"] is not None:
                 secrets = (*secrets, self.settings._secret(row))
@@ -259,8 +261,7 @@ class RealtimeRestaurant:
                             args = None
             if args is not None:
                 # Identity/provider revalidated immediately before any MCP action.
-                identity,model = self.settings.llm_identity(ctx)
-                self.settings.llm_key(ctx,identity,model)
+                self.settings.live_credentials(ctx,self.live_identity)
                 try:
                     async with self.mcp.connect(ctx,grant) as session:
                         write_started = grant is not None

@@ -56,9 +56,7 @@ async def main():
     journal=Journal(cfg)
     production=SettingsService(Database(cfg,journal))
     lookup=Operation.new()
-    identity,model=production.llm_identity(lookup)
-    key=production.llm_key(lookup,identity,model)
-    folder=production.yandex_folder(lookup,identity)
+    identity,key,folder,voice=production.live_credentials(lookup)
     journal.known_secrets=(*journal.known_secrets,key)
     text="Какие свободные столики есть завтра?"
     pcm=None
@@ -91,8 +89,7 @@ async def main():
         db=Database(Config(db_path=Path(tmp)/"probe.sqlite3"),journal)
         db.initialize(lookup)
         settings=SettingsService(db)
-        settings.llm_identity=lambda ctx:(identity,model)
-        settings.llm_key=lambda *args:key
+        settings.live_credentials=production.live_credentials
         service=RealtimeRestaurant(settings,RestaurantMCP(db))
         booking_inputs=None
         if args.booking:
@@ -134,7 +131,7 @@ async def main():
                         "turn_id":event["turn_id"],"audio_end_ms":0})
                     second_feeder=asyncio.create_task(feed())
             dispatcher=RealtimeSession(ctx,service,journal,send,emit,sample_rate=rate)
-            await send(session_config("filipp",rate))
+            await send(session_config(voice,rate))
             async with asyncio.timeout(120 if args.change_booking or args.clarify_booking else 75):
                 while True:
                     event=json.loads(await ws.recv())

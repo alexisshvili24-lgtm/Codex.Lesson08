@@ -47,18 +47,16 @@
 <label for="prompt-text">Инструкция DeepSeek</label><textarea id="prompt-text" rows="15" maxlength="12000" disabled></textarea><button id="save-prompt" type="button" class="primary" disabled>Сохранить промпт</button><p id="prompt-status" class="operation-status" data-state="idle" role="status" aria-live="polite"></p></div>
 </section>
 <section id="settings" class="view" aria-labelledby="settings-title" hidden>
-<header class="header"><div><p class="overline">Провайдер и модели</p><h1 id="settings-title" tabindex="-1">Настройки</h1></div><span class="tag">STT · LLM · TTS</span></header>
+<header class="header"><div><p class="overline">Провайдер и модели</p><h1 id="settings-title" tabindex="-1">Настройки</h1></div><span class="tag">STT · LLM · TTS / Realtime</span></header>
 <div class="form-page"><p class="muted">Данные и настройки общие. Перед передачей публичного экземпляра удалите личный API-ключ. Любой посетитель публичного стенда сможет использовать установленный ключ после подключения моделей.</p>
 <section class="card"><h2>Подключение</h2>
-<label for="provider">Провайдер</label><select id="provider"><option value="polza">Polza.ai</option><option value="yandex">Yandex AI Studio</option></select>
+<label for="provider">Настроить ключ</label><select id="provider"><option value="polza">Polza.ai</option><option value="yandex">Yandex AI Studio</option></select>
+<p class="muted">Ключи общие для обоих режимов. Выбор подключения здесь не меняет провайдера диалога.</p>
 <div id="yandex-settings" hidden>
 <label for="yandex-folder">ID каталога Яндекса</label><input id="yandex-folder" maxlength="50" autocomplete="off">
 <label for="yandex-key">API-ключ Яндекса</label><input id="yandex-key" type="password" maxlength="512" autocomplete="off">
 <p id="yandex-key-state" class="muted"></p>
-<label for="yandex-stt">Распознавание</label><select id="yandex-stt"><option value="yandex/speechkit-general">SpeechKit General · русский</option></select>
-<label for="yandex-llm">Модель диалога</label><select id="yandex-llm"><option value="yandex/deepseek-v4.1-flash">DeepSeek V4.1 Flash</option></select>
-<label for="yandex-voice">Озвучивание SpeechKit</label><select id="yandex-voice"><option value="">Выключено</option><option value="alena">Алёна · General</option><option value="filipp">Филипп · General</option></select>
-<button id="save-yandex" type="button">Сохранить и включить Яндекс</button>
+<button id="save-yandex" type="button">Сохранить подключение Яндекса</button>
 <p id="yandex-costs" class="muted"></p>
 </div>
 <p id="settings-status" class="operation-status" data-state="idle" role="status" aria-live="polite" aria-atomic="true"></p>
@@ -67,23 +65,40 @@
 <div class="actions"><button id="save-key" disabled type="button">Сохранить ключ</button><button id="delete-key" disabled type="button">Удалить ключ</button><button id="check-key" aria-describedby="connection-status" disabled type="button">Проверить подключение</button></div>
 <p id="connection-status" class="operation-status" data-state="idle" role="status" aria-live="polite" aria-atomic="true">Подключение ещё не проверено.</p>
 <p class="muted">Проверка отправляет запрос сведений о ключе в Polza, без генерации модели. Сохранение и удаление сами по себе не обращаются к провайдеру.</p></div></section>
-<section id="polza-probe" class="card"><h2>Совместимость DeepSeek</h2>
+<section id="polza-models" class="card"><h2>Назначения моделей</h2>
+<p class="muted">Последовательный режим · запись с микрофона, текстовый диалог и озвучивание</p>
+<div class="pipeline-row"><div><label for="stt-provider">Распознавание речи</label>
+<select id="stt-provider" disabled><option value="polza">Polza.ai</option><option value="yandex">Yandex AI Studio</option></select></div>
+<div id="stt-polza"><label for="stt">Модель STT</label><select id="stt" disabled><option value="ai-sage/gigaam-v3">GigaAM-v3</option></select></div>
+<div id="stt-yandex" hidden><label for="yandex-stt">Модель STT</label><select id="yandex-stt" disabled><option value="yandex/speechkit-general">SpeechKit General · русский</option></select></div></div>
+<div class="pipeline-row"><div><label for="llm-provider">Диалог</label>
+<select id="llm-provider" disabled><option value="polza">Polza.ai</option><option value="yandex">Yandex AI Studio</option></select></div>
+<div id="llm-polza"><label for="llm">Модель LLM</label><select id="llm" disabled><option value="deepseek/deepseek-v4.1-flash">DeepSeek Flash (V4.1)</option></select></div>
+<div id="llm-yandex" hidden><label for="yandex-llm">Модель LLM</label><select id="yandex-llm" disabled><option value="yandex/deepseek-v4.1-flash">DeepSeek V4.1 Flash</option></select></div></div>
+<div class="pipeline-row"><div><label for="tts-provider">Озвучивание</label>
+<select id="tts-provider" disabled><option value="polza">Polza.ai</option><option value="yandex">Yandex AI Studio</option></select></div>
+<div id="tts-polza"><label for="tts">Модель TTS</label><select id="tts" disabled><option value="off">Отключить озвучивание агента</option><option value="mai">Microsoft MAI-Voice-2-Flash</option></select></div>
+<div id="tts-yandex" hidden><label for="yandex-tts">Модель TTS</label><select id="yandex-tts" disabled><option value="yandex/speechkit-tts-v1">SpeechKit TTS</option></select></div></div>
+<div id="voice-polza"><label for="voice">Голос TTS</label><select id="voice" disabled><option>Озвучивание отключено</option></select></div>
+<div id="voice-yandex" hidden><label for="yandex-voice">Голос SpeechKit</label><select id="yandex-voice" disabled><option value="">Выключено</option><option value="alena">Алёна</option><option value="filipp">Филипп</option></select></div>
+<p class="muted" id="model-note">Для озвучивания выберите модель и голос, затем сохраните настройки. Ответ появится, когда звук будет готов. Озвучивание платное и по умолчанию отключено.</p>
+<div class="actions"><button id="save-models" aria-describedby="models-status" disabled type="button">Сохранить назначения</button></div>
+<p id="models-status" class="operation-status" data-state="idle" role="status" aria-live="polite" aria-atomic="true">Назначения ещё не загружены.</p></section>
+<section class="card" id="live-settings"><h2>Живой разговор · Realtime</h2>
+<p class="muted">Для звонков по кнопке с трубкой. Работает независимо от записи отдельных сообщений и озвучивания текста.</p>
+<div class="pipeline-row"><div><label for="live-provider">Провайдер</label><select id="live-provider" disabled><option value="off">Выключено</option><option value="yandex">Yandex AI Studio</option></select></div>
+<div><label for="live-model">Модель Realtime</label><select id="live-model" disabled><option value="speech-realtime-deepseek-v4-flash">Speech Realtime DeepSeek V4 Flash</option></select></div></div>
+<label for="live-voice">Голос разговора</label><select id="live-voice" disabled><option value="alena">Алёна</option><option value="filipp">Филипп</option></select>
+<div class="actions"><button type="button" id="save-live" disabled>Сохранить Realtime</button></div>
+<p id="live-settings-status" class="operation-status" role="status" aria-live="polite"></p></section>
+<section id="polza-probe" class="card"><h2>Совместимость DeepSeek · Polza.ai</h2>
 <p class="muted">Отдельная платная проверка: два запроса к DeepSeek, реальный локальный MCP и потоковый JSON. При транспортном сбое допускается один повтор каждого запроса. Проверка не создаёт брони и не передаёт пользовательские данные. Обычная проверка API-ключа по-прежнему не вызывает модель.</p>
 <div class="actions"><button type="button" id="llm-probe" aria-describedby="probe-status" disabled>Проверить DeepSeek (платно)</button></div>
 <p id="probe-status" class="operation-status" data-state="idle" role="status" aria-live="polite" aria-atomic="true">Совместимость ещё не подтверждена.</p>
 <p id="probe-text" class="muted" aria-label="Потоковый ответ DeepSeek"></p>
 <p id="probe-cost" class="muted" aria-live="polite"></p>
 </section>
-<section id="polza-models" class="card"><h2>Назначения моделей</h2>
-<label for="mode">Режим</label><select id="mode" disabled><option>Каскад STT → LLM → TTS</option><option>Realtime — будет добавлено позже</option></select>
-<label for="stt">STT</label><select id="stt" disabled><option value="ai-sage/gigaam-v3">GigaAM-v3</option></select>
-<label for="llm">LLM</label><select id="llm" disabled><option value="deepseek/deepseek-v4.1-flash">DeepSeek Flash (V4.1)</option></select>
-<label for="tts">TTS</label><select id="tts" disabled><option value="off">Отключить озвучивание агента</option><option value="mai">Microsoft MAI-Voice-2-Flash</option></select>
-<label for="voice">Голос TTS</label><select id="voice" disabled><option>Озвучивание отключено</option></select>
-<p class="muted" id="model-note">Для озвучивания выберите модель и голос, затем сохраните настройки. Ответ появится, когда звук будет готов. Озвучивание платное и по умолчанию отключено.</p>
-<div class="actions"><button id="save-models" aria-describedby="models-status" disabled type="button">Сохранить назначения</button></div>
-<p id="models-status" class="operation-status" data-state="idle" role="status" aria-live="polite" aria-atomic="true">Назначения ещё не загружены.</p></section>
-<section id="polza-costs" class="card"><h2>Расходы</h2><dl class="facts"><div><dt>Накопленные расходы по ключу · Polza</dt><dd id="key-usage">—</dd></div><div><dt>Выбранная STT · приложение</dt><dd id="stt-usage">—</dd></div><div><dt>Выбранная LLM · приложение</dt><dd id="llm-usage">—</dd></div><div><dt>Выбранная TTS · приложение</dt><dd id="tts-usage">—</dd></div></dl><p id="usage-note" class="muted">Сведения о расходе по ключу обновляются при проверке подключения и могут включать другие приложения.</p></section>
+<section id="polza-costs" class="card"><h2>Расходы</h2><dl class="facts"><div><dt>Накопленные расходы по ключу · Polza</dt><dd id="key-usage">—</dd></div><div><dt>STT · Polza.ai</dt><dd id="stt-usage">—</dd></div><div><dt>LLM · Polza.ai</dt><dd id="llm-usage">—</dd></div><div><dt>TTS · Polza.ai</dt><dd id="tts-usage">—</dd></div></dl><p id="usage-note" class="muted">Сведения о расходе по ключу обновляются при проверке подключения и могут включать другие приложения.</p></section>
 <details class="card" id="journal-panel"><summary>Журнал JSONL</summary>
 <p class="muted">Новые события сверху. Просмотр и выгрузка не вызывают модели и не изменяют журнал.</p>
 <div class="actions"><button id="journal-refresh" type="button">Обновить журнал</button><a id="journal-export" class="journal-download" href="/api/settings/journal/export" target="_blank" rel="noopener">Скачать весь журнал (.jsonl)</a><button id="journal-clear" type="button">Очистить журнал</button></div>
