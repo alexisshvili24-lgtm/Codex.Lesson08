@@ -318,6 +318,21 @@ def declarations(names=READ_TOOLS):
 def request_payload(model,messages,choice,names=READ_TOOLS):
     payload={"model":model,"messages":messages,"tools":declarations(names),
              "tool_choice":choice,"stream":True,"max_tokens":2048}
+    if model==YANDEX_LLM and choice=="required":
+        for item in payload["tools"]:
+            fn=item["function"]
+            if fn["name"]!="check_availability":
+                continue
+            # Present the complete argument shape directly to the provider.
+            schema=fn["parameters"]
+            schema["properties"]["slots"]=schema.pop("$defs")["CalendarSlots"]
+            fn["description"]=(
+                "Проверь время визита. Обязательны action (visit или availability) и объект slots. "
+                "Всегда заполняй name, guests, date, start_hour, end_hour, duration_hours. "
+                "Перенеси известные значения из данных сервера, неизвестные передай как null. "
+                "Если гость добавил имя и длительность после предварительной проверки, "
+                "передай их вместе с прежними датой, началом и гостями. Конец вычислит сервер. "
+                "Пустой объект {} недопустим.")
     # First phase has one output protocol: native tool calls only.
     # Final phase disables tools; JSON is used solely for the final reply.
     if choice=="none":
@@ -708,6 +723,27 @@ class DialogAgent:
                         raise LLMError("LLM_TOOL_REJECTED","Запрошен недопустимый инструмент.")
                     partial_native=False
                     if selected=="check_availability":
+                        if (model==YANDEX_LLM and not active and not offer
+                                and strict_json(call["function"]["arguments"])=={}):
+                            # No trustworthy new fields. Keep the last validated
+                            # state and ask for the missing details without a retry.
+                            saved=prior["slots"]
+                            start=saved["start_hour"]
+                            if start is not None and saved["end_hour"] is None and saved["weekday"] is not None:
+                                reply_text=(f"Не удалось уточнить детали визита на {start}:00. "
+                                            "Повторите, пожалуйста, на сколько часов нужен столик и на какое имя. Бронь ещё не создана.")
+                            else:
+                                reply_text="Не удалось проверить столик. Повторите, пожалуйста, день, время и количество гостей."
+                            self.audit(ctx,"empty_availability_arguments","error",
+                                error={"code":"LLM_EMPTY_ARGUMENTS","tool":selected},next_action="clarify_without_retry")
+                            self.ensure_turn_active(active_control)
+                            if self.store.now().date()!=now.date():
+                                raise LLMError("TURN_DATE_CHANGED","Дата изменилась. Уточните день визита.")
+                            self.store.finish(ctx,reply_text,saved,False,now.date().isoformat())
+                            finished=True
+                            yield encode("text",text=reply_text)
+                            yield encode("result",dialog=self.store.get(ctx,inp.dialog_id),text_updates=1)
+                            return
                         # Only a valid partial availability intent takes the
                         # single-call direct route; all other native calls keep
                         # the existing validation/final-JSON protocol.

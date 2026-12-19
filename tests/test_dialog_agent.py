@@ -932,6 +932,46 @@ class DialogTests(unittest.TestCase):
                              json.dumps(data).encode(),headers,query,timeout=27)
 
     @bounded_async
+    async def test_yandex_empty_availability_after_partial_visit_is_a_clarification(self):
+        requests=[]
+        @asynccontextmanager
+        async def provider(url,credential,**options):
+            requests.append(options["json"])
+            response=self.responses.pop(0)
+            response.frames=[b'data: {"choices":[],"usage":{"prompt_tokens":5558,"completion_tokens":218}}\n\n'
+                             if b'"usage"' in frame else frame for frame in response.frames]
+            yield response
+        async with self.app.router.lifespan_context(self.app):
+            await self.save()
+            ident=(await self.create())["id"]
+            await self.good("/api/settings/yandex","PUT",{
+                "api_key":"synthetic-yandex-secret","folder_id":"examplefolder","stt":"yandex/speechkit-general",
+                "llm":"yandex/deepseek-v4.1-flash","voice":"alena"})
+            partial=slots(guests=2,weekday=2,start_hour=15)
+            self.responses.append(Response(tool_frames("check_availability",{"action":"visit","slots":partial})))
+            self.responses.append(Response([delta({"content":"\n\n"}),*tool_frames("check_availability",{})]))
+            with patch("backend.yandex.request",provider):
+                initial=self.result(await self.turn(ident,"Привет мне нужна бронь на среду на 3 часа дня на 2 человек"))
+                self.assertIsNone(initial["proposal"])
+                result=self.result(await self.turn(ident,"Давай на 1 час Имя константин бронируй"))
+            self.assertEqual(len(requests),2)
+            self.assertEqual(result["slots"],initial["slots"])
+            self.assertIn("15:00",result["turns"][-1]["reply_text"])
+            self.assertIsNone(result["reservation"])
+            self.assertIsNone(result["proposal"])
+            self.assertEqual(result["costs"]["count"],2)
+            self.assertEqual(self.query("SELECT COUNT(*) AS n FROM processed_operations"),[{"n":0}])
+            schema=next(t["function"]["parameters"] for t in requests[-1]["tools"] if t["function"]["name"]=="check_availability")
+            self.assertEqual(len(schema["properties"]["slots"]["required"]),6)
+            full={**partial,"name":"Константин","duration_hours":1}
+            self.queue("visit",full,FACT_MARKER,"check_availability")
+            with patch("backend.yandex.request",provider):
+                proposed=self.result(await self.turn(ident,"На один час, имя Константин"))
+            self.assertIsNone(proposed["reservation"])
+            self.assertEqual(proposed["proposal"]["arguments"]["end_hour"],16)
+            self.assertEqual(proposed["proposal"]["arguments"]["name"],"Константин")
+
+    @bounded_async
     async def test_yandex_cascade_reuses_dialog_tools_and_records_estimated_costs(self):
         from io import BytesIO
         import wave
